@@ -49,6 +49,7 @@
 
     function loadProjectData(d) {
       if (!d || !d.world || !d.entities) return showToast('Format JSON tidak valid.', 'err');
+      state.world.vegetation = []; state.world.vegModels = null; state.world.vegSettings = null;
       state.world = Object.assign(state.world, d.world);
       state.world.rivers = d.world.rivers || []; state.world.waterBasins = d.world.waterBasins || [];
       if (d.terrain && d.terrain.heights && d.terrain.heights.length === terrainHeights.length) {

@@ -264,7 +264,10 @@
         </div>
 
         <div class="p-2.5 space-y-2.5 overflow-y-auto studio-scroll flex-1">
-          <!-- Daftar Lengkap Kuas Sculpt -->
+                <button id="btn-road-tool"  class="w-full px-2 min-h-[36px] rounded bg-black/75 border border-white/20 text-[11px] text-white">🛣 Jalan Spline</button>
+      <div id="road-panel" style="display:none" class="studio-scroll p-2 space-y-1.5 rounded-lg bg-studio-panel border border-studio-border text-[10.5px]"></div>
+<div id="veg-box" class="space-y-1.5 p-2 rounded-lg bg-studio-panel2 border border-emerald-500/40 text-[10px] text-white"></div>
+<!-- Daftar Lengkap Kuas Sculpt -->
           <div>
             <div class="text-[10px] text-studio-muted uppercase tracking-wider font-semibold mb-1.5">Mode Kuas Terrain</div>
             <div class="grid grid-cols-2 gap-1.5">
@@ -517,8 +520,6 @@
     <main class="flex-1 min-w-0 relative bg-[#12161d] overflow-hidden" id="viewport-container">
       <canvas id="viewport-canvas"></canvas>
       <div id="poly-bar" style="display:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:27" class="gap-1 p-1 rounded bg-black/80 border border-white/20 text-[11px] text-white whitespace-nowrap"><button id="poly-apply" class="px-2 min-h-[36px] rounded bg-studio-accent">Terapkan Isi</button><button id="poly-undo" class="px-2">Undo Titik</button><button id="poly-cancel" class="px-2">Batal</button></div>
-      <button id="btn-road-tool" style="position:absolute;right:8px;top:200px;z-index:26" class="px-2 min-h-[36px] rounded bg-black/75 border border-white/20 text-[11px] text-white">🛣 Jalan Spline</button>
-      <div id="road-panel" style="display:none;position:absolute;right:8px;top:242px;bottom:100px;width:232px;max-width:70vw;overflow-y:auto;z-index:26" class="studio-scroll p-2 space-y-1.5 rounded-lg bg-studio-panel border border-studio-border text-[10.5px]"></div>
       <button id="btn-lock-y" style="display:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:25" class="px-3 py-1 rounded bg-black/70 border border-white/20 text-[11px] text-white whitespace-nowrap">Kunci Y</button>
       <div id="focus-bar" class="absolute top-12 left-2 z-30 gap-1">
         <button id="btn-focus-collapse" class="px-2 py-1 rounded bg-black/70 border border-white/10">Panel Kode</button>

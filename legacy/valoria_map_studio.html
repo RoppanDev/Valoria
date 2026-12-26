@@ -449,7 +449,10 @@
         </div>
 
         <div class="p-2.5 space-y-2.5 overflow-y-auto studio-scroll flex-1">
-          <!-- Daftar Lengkap Kuas Sculpt -->
+                <button id="btn-road-tool"  class="w-full px-2 min-h-[36px] rounded bg-black/75 border border-white/20 text-[11px] text-white">🛣 Jalan Spline</button>
+      <div id="road-panel" style="display:none" class="studio-scroll p-2 space-y-1.5 rounded-lg bg-studio-panel border border-studio-border text-[10.5px]"></div>
+<div id="veg-box" class="space-y-1.5 p-2 rounded-lg bg-studio-panel2 border border-emerald-500/40 text-[10px] text-white"></div>
+<!-- Daftar Lengkap Kuas Sculpt -->
           <div>
             <div class="text-[10px] text-studio-muted uppercase tracking-wider font-semibold mb-1.5">Mode Kuas Terrain</div>
             <div class="grid grid-cols-2 gap-1.5">
@@ -702,8 +705,6 @@
     <main class="flex-1 min-w-0 relative bg-[#12161d] overflow-hidden" id="viewport-container">
       <canvas id="viewport-canvas"></canvas>
       <div id="poly-bar" style="display:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:27" class="gap-1 p-1 rounded bg-black/80 border border-white/20 text-[11px] text-white whitespace-nowrap"><button id="poly-apply" class="px-2 min-h-[36px] rounded bg-studio-accent">Terapkan Isi</button><button id="poly-undo" class="px-2">Undo Titik</button><button id="poly-cancel" class="px-2">Batal</button></div>
-      <button id="btn-road-tool" style="position:absolute;right:8px;top:200px;z-index:26" class="px-2 min-h-[36px] rounded bg-black/75 border border-white/20 text-[11px] text-white">🛣 Jalan Spline</button>
-      <div id="road-panel" style="display:none;position:absolute;right:8px;top:242px;bottom:100px;width:232px;max-width:70vw;overflow-y:auto;z-index:26" class="studio-scroll p-2 space-y-1.5 rounded-lg bg-studio-panel border border-studio-border text-[10.5px]"></div>
       <button id="btn-lock-y" style="display:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:25" class="px-3 py-1 rounded bg-black/70 border border-white/20 text-[11px] text-white whitespace-nowrap">Kunci Y</button>
       <div id="focus-bar" class="absolute top-12 left-2 z-30 gap-1">
         <button id="btn-focus-collapse" class="px-2 py-1 rounded bg-black/70 border border-white/10">Panel Kode</button>
@@ -4870,6 +4871,7 @@
 
     function loadProjectData(d) {
       if (!d || !d.world || !d.entities) return showToast('Format JSON tidak valid.', 'err');
+      state.world.vegetation = []; state.world.vegModels = null; state.world.vegSettings = null;
       state.world = Object.assign(state.world, d.world);
       state.world.rivers = d.world.rivers || []; state.world.waterBasins = d.world.waterBasins || [];
       if (d.terrain && d.terrain.heights && d.terrain.heights.length === terrainHeights.length) {
@@ -5407,6 +5409,7 @@ function findInteractable(px,py,pz,yaw,list){
         walkState.pos.z + (Math.cos(walkState.yaw) * (-f) - Math.sin(walkState.yaw) * s) / l * spd * dt,
         walkState.pos.y, walkState.pos.y + 1.85, 0.45
       );
+      vegCollide(res);
       walkState.pos.x = res.x; walkState.pos.z = res.z; walkState.surface = res.surfaceName;
       const level = waterAt(walkState.pos.x, walkState.pos.z), swim = level - walkState.pos.y > 1;
       const fallVy = walkState.velY;
@@ -5481,7 +5484,7 @@ function findInteractable(px,py,pz,yaw,list){
     function focusSelected() { const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (en) { camOrbit.target.set(...en.pos); camOrbit.radius = 22; updateCameraFromOrbit(); } }
     function pushHistory() {
       rebuildRiverMeshes();
-      const snap = JSON.stringify({ entities: state.entities, heights: Array.from(terrainHeights), holes: Array.from(terrainHoles), colors: Array.from(terrainColors), rivers: state.world.rivers || [], basins: state.world.waterBasins || [], roads: state.world.roads || [], paint: paintSnapshot(), width: state.world.width, depth: state.world.depth });
+      const snap = JSON.stringify({ veg: state.world.vegetation || [], entities: state.entities, heights: Array.from(terrainHeights), holes: Array.from(terrainHoles), colors: Array.from(terrainColors), rivers: state.world.rivers || [], basins: state.world.waterBasins || [], roads: state.world.roads || [], paint: paintSnapshot(), width: state.world.width, depth: state.world.depth });
       if (state.history[state.historyIdx] === snap) return;
       state.history = state.history.slice(0, state.historyIdx + 1); state.history.push(snap);
       if (state.history.length > 25) state.history.shift(); state.historyIdx = state.history.length - 1;
@@ -5492,6 +5495,7 @@ function findInteractable(px,py,pz,yaw,list){
       terrainHeights.set(snap.heights); if (snap.holes) terrainHoles.set(snap.holes);
       terrainColors.set(snap.colors); if (snap.paint) restorePaint(snap.paint.image, snap.paint.ids); state.world.rivers = snap.rivers; state.world.waterBasins = snap.basins;
       state.world.roads = snap.roads || [];
+      state.world.vegetation = snap.veg || [];
       if (snap.width && (snap.width !== state.world.width || snap.depth !== state.world.depth)) {
         state.world.width = snap.width; state.world.depth = snap.depth;
         syncWorldSize(); buildTerrainMesh(); buildOverlays(); rebuildRiverMeshes();
@@ -5999,6 +6003,7 @@ function findInteractable(px,py,pz,yaw,list){
       syncSelectionRealtime();
       flushAlbedoUpload();
       updateBrushCursor();
+      vegTick(animTime);
 
       if (state.appMode === 'studio') {
         if (state.mode === 'preview') stepWalkMode(dt);
@@ -6006,6 +6011,332 @@ function findInteractable(px,py,pz,yaw,list){
       }
       if (colliderRoot.visible) colliderRoot.children.forEach((g) => g.children.forEach((c) => { const en = c.userData.doorEnt; if (en) c.visible = !(en.animState && en.animState.open); }));
     }
+
+
+    // ===== KUAS VEGETASI: model berbasis kode, filter bioma, animasi ringan =====
+    const VEG = { on: false, erase: false, drag: false, solid: true, density: 1, size: 1, biomes: new Set(), sel: 'grass', meta: {}, thumbs: {}, group: null, ref: null, snap: null };
+    const vegU = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3(1e6, 0, 1e6) } };
+    const VEG_TPL = {
+      'Rumput': ['#6fa84a', 'return {\n  parts: [[blades(5, 0.6, 0.22), warna]],\n  wind: 0.12, speed: 2, bend: 1.3, solid: 0, gap: 0.45\n};'],
+      'Bunga': ['#e8b43c', 'return {\n  parts: [\n    [blades(3, 0.45, 0.12), "#5d9440"],\n    [new THREE.OctahedronGeometry(0.12).translate(0, 0.55, 0), warna]\n  ],\n  wind: 0.15, speed: 2.4, bend: 1.2, solid: 0, gap: 0.6\n};'],
+      'Semak': ['#4f8a3a', 'return {\n  parts: [[new THREE.IcosahedronGeometry(0.55).scale(1, 0.75, 1).translate(0, 0.38, 0), warna]],\n  wind: 0.05, speed: 1.6, bend: 0.3, solid: 0, gap: 1\n};'],
+      'Batu': ['#8b8d90', 'return {\n  parts: [[new THREE.DodecahedronGeometry(0.6).translate(0, 0.3, 0), warna]],\n  wind: 0, speed: 0, bend: 0, solid: 0.55, gap: 1.2\n};'],
+      'Pinus': ['#3f6e35', 'return {\n  parts: [\n    [new THREE.CylinderGeometry(0.18, 0.28, 1.6, 6).translate(0, 0.8, 0), "#6b4a2f"],\n    [new THREE.ConeGeometry(1.3, 2.8, 7).translate(0, 2.8, 0), warna]\n  ],\n  wind: 0.03, speed: 1.2, bend: 0, solid: 0.28, gap: 2.6\n};'],
+      'Pohon Bulat': ['#5b9440', 'return {\n  parts: [\n    [new THREE.CylinderGeometry(0.2, 0.3, 2, 6).translate(0, 1, 0), "#6b4a2f"],\n    [new THREE.IcosahedronGeometry(1.4).translate(0, 3, 0), warna]\n  ],\n  wind: 0.03, speed: 1.1, bend: 0, solid: 0.3, gap: 2.8\n};']
+    };
+    const vegNew = (id, tpl, per) => ({ id, name: tpl, per, min: 0.8, max: 1.2, view: VEG_VIEW[tpl], color: VEG_TPL[tpl][0], code: VEG_TPL[tpl][1] });
+    function vegModels() {
+      if (!Array.isArray(state.world.vegModels)) state.world.vegModels = [vegNew('grass', 'Rumput', 60), vegNew('rock', 'Batu', 3), vegNew('tree', 'Pinus', 2)];
+      state.world.vegModels.forEach((m) => { if (m.per === undefined) Object.assign(m, { per: { grass: 60, rock: 3, tree: 2 }[m.id] || 5, min: 0.8, max: 1.2 }); });
+      state.world.vegModels.forEach((m) => { if (!m.view) m.view = VEG_VIEW[m.name] || { grass: 40, rock: 80, tree: 200 }[m.id] || 80; });
+      return state.world.vegModels;
+    }
+    function vegBlades(n, h, spread) {
+      const v = [], uv = [];
+      for (let i = 0; i < Math.min(n, 30); i++) { const a = i * 2.4, x = Math.cos(a) * spread, z = Math.sin(a) * spread; v.push(x - 0.06, 0, z, x + 0.06, 0, z, x * 1.8, h * (0.8 + (i % 3) * 0.2), z * 1.8); uv.push(0, 0, 1, 0, 0.5, 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g;
+    }
+    const vegImages = {};
+    function vegCanvasTex(size, draw) {
+      const c = document.createElement('canvas'); c.width = c.height = Math.max(8, Math.min(256, size || 64));
+      draw(c.getContext('2d'), c.width);
+      const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; return t;
+    }
+    function vegImageTex(url) {
+      if (!url) return null;
+      let img = vegImages[url];
+      if (!img) { img = vegImages[url] = new Image(); img.onload = () => { VEG.thumbs = {}; VEG.ref = null; vegUI(); }; img.src = url; }
+      return img.complete && img.width ? vegCanvasTex(128, (x, n) => x.drawImage(img, 0, 0, n, n)) : null;
+    }
+    function vegCompile(model) {
+      const d = new Function('THREE', 'blades', 'warna', 'tekstur', 'gambar', '"use strict";\n' + model.code)(THREE, vegBlades, model.color, vegCanvasTex, vegImageTex(model.tex));
+      if (!d || !Array.isArray(d.parts) || !d.parts.length || d.parts.length > 4) throw new Error('parts harus berisi 1 sampai 4 bagian');
+      let verts = 0;
+      d.parts.forEach(([g]) => { if (!g || !g.isBufferGeometry) throw new Error('setiap part harus [geometry, warna]'); verts += g.attributes.position.count; });
+      if (verts > 600) throw new Error('Terlalu berat: ' + verts + ' vertex (maks 600)');
+      ['wind', 'speed', 'bend', 'solid', 'gap'].forEach((k) => { d[k] = Number(d[k]) || 0; });
+      return d;
+    }
+    function vegMaterial(color, d, map) {
+      const m = new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide });
+      if (map && map.isTexture) { m.map = map; m.alphaTest = 0.5; }
+      if (!d || (!d.wind && !d.bend)) return m;
+      const own = { uWind: { value: d.wind }, uSpeed: { value: d.speed }, uBend: { value: d.bend } };
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, vegU, own);
+        sh.vertexShader = 'uniform float uTime, uWind, uSpeed, uBend; uniform vec3 uPlayer;\n' + sh.vertexShader.replace('#include <project_vertex>',
+          `vec4 wp = instanceMatrix * vec4(transformed, 1.0);
+           float h = max(transformed.y, 0.0); wp.x += sin(uTime * uSpeed + wp.x * 0.6 + wp.z * 0.4) * uWind * h;
+           vec2 d = wp.xz - uPlayer.xz; float k = max(0.0, 1.0 - length(d) / 1.6) * uBend;
+           wp.xz += normalize(d + 0.001) * k * h; wp.y -= k * h * 0.3;
+           vec4 mvPosition = modelViewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`);
+      };
+      m.customProgramCacheKey = () => 'vegsway';
+      return m;
+    }
+    function vegCell(x, z) {
+      const N = BIOME_GRID_RES, c = (v, size) => Math.max(0, Math.min(N - 1, Math.floor((v / size + 0.5) * N)));
+      return c(z, state.world.depth) * N + c(x, state.world.width);
+    }
+    // Tapak objek scene (rumah, peti, dll.): vegetasi tidak tumbuh di bawahnya
+    function vegFootprints() {
+      const out = [], b = new THREE.Box3();
+      entityRoot.updateMatrixWorld(true);
+      entityMeshMap.forEach((grp) => {
+        if (!grp.visible) return;
+        grp.traverse((o) => {
+          if (!o.isMesh || !o.visible) return;
+          b.setFromObject(o);
+          const ground = getTerrainHeight((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2);
+          if (b.min.y < ground + 6 && b.max.y > ground - 0.2) out.push([b.min.x, b.max.x, b.min.z, b.max.z]);
+        });
+      });
+      return out;
+    }
+    const vegUnder = (boxes, x, z, pad) => boxes.some((b) => x > b[0] - pad && x < b[1] + pad && z > b[2] - pad && z < b[3] + pad);
+    const VEG_CHUNK = 32, VEG_MAX_TOTAL = 40000, VEG_QUALITY = { Rendah: 0.6, Sedang: 1, Tinggi: 1.5 };
+    const VEG_VIEW = { 'Rumput': 40, 'Bunga': 40, 'Semak': 80, 'Batu': 80, 'Pinus': 200, 'Pohon Bulat': 200 };
+    const vegSet = () => state.world.vegSettings || (state.world.vegSettings = { limit: 1500, quality: 'Sedang' });
+    const vegKey = (x, z) => Math.floor(x / VEG_CHUNK) + ',' + Math.floor(z / VEG_CHUNK);
+    function vegDropChunk(key) {
+      const c = VEG.chunks.get(key); if (!c) return;
+      c.group.children.forEach((m) => m.dispose()); VEG.group.remove(c.group); VEG.chunks.delete(key);
+    }
+    // full = true: kompilasi ulang model dan semua chunk. Selain itu hanya chunk yang isinya berubah.
+    function vegRebuild(full) {
+      if (!VEG.group) { VEG.group = new THREE.Group(); VEG.group.userData.isEditorGizmo = true; scene.add(VEG.group); VEG.chunks = new Map(); VEG.parts = []; }
+      if (full) {
+        Array.from(VEG.chunks.keys()).forEach(vegDropChunk);
+        VEG.parts.forEach((p) => p.parts.forEach(([g, m]) => { g.dispose(); if (m.map) m.map.dispose(); m.dispose(); }));
+        VEG.meta = {}; VEG.parts = [];
+        vegModels().forEach((model) => {
+          let d; try { d = vegCompile(model); } catch (e) { return; }
+          VEG.meta[model.id] = d;
+          VEG.parts.push({ model, d, parts: d.parts.map(([g, color, map]) => [g, vegMaterial(color, d, map)]) });
+        });
+      }
+      const buckets = new Map(), o = new THREE.Object3D(); let boxes = null;
+      (state.world.vegetation || []).forEach((i) => { const k = vegKey(i.x, i.z); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); });
+      Array.from(VEG.chunks.keys()).forEach((k) => { if (!buckets.has(k)) vegDropChunk(k); });
+      buckets.forEach((items, key) => {
+        const old = VEG.chunks.get(key);
+        if (old && old.items.length === items.length && items.every((it, n) => it === old.items[n])) return;
+        vegDropChunk(key); boxes = boxes || vegFootprints();
+        const group = new THREE.Group(), box = new THREE.Box3(), visible = [];
+        VEG.parts.forEach(({ model, d, parts }) => {
+          const mine = items.filter((i) => i.t === model.id && !roadExcludeMap[vegCell(i.x, i.z)] && !vegUnder(boxes, i.x, i.z, Math.max(0.3, d.solid * i.s)));
+          if (!mine.length) return;
+          visible.push(...mine);
+          parts.forEach(([g, mat]) => {
+            const mesh = new THREE.InstancedMesh(g, mat, mine.length); mesh.frustumCulled = false; mesh.userData.model = model;
+            mine.forEach((it, n) => { o.position.set(it.x, getTerrainHeight(it.x, it.z), it.z); o.rotation.y = it.r; o.scale.setScalar(it.s); o.updateMatrix(); mesh.setMatrixAt(n, o.matrix); box.expandByPoint(o.position); });
+            group.add(mesh);
+          });
+        });
+        box.expandByScalar(4); box.max.y += 8;
+        VEG.group.add(group); VEG.chunks.set(key, { items, group, box, visible });
+      });
+      vegGridUpdate(); vegCount();
+    }
+    const vegFrustum = new THREE.Frustum(), vegMatrix = new THREE.Matrix4();
+    function vegCull() {
+      const cam = activeCamera(); cam.updateMatrixWorld();
+      vegFrustum.setFromProjectionMatrix(vegMatrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      const byDistance = state.mode === 'preview' || VEG.testView, from = state.mode === 'preview' ? walkState.pos : cam.position;
+      const q = VEG_QUALITY[vegSet().quality] || 1;
+      VEG.chunks.forEach((c) => {
+        c.group.visible = vegFrustum.intersectsBox(c.box); if (!c.group.visible) return;
+        const dist = Math.hypot(Math.max(c.box.min.x - from.x, 0, from.x - c.box.max.x), Math.max(c.box.min.z - from.z, 0, from.z - c.box.max.z));
+        c.group.children.forEach((m) => { m.visible = !byDistance || dist <= m.userData.model.view * q; });
+      });
+    }
+    function vegGridUpdate() {
+      if (VEG.grid) { VEG.group.remove(VEG.grid); VEG.grid.geometry.dispose(); VEG.grid.material.dispose(); VEG.grid = null; }
+      if (!VEG.showGrid) return;
+      const pos = [], col = [];
+      VEG.chunks.forEach((c, key) => {
+        const [cx, cz] = key.split(',').map(Number), rgb = c.items.length >= vegSet().limit * 0.9 ? [1, 0.2, 0.2] : [0.3, 1, 0.5];
+        const pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => { const x = (cx + a) * VEG_CHUNK, z = (cz + b) * VEG_CHUNK; return [x, getTerrainHeight(x, z) + 0.3, z]; });
+        pts.forEach((v, n) => { pos.push(...v, ...pts[(n + 1) % 4]); col.push(...rgb, ...rgb); });
+      });
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      VEG.grid = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, depthTest: false })); VEG.group.add(VEG.grid);
+    }
+    function vegCount(pt) {
+      if (pt) VEG.at = vegKey(pt.x, pt.z);
+      const el = $('#veg-count'); if (!el || !VEG.chunks) return;
+      const c = VEG.chunks.get(VEG.at), n = c ? c.items.length : 0;
+      el.textContent = 'Chunk di kursor: ' + n + ' / ' + vegSet().limit + (n >= vegSet().limit ? ' (PENUH)' : '') + ' · Total: ' + (state.world.vegetation || []).length + ' / ' + VEG_MAX_TOTAL;
+      el.style.color = n >= vegSet().limit * 0.9 ? '#fca5a5' : '#6ee7b7';
+    }
+    function vegTick(time) {
+      vegU.uTime.value = time;
+      if (state.mode === 'preview') vegU.uPlayer.value.copy(walkState.pos); else vegU.uPlayer.value.set(1e6, 0, 1e6);
+      if (roadEd.active && state.mode !== 'sculpt') setRoadTool(false);
+      const snap = state.history[state.historyIdx], full = VEG.ref === null || VEG.snap !== snap;
+      if (full || VEG.ref !== state.world.vegetation) {
+        const loaded = !Array.isArray(state.world.vegModels);
+        VEG.ref = state.world.vegetation; VEG.snap = snap; vegRebuild(full); if (loaded) vegUI();
+      }
+      vegCull();
+    }
+    function vegCollide(p) {
+      if (!VEG.solid || !VEG.chunks) return;
+      const cx = Math.floor(p.x / VEG_CHUNK), cz = Math.floor(p.z / VEG_CHUNK);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const c = VEG.chunks.get((cx + a) + ',' + (cz + b)); if (!c) continue;
+        c.visible.forEach((i) => {
+          const d0 = VEG.meta[i.t]; if (!d0 || !d0.solid) return;
+          const min = d0.solid * i.s + 0.45, dx = p.x - i.x, dz = p.z - i.z, d = Math.hypot(dx, dz);
+          if (d < min && d > 0.001) { p.x = i.x + dx / d * min; p.z = i.z + dz / d * min; }
+        });
+      }
+    }
+    function vegPaint(pt) {
+      const R = state.brush.radius; let list = (state.world.vegetation || []).slice();
+      if (VEG.erase) list = list.filter((i) => Math.hypot(i.x - pt.x, i.z - pt.z) > R);
+      else {
+        const boxes = vegFootprints(), counts = new Map(); let full = false;
+        list.forEach((i) => { const k = vegKey(i.x, i.z); counts.set(k, (counts.get(k) || 0) + 1); });
+        vegModels().forEach((m) => {
+          const meta = VEG.meta[m.id]; if (!meta || !(m.per > 0)) return;
+          const near = list.filter((i) => Math.hypot(i.x - pt.x, i.z - pt.z) < R + 4);
+          const have = near.filter((i) => i.t === m.id && Math.hypot(i.x - pt.x, i.z - pt.z) <= R).length;
+          let need = Math.min(400, Math.round(Math.PI * R * R * m.per / 100) - have);
+          for (let k = need * 4; k > 0 && need > 0 && list.length < VEG_MAX_TOTAL; k--) {
+            const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R, x = pt.x + Math.cos(a) * d, z = pt.z + Math.sin(a) * d;
+            if (Math.abs(x) > state.world.width / 2 || Math.abs(z) > state.world.depth / 2) continue;
+            const cell = vegCell(x, z);
+            if (!VEG.biomes.has(biomeIdMap[cell]) || roadExcludeMap[cell] || vegUnder(boxes, x, z, Math.max(0.3, meta.solid * m.max))) continue;
+            if (near.some((i) => Math.hypot(i.x - x, i.z - z) < (i.t === m.id ? meta.gap : 0.4))) continue;
+            const key = vegKey(x, z);
+            if ((counts.get(key) || 0) >= vegSet().limit) { full = true; continue; }
+            counts.set(key, (counts.get(key) || 0) + 1);
+            const item = { t: m.id, x: +x.toFixed(2), z: +z.toFixed(2), s: +(m.min + Math.random() * (m.max - m.min)).toFixed(2), r: +(Math.random() * 6.28).toFixed(2) };
+            list.push(item); near.push(item); need--;
+          }
+        });
+      }
+      state.world.vegetation = list;
+      if (!VEG.erase && (full || list.length >= VEG_MAX_TOTAL) && !VEG.warned) { VEG.warned = true; showToast(full ? 'Ada chunk yang sudah penuh.' : 'Batas total tanaman tercapai.', 'info'); }
+    }
+    function vegThumb(model) {
+      const key = model.color + model.code + (model.tex || ''); if (VEG.thumbs[key]) return VEG.thumbs[key];
+      let r; try {
+        const d = vegCompile(model), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 0.1, 100), g3 = new THREE.Group();
+        sc.add(new THREE.HemisphereLight(0xffffff, 0x445533, 1.1), g3);
+        d.parts.forEach(([g, c, map]) => g3.add(new THREE.Mesh(g, vegMaterial(c, null, map))));
+        const h = Math.max(0.6, new THREE.Box3().setFromObject(g3).max.y);
+        cam.position.set(h * 1.2, h * 1.1, h * 1.6); cam.lookAt(0, h * 0.45, 0);
+        r = VEG.thumbR || (VEG.thumbR = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true }));
+        r.setSize(64, 64); r.render(sc, cam);
+        g3.children.forEach((c) => { c.geometry.dispose(); c.material.dispose(); });
+        return (VEG.thumbs[key] = r.domElement.toDataURL());
+      } catch (e) { return ''; }
+    }
+    const vegEl = (tag, cls, props) => Object.assign(document.createElement(tag), { className: cls || '' }, props);
+    const vegBtn = (text, onclick, on) => vegEl('button', 'px-1.5 py-1 rounded border border-studio-border ' + (on ? 'bg-studio-accent text-white' : 'bg-studio-bg'), { textContent: text, onclick });
+    const vegRow = (box, ...c) => { const r = vegEl('div', 'flex flex-wrap items-center gap-1'); r.append(...c); box.appendChild(r); return r; };
+    function vegNum(value, min, max, step, set) {
+      return vegEl('input', 'w-14 bg-studio-panel2 border border-studio-border rounded px-1 text-right text-emerald-300', { type: 'number', min, max, step, value,
+        onkeydown: (e) => e.stopPropagation(), onchange: (e) => { const v = Math.max(min, Math.min(max, e.target.value === '' ? min : +e.target.value)); e.target.value = v; set(v); } });
+    }
+    function vegSlider(box, label, obj, k, min, max, step) {
+      const range = vegEl('input', 'studio-range flex-1 min-w-0', { type: 'range', min, max, step, value: obj[k] });
+      const num = vegNum(obj[k], min, max, step, (v) => { obj[k] = v; range.value = v; });
+      range.oninput = () => { obj[k] = +range.value; num.value = range.value; };
+      vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: label }), range, num);
+    }
+    function vegStart(erase) {
+      if (!erase && !VEG.biomes.size) { VEG.on = false; showToast('Pilih dulu bioma tempat menanam.', 'info'); }
+      else { VEG.on = !(VEG.on && VEG.erase === erase); VEG.erase = erase; if (VEG.on && roadEd.active) setRoadTool(false); }
+      vegUI();
+    }
+    function vegUI() {
+      const box = $('#veg-box'); box.innerHTML = '';
+      vegRow(box, vegEl('b', 'text-emerald-300', { textContent: '🌿 KUAS VEGETASI' }));
+      vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '1. Tanam di bioma (wajib pilih):' }));
+      vegRow(box, ...BIOME_REGISTRY.filter((b) => b.group === 'alam' && !b.isExclude).map((b) => {
+        const c = vegBtn(b.label, () => { VEG.biomes.has(b.numericId) ? VEG.biomes.delete(b.numericId) : VEG.biomes.add(b.numericId); if (!VEG.biomes.size && !VEG.erase) VEG.on = false; vegUI(); }, VEG.biomes.has(b.numericId));
+        c.style.borderLeft = '6px solid ' + b.color; return c;
+      }));
+      vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '2. Atur tiap model (klik gambar untuk edit kode):' }));
+      vegModels().forEach((m) => {
+        const card = vegEl('div', 'p-1.5 space-y-1 rounded border border-studio-border bg-studio-bg'); box.appendChild(card);
+        const img = vegEl('img', 'w-10 h-10 cursor-pointer', { alt: m.name, src: vegThumb(m), onclick: () => { VEG.sel = m.id; vegCodeUI(); switchInspectorTab('code'); } });
+        vegRow(card, img, vegEl('b', 'flex-1 truncate', { textContent: m.name }));
+        vegSlider(card, 'Jumlah per 10×10 m (0 sampai 200)', m, 'per', 0, 200, 1);
+        vegSlider(card, 'Jarak pandang, meter (10 sampai 400)', m, 'view', 10, 400, 1);
+        const num = (k) => vegEl('input', 'w-14 bg-studio-panel2 border border-studio-border rounded px-1 text-white', { type: 'number', min: 0.1, max: 10, step: 0.1, value: m[k],
+          onchange: (e) => { m[k] = Math.max(0.1, Math.min(10, +e.target.value || 1)); if (m.min > m.max) m[k === 'min' ? 'max' : 'min'] = m[k]; vegUI(); } });
+        vegRow(card, vegEl('span', '', { textContent: 'Ukuran dari' }), num('min'), vegEl('span', '', { textContent: 'sampai' }), num('max'), vegEl('span', '', { textContent: '×' }));
+      });
+      vegRow(box, vegEl('b', 'w-full text-emerald-300', { textContent: 'Chunk 32×32 m' }));
+      vegRow(box, vegEl('span', '', { textContent: 'Kualitas' }), ...Object.keys(VEG_QUALITY).map((q) => vegBtn(q, () => { vegSet().quality = q; vegUI(); }, vegSet().quality === q)));
+      vegRow(box, vegEl('span', 'flex-1', { textContent: 'Batas tanaman per chunk' }), vegNum(vegSet().limit, 100, 5000, 1, (v) => { vegSet().limit = v; vegGridUpdate(); vegCount(); }));
+      vegRow(box, vegBtn('Garis Chunk', () => { VEG.showGrid = !VEG.showGrid; vegGridUpdate(); vegUI(); }, VEG.showGrid), vegBtn('Tes Jarak di Editor', () => { VEG.testView = !VEG.testView; vegUI(); }, VEG.testView));
+      vegRow(box, vegEl('span', 'w-full', { id: 'veg-count' })); vegCount();
+      vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '3. Eksekusi:' }));
+      vegRow(box, vegBtn(VEG.on && !VEG.erase ? '● Menanam' : 'Tanam', () => vegStart(false), VEG.on && !VEG.erase), vegBtn('Hapus', () => vegStart(true), VEG.on && VEG.erase),
+        vegBtn('Tabrakan: ' + (VEG.solid ? 'ON' : 'OFF'), () => { VEG.solid = !VEG.solid; vegUI(); }, VEG.solid));
+    }
+    function vegCodeUI() {
+      let box = $('#veg-code');
+      if (!box) { box = vegEl('div', 'space-y-1.5 p-2 mb-2 rounded-lg border border-emerald-500/40 text-[10px] text-white', { id: 'veg-code' }); $('#insp-pane-code').prepend(box); }
+      box.innerHTML = '';
+      const models = vegModels(), m = models.find((x) => x.id === VEG.sel) || models[0];
+      const refresh = () => { VEG.ref = null; vegUI(); vegCodeUI(); };
+      vegRow(box, vegEl('b', 'text-emerald-300', { textContent: '🌿 KODE MODEL VEGETASI' }));
+      vegRow(box, ...models.map((x) => vegBtn(x.name, () => { VEG.sel = x.id; vegCodeUI(); }, m && x.id === m.id)),
+        vegBtn('+ Model', () => { const n = vegNew('v' + Date.now(), 'Semak', 10); models.push(n); VEG.sel = n.id; refresh(); }));
+      if (!m) return;
+      const tpl = vegEl('select', 'flex-1 bg-studio-bg border border-studio-border rounded text-white', { onchange: (e) => {
+        const t = VEG_TPL[e.target.value]; if (!t) return; Object.assign(m, { name: e.target.value, color: t[0], code: t[1], view: VEG_VIEW[e.target.value] }); refresh(); } });
+      ['Ganti bentuk…', ...Object.keys(VEG_TPL)].forEach((k) => tpl.add(new Option(k, k)));
+      vegRow(box, vegEl('input', 'w-24 bg-studio-bg border border-studio-border rounded px-1 text-white', { value: m.name, onchange: (e) => { m.name = e.target.value || m.name; refresh(); } }),
+        vegEl('input', 'w-8 h-6 bg-transparent', { type: 'color', value: m.color, onchange: (e) => { m.color = e.target.value; refresh(); } }), tpl);
+      const status = vegEl('div', 'text-emerald-300', { textContent: '✓ Aktif' });
+      let timer;
+      const area = vegEl('textarea', 'w-full h-56 bg-[#0b0d11] border border-studio-border rounded p-1.5 font-mono text-[10px] text-white', { value: m.code, spellcheck: false });
+      area.oninput = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          try { vegCompile({ color: m.color, tex: m.tex, code: area.value }).parts.forEach(([g]) => g.dispose()); m.code = area.value; VEG.ref = null; vegUI(); status.className = 'text-emerald-300'; status.textContent = '✓ Aktif'; }
+          catch (e) { status.className = 'text-red-300'; status.textContent = '✕ ' + e.message; }
+        }, 500);
+      };
+      area.onkeydown = (e) => e.stopPropagation();
+      box.append(area, status);
+      const file = vegEl('input', 'hidden', { type: 'file', accept: 'image/*', onchange: (e) => {
+        const f = e.target.files[0]; if (!f) return;
+        const rd = new FileReader(); rd.onload = () => { const img = new Image(); img.onload = () => {
+          const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(img, 0, 0, 128, 128);
+          m.tex = c.toDataURL('image/png'); refresh(); }; img.src = rd.result; }; rd.readAsDataURL(f); } });
+      vegRow(box, file, vegBtn(m.tex ? 'Ganti Gambar' : 'Upload Gambar', () => file.click()), ...(m.tex ? [vegBtn('Lepas Gambar', () => { delete m.tex; refresh(); })] : []));
+      vegRow(box, vegEl('pre', 'w-full whitespace-pre-wrap text-studio-muted', { textContent: 'Texture: parts: [[geometry, "#ffffff", gambar]] untuk gambar upload,\natau buat dari kode:\nconst t = tekstur(64, (ctx, s) => { ctx.fillStyle = "#777"; ctx.fillRect(0,0,s,s); });\nlalu [geometry, "#ffffff", t]' }));
+      vegRow(box, vegEl('span', 'text-studio-muted', { textContent: 'wind = goyang angin, speed = kecepatan, bend = nyibak karakter, solid = radius tabrak (0 = tembus), gap = jarak tanam.' }));
+      vegRow(box, vegBtn('Hapus Model Ini', () => {
+        models.splice(models.indexOf(m), 1); state.world.vegetation = (state.world.vegetation || []).filter((i) => i.t !== m.id);
+        VEG.sel = models[0] && models[0].id; refresh(); pushHistory();
+      }));
+    }
+    const vegActive = () => VEG.on && state.mode === 'sculpt' && !roadEd.active;
+    addEventListener('pointerdown', (e) => {
+      VEG.warned = false;
+      if (!vegActive() || e.button !== 0 || e.target.id !== 'viewport-canvas') return;
+      const hit = getPointerGroundHit(e); if (!hit) return;
+      e.stopPropagation(); e.preventDefault(); VEG.drag = { x: hit.x, z: hit.z }; vegPaint(hit);
+    }, true);
+    addEventListener('pointermove', (e) => {
+      if (!VEG.drag) { if (vegActive() && e.target.id === 'viewport-canvas') { const h = getPointerGroundHit(e); if (h) vegCount(h); } return; }
+      e.stopPropagation();
+      const hit = getPointerGroundHit(e); if (!hit) return;
+      brushRingMesh.position.set(hit.x, hit.y + 0.18, hit.z); vegCount(hit);
+      if (Math.hypot(hit.x - VEG.drag.x, hit.z - VEG.drag.z) > state.brush.radius * 0.4) { VEG.drag = { x: hit.x, z: hit.z }; vegPaint(hit); }
+    }, true);
+    addEventListener('pointerup', () => { if (VEG.drag) { VEG.drag = false; pushHistory(); } }, true);
+    $$('.sculpt-btn').forEach((b) => b.addEventListener('click', () => { if (VEG.on) { VEG.on = false; vegUI(); } }));
+    vegUI(); vegCodeUI();
 
     window.onload = function () { initStudio(); };
   })();

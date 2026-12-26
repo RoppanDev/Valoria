@@ -404,6 +404,7 @@ function findInteractable(px,py,pz,yaw,list){
         walkState.pos.z + (Math.cos(walkState.yaw) * (-f) - Math.sin(walkState.yaw) * s) / l * spd * dt,
         walkState.pos.y, walkState.pos.y + 1.85, 0.45
       );
+      vegCollide(res);
       walkState.pos.x = res.x; walkState.pos.z = res.z; walkState.surface = res.surfaceName;
       const level = waterAt(walkState.pos.x, walkState.pos.z), swim = level - walkState.pos.y > 1;
       const fallVy = walkState.velY;
@@ -478,7 +479,7 @@ function findInteractable(px,py,pz,yaw,list){
     function focusSelected() { const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (en) { camOrbit.target.set(...en.pos); camOrbit.radius = 22; updateCameraFromOrbit(); } }
     function pushHistory() {
       rebuildRiverMeshes();
-      const snap = JSON.stringify({ entities: state.entities, heights: Array.from(terrainHeights), holes: Array.from(terrainHoles), colors: Array.from(terrainColors), rivers: state.world.rivers || [], basins: state.world.waterBasins || [], roads: state.world.roads || [], paint: paintSnapshot(), width: state.world.width, depth: state.world.depth });
+      const snap = JSON.stringify({ veg: state.world.vegetation || [], entities: state.entities, heights: Array.from(terrainHeights), holes: Array.from(terrainHoles), colors: Array.from(terrainColors), rivers: state.world.rivers || [], basins: state.world.waterBasins || [], roads: state.world.roads || [], paint: paintSnapshot(), width: state.world.width, depth: state.world.depth });
       if (state.history[state.historyIdx] === snap) return;
       state.history = state.history.slice(0, state.historyIdx + 1); state.history.push(snap);
       if (state.history.length > 25) state.history.shift(); state.historyIdx = state.history.length - 1;
@@ -489,6 +490,7 @@ function findInteractable(px,py,pz,yaw,list){
       terrainHeights.set(snap.heights); if (snap.holes) terrainHoles.set(snap.holes);
       terrainColors.set(snap.colors); if (snap.paint) restorePaint(snap.paint.image, snap.paint.ids); state.world.rivers = snap.rivers; state.world.waterBasins = snap.basins;
       state.world.roads = snap.roads || [];
+      state.world.vegetation = snap.veg || [];
       if (snap.width && (snap.width !== state.world.width || snap.depth !== state.world.depth)) {
         state.world.width = snap.width; state.world.depth = snap.depth;
         syncWorldSize(); buildTerrainMesh(); buildOverlays(); rebuildRiverMeshes();
