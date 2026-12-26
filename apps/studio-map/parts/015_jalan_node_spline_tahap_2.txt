@@ -445,6 +445,12 @@
             ${thumbUrl ? `<img src="${thumbUrl}" alt="${a.name}" class="w-full h-full object-contain pointer-events-none" />` : `<span class="text-xs opacity-60">3D</span>`}
           </div>
           <div class="text-[10px] font-medium text-center leading-tight line-clamp-1 w-full">${a.name}</div>`;
+        const edit = document.createElement('span');
+        edit.textContent = '✎ Edit';
+        edit.className = 'btn-edit-aset';
+        edit.style.cssText = 'display:block;width:100%;text-align:center;font-size:10px;padding:3px;border-radius:5px;background:#0e7490;color:#fff';
+        edit.onclick = (ev) => { ev.stopPropagation(); editAsset(a); };
+        if (a.cat !== 'npc' && !customPrefabs.includes(a)) card.appendChild(edit);
         card.onclick = () => {
           state.activeAssetId = a.id; setTool('place'); renderAssetLibrary();
           showToast(`Mode Stamp: klik tanah untuk menaruh "${a.name}".`, 'info');
@@ -550,7 +556,7 @@
             const r = mountEntityMesh(e);
             if (r.subColliders && r.subColliders.length) { applyCodeColliders(e, r.subColliders); updateColliderHelper(e); }
           });
-          localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg }));
+          persistCustomCode();
         } else {
           obj.customCode = code;
           const r = mountEntityMesh(obj);
@@ -824,6 +830,7 @@
     }
 
     function persistCustomCode() {
+      kirimPustaka();
       try { localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg })); return true; }
       catch (e) { showToast('Gagal menyimpan ke browser (penyimpanan penuh/diblokir).', 'err'); return false; }
     }

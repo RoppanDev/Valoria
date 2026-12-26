@@ -19,6 +19,7 @@ fn kind_info(kind: &str) -> Option<(&'static str, &'static str, &'static str)> {
     match kind {
         "characters" => Some(("characters", ".character.json", "valoria")),
         "creatures" => Some(("creatures", ".creature.json", "valoriaCreature")),
+        "studio" => Some(("studio", ".studio.json", "valoriaStudio")),
         _ => None,
     }
 }

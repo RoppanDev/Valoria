@@ -841,8 +841,8 @@
 
               <div class="flex items-center justify-between gap-1 text-[10px] bg-studio-panel2 border border-studio-border rounded px-2 py-1">
                 <select id="lc-scope" class="bg-studio-bg border border-studio-border rounded px-1 py-0.5 text-[10px] text-white outline-none">
+                  <option value="global">Semua Tipe Ini (tersimpan)</option>
                   <option value="single">Hanya Objek Ini</option>
-                  <option value="global">Semua Tipe Ini</option>
                 </select>
                 <label class="flex items-center gap-1 cursor-pointer text-emerald-300">
                   <input id="lc-auto-live" type="checkbox" checked class="accent-emerald-400" />

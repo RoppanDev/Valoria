@@ -454,6 +454,7 @@
         const s = localStorage.getItem(CUSTOM_CODE_KEY);
         if (s) { const p = JSON.parse(s); if (Array.isArray(p.assets)) customCodeAssets = p.assets; if (p.overrides) assetCodeOverrides = p.overrides; if (p.anim) assetAnimCfg = p.anim; }
       } catch (e) {}
+      setTimeout(muatPustaka, 0);
 
       applySkyPreset('day'); syncWorldUI(); renderBiomeSwatches(); populateDesaValoria(); renderAssetLibrary();
       try { state.lockRotY = localStorage.getItem('valoria_lock_rot_y') === '1'; } catch (e) {}
@@ -542,6 +543,7 @@
       const m = new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide });
       if (map && map.isTexture) { m.map = map; m.alphaTest = 0.5; }
       if (!d || (!d.wind && !d.bend)) return m;
+      m.userData.sway = { wind: d.wind, speed: d.speed, bend: d.bend };
       const own = { uWind: { value: d.wind }, uSpeed: { value: d.speed }, uBend: { value: d.bend } };
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, vegU, own);
@@ -660,7 +662,7 @@
       const snap = state.history[state.historyIdx], full = VEG.ref === null || VEG.snap !== snap;
       if (full || VEG.ref !== state.world.vegetation) {
         const loaded = !Array.isArray(state.world.vegModels);
-        VEG.ref = state.world.vegetation; VEG.snap = snap; vegRebuild(full); if (loaded) vegUI();
+        VEG.ref = state.world.vegetation; VEG.snap = snap; vegRebuild(full); if (loaded) { vegUI(); vegCodeUI(); }
       }
       vegCull();
     }

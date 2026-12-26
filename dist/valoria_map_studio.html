@@ -1026,8 +1026,8 @@
 
               <div class="flex items-center justify-between gap-1 text-[10px] bg-studio-panel2 border border-studio-border rounded px-2 py-1">
                 <select id="lc-scope" class="bg-studio-bg border border-studio-border rounded px-1 py-0.5 text-[10px] text-white outline-none">
+                  <option value="global">Semua Tipe Ini (tersimpan)</option>
                   <option value="single">Hanya Objek Ini</option>
-                  <option value="global">Semua Tipe Ini</option>
                 </select>
                 <label class="flex items-center gap-1 cursor-pointer text-emerald-300">
                   <input id="lc-auto-live" type="checkbox" checked class="accent-emerald-400" />
@@ -4424,6 +4424,12 @@
             ${thumbUrl ? `<img src="${thumbUrl}" alt="${a.name}" class="w-full h-full object-contain pointer-events-none" />` : `<span class="text-xs opacity-60">3D</span>`}
           </div>
           <div class="text-[10px] font-medium text-center leading-tight line-clamp-1 w-full">${a.name}</div>`;
+        const edit = document.createElement('span');
+        edit.textContent = '✎ Edit';
+        edit.className = 'btn-edit-aset';
+        edit.style.cssText = 'display:block;width:100%;text-align:center;font-size:10px;padding:3px;border-radius:5px;background:#0e7490;color:#fff';
+        edit.onclick = (ev) => { ev.stopPropagation(); editAsset(a); };
+        if (a.cat !== 'npc' && !customPrefabs.includes(a)) card.appendChild(edit);
         card.onclick = () => {
           state.activeAssetId = a.id; setTool('place'); renderAssetLibrary();
           showToast(`Mode Stamp: klik tanah untuk menaruh "${a.name}".`, 'info');
@@ -4529,7 +4535,7 @@
             const r = mountEntityMesh(e);
             if (r.subColliders && r.subColliders.length) { applyCodeColliders(e, r.subColliders); updateColliderHelper(e); }
           });
-          localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg }));
+          persistCustomCode();
         } else {
           obj.customCode = code;
           const r = mountEntityMesh(obj);
@@ -4803,6 +4809,7 @@
     }
 
     function persistCustomCode() {
+      kirimPustaka();
       try { localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg })); return true; }
       catch (e) { showToast('Gagal menyimpan ke browser (penyimpanan penuh/diblokir).', 'err'); return false; }
     }
@@ -4883,6 +4890,7 @@
       if (Array.isArray(d.customCodeAssets)) customCodeAssets = d.customCodeAssets;
       if (d.assetCodeOverrides) assetCodeOverrides = d.assetCodeOverrides;
       assetAnimCfg = d.assetAnimCfg || {};
+      terapkanPustaka(); /* pustaka repo menang atas salinan lama di file proyek */
       loadTerrainData(d.terrainData);
       state.world.roads = sanitizeRoads(d.world.roads); refreshRoads();
       state.entities.slice().forEach((e) => removeEntityById(e.id));
@@ -4892,6 +4900,78 @@
       refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); updateDiagnostics();
       showToast('Proyek berhasil dimuat!', 'ok');
     }
+
+  /* ---- Pustaka permanen: content/studio/library.studio.json ---- */
+  let pustaka = null, pustakaSiap = false, antreSimpan = null, jejakVeg = '';
+
+  function terapkanPustaka() {
+    if (!pustaka) return;
+    const aset = new Map(customCodeAssets.map((a) => [a.id, a]));
+    (pustaka.assets || []).forEach((a) => aset.set(a.id, a));
+    customCodeAssets = [...aset.values()];
+    assetCodeOverrides = Object.assign({}, assetCodeOverrides, pustaka.overrides);
+    assetAnimCfg = Object.assign({}, assetAnimCfg, pustaka.anim);
+    if (Array.isArray(pustaka.veg)) {
+      const simpanan = JSON.parse(JSON.stringify(pustaka.veg));
+      const ada = new Set(simpanan.map((m) => m.id)), dipakai = new Set((state.world.vegetation || []).map((i) => i.t));
+      /* Model milik map yang masih tertanam tetap dipertahankan. */
+      state.world.vegModels = simpanan.concat((state.world.vegModels || []).filter((m) => !ada.has(m.id) && dipakai.has(m.id)));
+      jejakVeg = JSON.stringify(state.world.vegModels);
+      VEG.thumbs = {}; VEG.ref = null; vegUI(); vegCodeUI();
+    }
+  }
+
+  function kirimPustaka() {
+    if (!pustakaSiap) return;
+    clearTimeout(antreSimpan);
+    antreSimpan = setTimeout(async () => {
+      pustaka = { valoriaStudio: 1, assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg, veg: vegModels() };
+      try {
+        const res = await fetch('/api/save/studio/library', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pustaka)
+        });
+        if (!res.ok) throw new Error((await res.text()) || res.status);
+        showToast('Tersimpan permanen di content/studio/', 'ok');
+      } catch (e) {
+        jejakVeg = '';
+        showToast('BELUM tersimpan ke repo (server Rust mati?): ' + e.message, 'err');
+      }
+    }, 600);
+  }
+
+  async function muatPustaka() {
+    try {
+      const res = await fetch('/content/studio/library.studio.json', { cache: 'no-store' });
+      if (res.ok) pustaka = await res.json();
+      else if (res.status !== 404) throw new Error(res.status);
+    } catch (e) { console.warn('Pustaka tidak terbaca:', e.message); return; }
+    pustakaSiap = true;
+    if (pustaka) {
+      terapkanPustaka();
+      compiledFactoryCache.clear(); assetThumbCache.clear();
+      state.entities.forEach((e) => mountEntityMesh(e));
+      renderAssetLibrary(); refreshOutliner();
+    } else if (customCodeAssets.length || Object.keys(assetCodeOverrides).length) {
+      kirimPustaka(); /* pindahkan editan lama di browser ini ke repo */
+    }
+    /* Setiap perubahan model vegetasi (kode, warna, gambar, slider) ikut disimpan. */
+    setInterval(() => {
+      const kini = JSON.stringify(vegModels());
+      if (kini !== jejakVeg) { jejakVeg = kini; kirimPustaka(); }
+    }, 1500);
+  }
+
+  /** Membuka editor layar penuh untuk sebuah aset di library. */
+  function editAsset(a) {
+    if (focus) exitFocusMode();
+    const code = getEditableCodeForEntity({ assetId: a.id, name: a.name, meta: {} });
+    enterFocusMode(null);
+    fillForm({ id: a.id, name: a.name, cat: a.cat, col: a.col, colMode: a.colMode, code }, true);
+    focus.autoId = false; /* simpan menimpa aset ini, bukan membuat salinan */
+    resetFocusPose(); isolateFocus();
+    focus.appliedCode = $('#ca-code-input').value;
+    setCodeStatus(true, '✓ Mengedit aset "' + a.name + '". Tekan Simpan untuk menyimpan.');
+  }
 
   function simpan(d) {
     return new Promise((ok, gagal) => {
@@ -4920,13 +5000,31 @@
       };
       try {
         state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && String(e.assetId).startsWith('spawn')) set(m, 'visible', false); });
+        /* Resep animasi, vegetasi padat, dan data air untuk game. */
+        const hidup = state.entities.filter((e) => !e.hidden && entityAnimMap.has(e.id) && !String(e.assetId).startsWith('spawn'));
+        const resep = {
+          csg: createValoriaCSG.toString(), nameParts: nameParts.toString(), driver: makeAnimDriver.toString(),
+          renang: swimStep.toString(), percik: waterFx.toString(),
+          animasi: hidup.map((e) => {
+            const ca = customCodeAssets.find((x) => x.id === e.assetId);
+            const kode = e.customCode || assetCodeOverrides[e.assetId] || (ca && ca.code);
+            const pabrik = BUILTIN_BUILDERS[e.assetId];
+            return { id: e.id, kode: kode || null, pabrik: !kode && pabrik ? pabrik.toString() : null };
+          }).filter((a) => a.kode || a.pabrik)
+        };
+        resep.animasi.forEach((a) => { const m = entityMeshMap.get(a.id); if (m) set(m, 'visible', false); });
+        const pohon = (state.world.vegetation || []).map((i) => {
+          const meta = VEG.meta && VEG.meta[i.t];
+          return meta && meta.solid ? { x: i.x, z: i.z, r: +(meta.solid * i.s).toFixed(2) } : null;
+        }).filter(Boolean);
+        const air = { sel: waterCells, seg: TERRAIN_SEG };
         bungkus(entityRoot, false);
         const adaVeg = typeof VEG !== 'undefined' && VEG.group;
         if (adaVeg) { bungkus(VEG.group, true); if (VEG.grid) set(VEG.grid, 'visible', false); }
         const kanvas = makeCanvas(albedoRes), ctx = kanvas.getContext('2d');
         ctx.drawImage(baseTerrainCanvas, 0, 0); ctx.drawImage(roadLayerCanvas, 0, 0);
         const collider = state.entities.filter((e) => !e.hidden && !String(e.assetId).startsWith('spawn')).flatMap(getEntityColliderList);
-        d.baked = { collider, fisika: walkCollide.toString(), objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
+        d.baked = { angin: vegMaterial.toString(), collider, fisika: walkCollide.toString(), resep, pohon, air, objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
       } catch (e) {
         console.error(e); showToast('Gagal kirim: ' + e.message, 'err'); return;
       } finally {
@@ -6023,6 +6121,7 @@ function findInteractable(px,py,pz,yaw,list){
         const s = localStorage.getItem(CUSTOM_CODE_KEY);
         if (s) { const p = JSON.parse(s); if (Array.isArray(p.assets)) customCodeAssets = p.assets; if (p.overrides) assetCodeOverrides = p.overrides; if (p.anim) assetAnimCfg = p.anim; }
       } catch (e) {}
+      setTimeout(muatPustaka, 0);
 
       applySkyPreset('day'); syncWorldUI(); renderBiomeSwatches(); populateDesaValoria(); renderAssetLibrary();
       try { state.lockRotY = localStorage.getItem('valoria_lock_rot_y') === '1'; } catch (e) {}
@@ -6111,6 +6210,7 @@ function findInteractable(px,py,pz,yaw,list){
       const m = new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide });
       if (map && map.isTexture) { m.map = map; m.alphaTest = 0.5; }
       if (!d || (!d.wind && !d.bend)) return m;
+      m.userData.sway = { wind: d.wind, speed: d.speed, bend: d.bend };
       const own = { uWind: { value: d.wind }, uSpeed: { value: d.speed }, uBend: { value: d.bend } };
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, vegU, own);
@@ -6229,7 +6329,7 @@ function findInteractable(px,py,pz,yaw,list){
       const snap = state.history[state.historyIdx], full = VEG.ref === null || VEG.snap !== snap;
       if (full || VEG.ref !== state.world.vegetation) {
         const loaded = !Array.isArray(state.world.vegModels);
-        VEG.ref = state.world.vegetation; VEG.snap = snap; vegRebuild(full); if (loaded) vegUI();
+        VEG.ref = state.world.vegetation; VEG.snap = snap; vegRebuild(full); if (loaded) { vegUI(); vegCodeUI(); }
       }
       vegCull();
     }

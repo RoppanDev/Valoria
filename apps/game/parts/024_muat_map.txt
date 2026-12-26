@@ -32,7 +32,13 @@
     });
     isi(d);
     hias(d);
+    angin(d);
+    /* Kilau bawaan game dimatikan; kabut mengikuti setelan map. */
+    const dunia = window.valoriaGame.world;
+    if (dunia.dustMotes) dunia.dustMotes.visible = false;
+    if (dunia.scene.fog && d.world.fogDensity !== undefined) dunia.scene.fog = new THREE.FogExp2(dunia.scene.fog.color.getHex(), d.world.fogDensity);
     fisika(d);
+    if (window.VALORIA_HIDUPKAN) window.VALORIA_HIDUPKAN(d);
   }
 
     function isi(d) {
@@ -73,7 +79,11 @@
     const jalan = new Function('return (' + B.fisika + ')')();
     const R = 0.45;
     /* Pintu belum bisa dibuka di game, jadi penghalang pintu tertutup dilewati dulu. */
-    const cols = B.collider.filter((c) => c.when !== 'closed');
+    const status = window.VALORIA_PINTU = {};
+    const beranimasi = new Set(((B.resep && B.resep.animasi) || []).map((a) => a.id));
+    /* Penghalang pintu hanya dipakai bila pintunya bisa dibuka. */
+    const cols = B.collider.filter((c) => c.when !== 'closed' || beranimasi.has(c.id));
+    cols.forEach((c) => { c.st = status[c.id] = status[c.id] || { open: false }; });
     const dekat = (x, z) => cols.filter((c) => Math.abs(c.x - x) < c.hw + c.hd + 4 && Math.abs(c.z - z) < c.hw + c.hd + 4);
     const tanah = window.VALORIA_MAP.height;
     const hitung = (x, z) => jalan(dekat(x, z), x, z, pl.position.y, pl.position.y + 1.85, R, tanah(x, z), 'Tanah', tanah);
@@ -92,12 +102,33 @@
 
     /* Monster dan hewan: dinding diteruskan ke daftar penghalang game. */
     cols.forEach((c) => {
-      if (c.mode === 'walkable_deck' || c.maxY - tanah(c.x, c.z) < 0.6) return;
+      if (c.when === 'closed' || c.mode === 'walkable_deck' || c.maxY - tanah(c.x, c.z) < 0.6) return;
       if (c.type === 'circle') { W.obstacles.push({ x: c.x, z: c.z, r: c.hw }); return; }
       const co = Math.abs(Math.cos(c.ry)), si = Math.abs(Math.sin(c.ry));
       const ex = c.hw * co + c.hd * si, ez = c.hw * si + c.hd * co;
       W.obstacles.push({ minX: c.x - ex, maxX: c.x + ex, minZ: c.z - ez, maxZ: c.z + ez });
     });
+  }
+
+  /** Angin dan tekukan rumput, memakai shader yang sama dengan Map Studio. */
+  let loopAngin = 0;
+  function angin(d) {
+    const B = d.baked || {}, g = window.valoriaGame;
+    cancelAnimationFrame(loopAngin);
+    if (!B.angin) return;
+    const vegU = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3(1e6, 0, 1e6) } };
+    const buat = new Function('THREE', 'vegU', 'return (' + B.angin + ')')(THREE, vegU);
+    window.VALORIA_HIASAN.forEach((o) => o.traverse((m) => {
+      const lama = m.material, s = lama && lama.userData && lama.userData.sway;
+      if (s) m.material = buat(lama.color, s, lama.map);
+    }));
+    const mulai = performance.now();
+    const putar = (now) => {
+      loopAngin = requestAnimationFrame(putar);
+      vegU.uTime.value = (now - mulai) / 1000;
+      vegU.uPlayer.value.copy(g.player.position);
+    };
+    loopAngin = requestAnimationFrame(putar);
   }
 
   function simpan(d) {
