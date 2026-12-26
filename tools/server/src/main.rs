@@ -63,34 +63,9 @@ fn write_manifest() -> io::Result<()> {
     fs::rename(&tmp, &file)
 }
 
-/// Menampilkan halaman indeks sederhana untuk mengakses permainan dan seluruh studio.
+/// Menampilkan launcher untuk permainan dan seluruh studio (isi halaman: src/launcher.html).
 async fn home() -> Html<&'static str> {
-    Html(
-        r#"<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Valoria Local Server</title>
-  <style>
-    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f172a;color:#e2e8f0;font-family:system-ui,sans-serif}
-    .card{width:min(420px,90vw);padding:24px;border-radius:14px;background:#1e293b;border:1px solid #334155}
-    h1{margin:0 0 14px;font-size:20px;color:#fde68a}
-    a{display:block;margin:8px 0;padding:12px 14px;border-radius:10px;background:#0f172a;color:#e2e8f0;text-decoration:none;border:1px solid #334155}
-    a:hover{border-color:#059669;background:#112238}
-  </style>
-</head>
-<body>
-  <main class="card">
-    <h1>Valoria Local Server</h1>
-    <a href="/valoria_survivor.html">Game: valoria_survivor.html</a>
-    <a href="/valoria_character_studio.html">Studio Karakter: valoria_character_studio.html</a>
-    <a href="/Valoria_Creature_Studio.html">Studio Monster: Valoria_Creature_Studio.html</a>
-    <a href="/valoria_map_studio.html">Studio Map: valoria_map_studio.html</a>
-  </main>
-</body>
-</html>"#,
-    )
+    Html(include_str!("launcher.html"))
 }
 
 /// Menyimpan payload JSON dari studio ke direktori content/ beserta cadangan berkas lama.
