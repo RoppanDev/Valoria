@@ -148,6 +148,7 @@
     const g = window.valoriaGame, W = g.world, B = d.baked;
     if (window.VALORIA_HIASAN) window.VALORIA_HIASAN.forEach((o) => W.scene.remove(o));
     window.VALORIA_HIASAN = [];
+    window.VALORIA_NPC_ENT = null;
     if (!B) return;
     [B.objek, B.tanaman].forEach((json) => {
       if (!json) return;
@@ -172,6 +173,9 @@
         m.visible = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)) <= m.userData.view;
       });
     }, 250);
+    window.VALORIA_NPC_ENT = (d.entities || []).filter((e) => String(e.assetId).startsWith('npc_')).map((e) => ({
+      e, mesh: window.VALORIA_HIASAN[0].children.find((m) => Math.hypot(m.position.x - e.pos[0], m.position.z - e.pos[2]) < 0.05)
+    }));
     new THREE.TextureLoader().load(B.tanah, (tex) => {
       if (W.renderer) tex.encoding = W.renderer.outputEncoding;
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 });

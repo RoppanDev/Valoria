@@ -91,8 +91,36 @@
         }
 
         _checkShopProximity() {
+          let daftar = CONFIG.shops;
+          if (window.VALORIA_NPC_ENT) {
+            const p = this.player.position;
+            let sapa = '', dekat = 6;
+            daftar = [];
+            window.VALORIA_NPC_ENT.forEach(({ e, mesh }) => {
+              const x = e.pos[0], z = e.pos[2], jarak = Math.hypot(p.x - x, p.z - z);
+              const shop = CONFIG.shops.find((c) => 'npc_' + c.id === e.assetId);
+              if (shop) daftar.push({ ...shop, x, z, rotY: 0, interactOffsetZ: 0 });
+              if (mesh) {
+                const tuju = jarak < 6 ? Math.atan2(p.x - x, p.z - z) : (e.rot ? e.rot[1] : 0);
+                mesh.rotation.y += Math.atan2(Math.sin(tuju - mesh.rotation.y), Math.cos(tuju - mesh.rotation.y)) * 0.1;
+              }
+              if (jarak < dekat) {
+                dekat = jarak;
+                sapa = shop ? shop.npcName + ': ' + shop.greeting : e.name + ': Halo! Hati-hati di luar sana.';
+              }
+            });
+            let el = document.getElementById('npc-sapa');
+            if (!el) {
+              el = document.createElement('div');
+              el.id = 'npc-sapa';
+              el.style.cssText = 'position:fixed;left:50%;bottom:190px;transform:translateX(-50%);z-index:50;max-width:80vw;padding:10px 16px;border-radius:10px;background:rgba(15,20,28,.85);color:#fff;pointer-events:none';
+              document.body.appendChild(el);
+            }
+            el.textContent = sapa;
+            el.style.display = sapa && this.state === 'playing' ? 'block' : 'none';
+          }
           let nearestShop = null, bestDist = CONFIG.player.shopInteractRadius;
-          CONFIG.shops.forEach((shop) => {
+          daftar.forEach((shop) => {
             const offset = shop.interactOffsetZ || 0;
             const ix = shop.x + Math.sin(shop.rotY || 0) * offset;
             const iz = shop.z + Math.cos(shop.rotY || 0) * offset;
