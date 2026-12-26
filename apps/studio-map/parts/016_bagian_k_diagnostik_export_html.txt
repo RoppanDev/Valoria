@@ -71,6 +71,54 @@
       showToast('Proyek berhasil dimuat!', 'ok');
     }
 
+  function simpan(d) {
+    return new Promise((ok, gagal) => {
+      const buka = indexedDB.open('valoria_kirim', 1);
+      buka.onupgradeneeded = () => buka.result.createObjectStore('map');
+      buka.onerror = () => gagal(buka.error);
+      buka.onsuccess = () => {
+        const db = buka.result, tx = db.transaction('map', 'readwrite'), st = tx.objectStore('map');
+        const req = d === undefined ? st.get('aktif') : d === null ? st.delete('aktif') : st.put(d, 'aktif');
+        tx.oncomplete = () => { db.close(); ok(req.result); };
+        tx.onerror = () => gagal(tx.error);
+      };
+    });
+  }
+    function kirimKeGame() {
+      rebuildRiverMeshes();
+      const d = serializeProject(), bekas = [];
+      const set = (o, k, v) => { bekas.push([o, k, o[k]]); o[k] = v; };
+      const bungkus = (root, tampilkan) => {
+        root.traverse((o) => {
+          set(o, 'userData', {});
+          if (tampilkan) set(o, 'visible', true);
+          const g = o.geometry;
+          if (g && g.parameters) { set(g, 'parameters', undefined); set(g, 'type', 'BufferGeometry'); set(g, 'toJSON', THREE.BufferGeometry.prototype.toJSON); }
+        });
+      };
+      try {
+        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && String(e.assetId).startsWith('spawn')) set(m, 'visible', false); });
+        bungkus(entityRoot, false);
+        const adaVeg = typeof VEG !== 'undefined' && VEG.group;
+        if (adaVeg) { bungkus(VEG.group, true); if (VEG.grid) set(VEG.grid, 'visible', false); }
+        const kanvas = makeCanvas(albedoRes), ctx = kanvas.getContext('2d');
+        ctx.drawImage(baseTerrainCanvas, 0, 0); ctx.drawImage(roadLayerCanvas, 0, 0);
+        d.baked = { objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
+      } catch (e) {
+        console.error(e); showToast('Gagal kirim: ' + e.message, 'err'); return;
+      } finally {
+        for (let i = bekas.length - 1; i >= 0; i--) bekas[i][0][bekas[i][1]] = bekas[i][2];
+      }
+      simpan(d).then(() => showToast('Terkirim. Refresh game.', 'ok')).catch((e) => showToast('Gagal simpan: ' + e.message, 'err'));
+    }
+    setTimeout(() => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Kirim ke Game';
+      b.style.cssText = 'position:fixed;bottom:36px;right:16px;z-index:99999;padding:10px 16px;background:#059669;color:#fff;border:0;border-radius:8px;cursor:pointer';
+      b.onclick = kirimKeGame;
+      document.body.appendChild(b);
+    }, 1000);
+
     function generateStandalonePlayableHTML() {
       rebuildRiverMeshes();
       const payload = serializeProject();

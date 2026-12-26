@@ -9505,6 +9505,7 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
       c.box.min.y = min - 1.5; c.box.max.y = max + 9;
     });
     isi(d);
+    hias(d);
   }
 
     function isi(d) {
@@ -9537,18 +9538,56 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
     if (awal) g.player.position.set(awal.pos[0], window.VALORIA_MAP.height(awal.pos[0], awal.pos[2]), awal.pos[2]);
   }
 
+  function simpan(d) {
+    return new Promise((ok, gagal) => {
+      const buka = indexedDB.open('valoria_kirim', 1);
+      buka.onupgradeneeded = () => buka.result.createObjectStore('map');
+      buka.onerror = () => gagal(buka.error);
+      buka.onsuccess = () => {
+        const db = buka.result, tx = db.transaction('map', 'readwrite'), st = tx.objectStore('map');
+        const req = d === undefined ? st.get('aktif') : d === null ? st.delete('aktif') : st.put(d, 'aktif');
+        tx.oncomplete = () => { db.close(); ok(req.result); };
+        tx.onerror = () => gagal(tx.error);
+      };
+    });
+  }
+  function hias(d) {
+    const g = window.valoriaGame, W = g.world, B = d.baked;
+    if (window.VALORIA_HIASAN) window.VALORIA_HIASAN.forEach((o) => W.scene.remove(o));
+    window.VALORIA_HIASAN = [];
+    if (!B) return;
+    [B.objek, B.tanaman].forEach((json) => {
+      if (!json) return;
+      const o = new THREE.ObjectLoader().parse(json, (hasil) => hasil.traverse((n) => {
+        [].concat(n.material || []).forEach((m) => { if (m.map) m.map.needsUpdate = true; m.needsUpdate = true; });
+      }));
+      W.scene.add(o);
+      window.VALORIA_HIASAN.push(o);
+    });
+    new THREE.TextureLoader().load(B.tanah, (tex) => {
+      if (W.renderer) tex.encoding = W.renderer.outputEncoding;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 });
+      W.chunks.forEach((c) => {
+        const mesh = c.group.children[0], p = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv;
+        for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / d.world.width + 0.5, 0.5 - p.getZ(i) / d.world.depth);
+        uv.needsUpdate = true;
+        mesh.material = mat;
+      });
+    });
+  }
+
   const bar = document.createElement('div');
   bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;gap:6px';
   bar.innerHTML = '<button type="button">Muat Map</button><button type="button">Map Asli</button><input type="file" accept=".json" hidden>';
   document.body.appendChild(bar);
   const [muat, asli, file] = bar.children;
   muat.onclick = () => file.click();
-  asli.onclick = () => { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
+  asli.onclick = async () => { await simpan(null); location.reload(); };
   file.onchange = async () => {
     try {
       const d = JSON.parse(await file.files[0].text());
       pakai(d);
-      try { localStorage.setItem(KEY, JSON.stringify({ world: { width: d.world.width, depth: d.world.depth, waterColor: d.world.waterColor }, terrain: d.terrain, waterTris: d.waterTris, entities: (d.entities || []).filter((e) => String(e.assetId).startsWith('spawn')) })); } catch (e) {}
+      await simpan(d);
     } catch (e) { alert('Gagal muat map: ' + e.message); }
     file.value = '';
   };
@@ -9557,7 +9596,7 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
     const g = window.valoriaGame;
     if (!g || !g.world || !g.world.chunks || !g.world.chunks.length) return;
     clearInterval(tunggu);
-    try { const s = localStorage.getItem(KEY); if (s) pakai(JSON.parse(s)); } catch (e) { console.warn(e); }
+    simpan().then((d) => d && pakai(d)).catch((e) => console.warn(e));
   }, 300);
 })();
 </script>
