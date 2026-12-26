@@ -1,9 +1,14 @@
       const CharImport = (() => {
         const KEY='valoria_import_v2';
+        const PROJECT_KEY='valoria_project_char';
+        const MANIFEST_URL='./content/manifest.json';
+        const CHAR_DIR_URL='./content/characters/';
+        const ID_RE=/^[a-z0-9_-]{1,40}$/;
+        const DEFAULT_BASE=()=>({armor:{helm:'none',chest:'none',legs:'none',boots:'none',cape:'none'},studioParts:{},weapon:'wooden_sword',shield:0});
         const STYLE={helm:{knight:'iron_helm',ranger:'leather_cap',paladin:'champion_helm',rogue:'leather_cap',viking:'iron_helm',mage:'leather_cap'},
           tier:{knight:'iron',ranger:'scout',paladin:'champion',rogue:'scout',viking:'warrior',mage:'scout'}};
         const WEAPON={wooden_sword:'wooden',iron_dagger:'iron',knight_sword:'excalibur',war_axe:'heavy'};
-        let data=null,BP=null,build=null,base=null,cur=null;
+        let data=null,BP=null,build=null,base=null,cur=null,projectChars=[],activeProjectId=null;
         function compile(d){
           if(!d||d.valoria!==1||!d.core||!d.build||!d.anims)throw new Error('Ini bukan kode karakter dari studio');
           const bp=new Function(d.core+'\nreturn BP;')(),fn=new Function('return ('+d.build+')')();
@@ -103,8 +108,82 @@
           if(pv.imp){pv.rig.root.remove(pv.imp);pv.imp=null;} pv.rig.bodyPivot.visible=!data;
           if(data){measure(pv.rig);pv.imp=make(p,pv.rig);pose(pv.imp,'idle',0,0,{});pv.rig.root.add(pv.imp);}
         }
-        function apply(text){ const d=JSON.parse(text),c=compile(d),g=window.valoriaGame,p=g.player; p.studioParts={}; remove(); data=d;BP=c.bp;build=c.fn; base=snapshot(p); try{localStorage.setItem(KEY,JSON.stringify({d,base}));if(g._saveProgress)g._saveProgress();return true;}catch(e){return false;} }
-        function reset(){ remove(); data=null; const g=window.valoriaGame,p=g&&g.player;if(p){p.studioParts={};if(g._saveProgress)g._saveProgress();} try{localStorage.removeItem(KEY);}catch(e){} preview(); }
+        /** Memperbarui daftar pilihan dan indikator status karakter dari folder content/. */
+        function syncProjectUI(statusText){
+          const sel=document.getElementById('ci-proj-select');
+          if(sel){
+            sel.innerHTML='';
+            if(!projectChars.length){
+              const opt=document.createElement('option');
+              opt.value='';
+              opt.textContent='Belum ada karakter di content/';
+              sel.appendChild(opt);
+              sel.disabled=true;
+            }else{
+              sel.disabled=false;
+              projectChars.forEach(id=>{
+                const opt=document.createElement('option');
+                opt.value=id;
+                opt.textContent=id;
+                if(id===activeProjectId)opt.selected=true;
+                sel.appendChild(opt);
+              });
+            }
+          }
+          const info=document.getElementById('ci-proj-status');
+          if(info&&typeof statusText==='string')info.textContent=statusText;
+        }
+        /** Mengambil daftar ID karakter yang tersedia dari content/manifest.json. */
+        async function fetchManifest(){
+          const res=await fetch(MANIFEST_URL,{cache:'no-store'});
+          if(!res.ok)throw new Error('Manifest tidak ditemukan ('+res.status+')');
+          const json=await res.json();
+          const list=Array.isArray(json&&json.characters)?json.characters.filter(x=>typeof x==='string'&&ID_RE.test(x)):[];
+          projectChars=list;
+          return list;
+        }
+        /** Memuat satu karakter dari content/characters/<id>.character.json lalu menerapkannya ke permainan. */
+        async function loadProjectCharacter(id,rememberSelection){
+          const cleanId=String(id||'').trim().toLowerCase();
+          if(!ID_RE.test(cleanId))throw new Error('Nama karakter proyek tidak valid');
+          const res=await fetch(CHAR_DIR_URL+encodeURIComponent(cleanId)+'.character.json',{cache:'no-store'});
+          if(!res.ok)throw new Error('Berkas karakter tidak ditemukan ('+res.status+')');
+          const d=await res.json();
+          const c=compile(d);
+          remove();
+          data=d;
+          BP=c.bp;
+          build=c.fn;
+          if(!base)base=DEFAULT_BASE();
+          activeProjectId=cleanId;
+          if(rememberSelection){
+            const g=window.valoriaGame,p=g&&g.player;
+            if(p){p.studioParts={};if(g._saveProgress)g._saveProgress();}
+            try{localStorage.setItem(PROJECT_KEY,cleanId);}catch(e){}
+          }
+          syncProjectUI('Aktif dari proyek: '+cleanId);
+          try{preview();}catch(e){console.error(e);}
+          return cleanId;
+        }
+        /** Melakukan sinkronisasi otomatis karakter utama dari folder content/ saat permainan dimulai. */
+        async function initProjectSync(){
+          try{
+            const list=await fetchManifest();
+            if(!list.length){
+              syncProjectUI('Belum ada karakter di content/characters/. Menggunakan cadangan lokal.');
+              return;
+            }
+            let savedId=null;
+            try{savedId=localStorage.getItem(PROJECT_KEY);}catch(e){}
+            const target=(savedId&&list.includes(savedId))?savedId:(list.includes('hero')?'hero':list[0]);
+            await loadProjectCharacter(target,false);
+          }catch(e){
+            syncProjectUI('Mode lokal (content/ belum terbaca).');
+            console.info('Karakter proyek tidak dimuat otomatis:',e.message||e);
+          }
+        }
+        function apply(text){ const d=JSON.parse(text),c=compile(d),g=window.valoriaGame,p=g.player; p.studioParts={}; remove(); data=d;BP=c.bp;build=c.fn; base=snapshot(p); activeProjectId=null; syncProjectUI('Aktif dari import manual.'); try{localStorage.setItem(KEY,JSON.stringify({d,base}));if(g._saveProgress)g._saveProgress();return true;}catch(e){return false;} }
+        function reset(){ remove(); data=null; activeProjectId=null; const g=window.valoriaGame,p=g&&g.player;if(p){p.studioParts={};if(g._saveProgress)g._saveProgress();} try{localStorage.removeItem(KEY);localStorage.removeItem(PROJECT_KEY);}catch(e){} syncProjectUI('Menggunakan karakter bawaan game.'); preview(); }
         function optimize(game){
           const w=game.world,skip=new Set();
           const keep=o=>{if(o&&o.isObject3D)o.traverse(c=>skip.add(c));};
@@ -145,14 +224,24 @@
             else {
               const d=DEFAULT_STUDIO_CHARACTER,c=compile(d);
               data=d;BP=c.bp;build=c.fn;
-              base={armor:{helm:'none',chest:'none',legs:'none',boots:'none',cape:'none'},studioParts:{},weapon:'wooden_sword',shield:0};
+              base=DEFAULT_BASE();
               try{localStorage.setItem(KEY,JSON.stringify({d,base}));}catch(saveErr){}
             }
           }catch(e){console.warn('Karakter Studio default gagal dimuat:',e);}
           const box=document.createElement('div');
           box.innerHTML='<button id="ci-open" style="position:fixed;left:8px;top:45%;z-index:9999;padding:8px 10px;border-radius:10px;border:1px solid #c9a44a;background:#1b2233;color:#ffe4a8;font-size:12px">Karakter</button>'+
-          '<div id="ci-panel" style="display:none;position:fixed;inset:12px;margin:auto;max-width:420px;height:300px;z-index:10000;background:#121826;color:#eee;border:1px solid #c9a44a;border-radius:14px;padding:12px;font:13px sans-serif">'+
-          '<b>Import Karakter</b><p style="margin:6px 0">Pilih file karakter_valoria.json atau tempel kodenya. Pakai kode dari studio sendiri saja.</p><input type="file" id="ci-file" accept=".json,.txt"><textarea id="ci-text" style="width:100%;box-sizing:border-box;height:110px;margin:8px 0;background:#0b0f19;color:#9fe" placeholder="Tempel kode di sini"></textarea>'+
+          '<div id="ci-panel" style="display:none;position:fixed;inset:12px;margin:auto;max-width:420px;height:fit-content;max-height:85vh;overflow-y:auto;z-index:10000;background:#121826;color:#eee;border:1px solid #c9a44a;border-radius:14px;padding:12px;font:13px sans-serif">'+
+          '<b>Import Karakter</b>'+
+          '<div style="margin:8px 0;padding:8px;border:1px solid #2b3854;border-radius:8px;background:#0d1320">'+
+          '<div style="font-size:12px;margin-bottom:6px;color:#ffe4a8"><b>Karakter Proyek (content/)</b></div>'+
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+          '<select id="ci-proj-select" style="flex:1;min-width:120px;background:#0b0f19;color:#eee;border:1px solid #475569;border-radius:6px;padding:4px 6px"><option value="">Memuat daftar...</option></select>'+
+          '<button id="ci-proj-load" type="button">Muat</button> '+
+          '<button id="ci-proj-refresh" type="button">Muat Ulang</button>'+
+          '</div>'+
+          '<div id="ci-proj-status" style="margin-top:5px;font-size:11px;color:#9fb0c9">Memeriksa content/manifest.json...</div>'+
+          '</div>'+
+          '<p style="margin:6px 0">Pilih file karakter_valoria.json atau tempel kodenya. Pakai kode dari studio sendiri saja.</p><input type="file" id="ci-file" accept=".json,.txt"><textarea id="ci-text" style="width:100%;box-sizing:border-box;height:110px;margin:8px 0;background:#0b0f19;color:#9fe" placeholder="Tempel kode di sini"></textarea>'+
           '<button id="ci-ok">Pasang</button> <button id="ci-reset">Karakter Asli</button> <button id="ci-close">Tutup</button><div id="ci-msg" style="margin-top:6px"></div></div>';
           document.body.appendChild(box);
           ['keydown','keyup','pointerdown','mousedown','touchstart','click'].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
@@ -163,7 +252,22 @@
           $('ci-ok').onclick=()=>run($('ci-text').value);
           $('ci-file').onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>run(r.result);r.readAsText(f);}e.target.value='';};
           $('ci-reset').onclick=()=>{reset();msg('Kembali ke karakter asli.');};
-          window.CharImport={apply,reset,state:()=>cur,getDefense,getLoadout,getCatalog,setPart};
+          $('ci-proj-load').onclick=async()=>{
+            const id=$('ci-proj-select').value;
+            if(!id){msg('Belum ada karakter di content/characters/.');return;}
+            try{await loadProjectCharacter(id,true);msg('Karakter proyek "'+id+'" terpasang.');}catch(e){msg('Gagal: '+e.message);}
+          };
+          $('ci-proj-refresh').onclick=async()=>{
+            try{
+              const list=await fetchManifest();
+              syncProjectUI(activeProjectId?'Aktif dari proyek: '+activeProjectId:(list.length?'Daftar diperbarui.':'Belum ada karakter di content/characters/.'));
+              msg('Daftar proyek diperbarui ('+list.length+' karakter).');
+            }catch(e){
+              syncProjectUI('Mode lokal (content/ belum terbaca).');
+              msg('Gagal memuat daftar: '+e.message);
+            }
+          };
+          window.CharImport={apply,reset,state:()=>cur,getDefense,getLoadout,getCatalog,setPart,loadProject:(id)=>loadProjectCharacter(id,true),reloadProject:initProjectSync,getProjectList:()=>projectChars.slice()};
           const panel=document.querySelector('.settings-panel[data-panel="config"]');
           const row=(label,el)=>{const l=document.createElement('label');l.className='setting-row';const t=document.createElement('span');t.textContent=label;l.append(t,el);panel.prepend(l);};
           const chr=$('ci-open');chr.removeAttribute('style');chr.type='button';chr.className='settings-action';chr.textContent='Karakter Studio';panel.prepend(chr);
@@ -184,8 +288,8 @@
             document.body.appendChild(bar);
             setInterval(()=>{bar.style.display=game.state==='playing'?'flex':'none';},300);
           }
+          initProjectSync();
         }
         return {init};
       })();
       window.addEventListener('DOMContentLoaded', () => setTimeout(CharImport.init, 0));
-
