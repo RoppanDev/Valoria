@@ -68,6 +68,7 @@
         equip() { this.playTone(480, 620, 0.09, 'triangle', 0.05); },
         error() { this.playTone(180, 120, 0.14, 'square', 0.05); }
       };
+      ['swing','hit','hurt','block','parry','guardBreak','jump','land','equip'].forEach(n => { SoundEngine[n] = function () {}; }); // suara karakter hanya dari studio
 
       const SHADER_UNIFORMS = {
         uTime: { value: 0 },
