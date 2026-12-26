@@ -390,6 +390,7 @@
       const boxes = { alam: $('#biome-swatches-nature'), jalan: $('#biome-swatches-road') };
       Object.values(boxes).forEach((x) => { x.innerHTML = ''; });
       $('#lbl-palette-count').textContent = `Palet Bioma & Jalan (${BIOME_REGISTRY.length})`;
+      document.dispatchEvent(new Event('biomes-changed'));
       BIOME_REGISTRY.forEach((sw) => {
         const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || '' });
         const b = el('button', `paint-swatch ${state.brush.biomeId === sw.numericId ? 'is-active' : ''} relative flex flex-col items-center gap-0.5 p-1 rounded bg-studio-panel2 border border-studio-border text-[8.5px] text-studio-muted hover:text-white`);
@@ -453,6 +454,11 @@
         if (a.cat !== 'npc' && !customPrefabs.includes(a)) card.appendChild(edit);
         card.onclick = () => {
           state.activeAssetId = a.id; setTool('place'); renderAssetLibrary();
+          if (!customPrefabs.includes(a) && a.cat !== 'npc') {
+            state.selectedIds = []; refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI();
+            refreshLiveCodeTab({ id: null, assetId: a.id, name: a.name, meta: {}, library: true });
+            $('#lc-scope').value = 'global'; switchInspectorTab('code');
+          }
           showToast(`Mode Stamp: klik tanah untuk menaruh "${a.name}".`, 'info');
         };
         grid.appendChild(card);
@@ -545,7 +551,7 @@
 
     function applyLiveAssetCode() {
       const obj = currentCodeEntityRef; if (!obj) return;
-      const code = $('#lc-textarea').value, isGlobal = $('#lc-scope').value === 'global', st = $('#lc-status');
+      const code = $('#lc-textarea').value, isGlobal = obj.library || $('#lc-scope').value === 'global', st = $('#lc-status');
       try {
         compileCodeFactory(code)(THREE, makeBuilderCtx(obj.tint || '#c9beaa', obj.meta, []), obj.tint || '#c9beaa', '#555');
         if (isGlobal) {

@@ -116,7 +116,9 @@
     const B = d.baked || {}, g = window.valoriaGame;
     cancelAnimationFrame(loopAngin);
     if (!B.angin) return;
-    const vegU = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3(1e6, 0, 1e6) } };
+    const vegU = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3(1e6, 0, 1e6) }, uTouch: { value: new THREE.Vector2(0.6, 1.7) } };
+    const set = d.world.vegSettings || {};
+    vegU.uTouch.value.set(set.touchR || 0.6, set.touchH || 1.7);
     const buat = new Function('THREE', 'vegU', 'return (' + B.angin + ')')(THREE, vegU);
     window.VALORIA_HIASAN.forEach((o) => o.traverse((m) => {
       const lama = m.material, s = lama && lama.userData && lama.userData.sway;
@@ -148,7 +150,6 @@
     const g = window.valoriaGame, W = g.world, B = d.baked;
     if (window.VALORIA_HIASAN) window.VALORIA_HIASAN.forEach((o) => W.scene.remove(o));
     window.VALORIA_HIASAN = [];
-    window.VALORIA_NPC_ENT = null;
     if (!B) return;
     [B.objek, B.tanaman].forEach((json) => {
       if (!json) return;
@@ -167,15 +168,21 @@
       if (m.userData.view <= 40) m.castShadow = false;
       daftar.push({ m, x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) });
     }));
+    const kotak = new WeakMap(), jauh = d.world.objView || 90;
     window.VALORIA_CULL = setInterval(() => {
       const p = g.player.position;
+      /* Objek 3D (rumah, props) di luar jarak render disembunyikan. */
+      const objek = B.objek && window.VALORIA_HIASAN[0];
+      if (objek) objek.children.forEach((o) => {
+        let b = kotak.get(o);
+        if (!b) { o.userData.tampil = o.visible; b = new THREE.Box3().setFromObject(o); kotak.set(o, b); }
+        const jarak = b.isEmpty() ? 0 : Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z));
+        o.visible = o.userData.tampil && jarak <= jauh;
+      });
       daftar.forEach(({ m, x0, x1, z0, z1 }) => {
         m.visible = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)) <= m.userData.view;
       });
     }, 250);
-    window.VALORIA_NPC_ENT = (d.entities || []).filter((e) => String(e.assetId).startsWith('npc_')).map((e) => ({
-      e, mesh: window.VALORIA_HIASAN[0].children.find((m) => Math.hypot(m.position.x - e.pos[0], m.position.z - e.pos[2]) < 0.05)
-    }));
     new THREE.TextureLoader().load(B.tanah, (tex) => {
       if (W.renderer) tex.encoding = W.renderer.outputEncoding;
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 });

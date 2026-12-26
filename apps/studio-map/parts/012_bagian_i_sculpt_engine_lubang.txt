@@ -51,14 +51,16 @@
       if (bt === 'paint') return paintTerrainAt(pt, isFirst);
 
       const pc = new THREE.Color(state.brush.color);
+      const shaped = isShapedBrush(), angle = shaped ? brushAngle() : 0;
       for (let iz = 0; iz <= TERRAIN_SEG; iz++) {
         const z = -hd + (iz / TERRAIN_SEG) * state.world.depth;
         for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
           const x = -hw + (ix / TERRAIN_SEG) * state.world.width;
-          const d = Math.hypot(x - pt.x, z - pt.z);
+          const d = shaped ? brushNorm(x, z, pt.x, pt.z, angle) * r : Math.hypot(x - pt.x, z - pt.z);
           if (d >= r) continue;
           const u = 1 - d / r;
-          const fall = Math.min(1, Math.pow(u, 1.8 - hard * 1.4));
+          const extra = shaped ? Math.min(1, computeBrushWeight(x, z, pt.x, pt.z, angle) * 2) : 1;
+          const fall = Math.min(1, Math.pow(u, 1.8 - hard * 1.4)) * extra;
           const idx = iz * (TERRAIN_SEG + 1) + ix;
           if (bt === 'raise') terrainHeights[idx] += str * fall * 0.72;
           else if (bt === 'lower') terrainHeights[idx] -= str * fall * 0.72;

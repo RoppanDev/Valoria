@@ -497,7 +497,7 @@
 
     // ===== KUAS VEGETASI: model berbasis kode, filter bioma, animasi ringan =====
     const VEG = { on: false, erase: false, drag: false, solid: true, density: 1, size: 1, biomes: new Set(), sel: 'grass', meta: {}, thumbs: {}, group: null, ref: null, snap: null };
-    const vegU = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3(1e6, 0, 1e6) } };
+    const vegU = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3(1e6, 0, 1e6) }, uTouch: { value: new THREE.Vector2(0.6, 1.7) } };
     const VEG_TPL = {
       'Rumput': ['#6fa84a', 'return {\n  parts: [[blades(5, 0.6, 0.22), warna]],\n  wind: 0.12, speed: 2, bend: 1.3, solid: 0, gap: 0.45\n};'],
       'Bunga': ['#e8b43c', 'return {\n  parts: [\n    [blades(3, 0.45, 0.12), "#5d9440"],\n    [new THREE.OctahedronGeometry(0.12).translate(0, 0.55, 0), warna]\n  ],\n  wind: 0.15, speed: 2.4, bend: 1.2, solid: 0, gap: 0.6\n};'],
@@ -506,11 +506,21 @@
       'Pinus': ['#3f6e35', 'return {\n  parts: [\n    [new THREE.CylinderGeometry(0.18, 0.28, 1.6, 6).translate(0, 0.8, 0), "#6b4a2f"],\n    [new THREE.ConeGeometry(1.3, 2.8, 7).translate(0, 2.8, 0), warna]\n  ],\n  wind: 0.03, speed: 1.2, bend: 0, solid: 0.28, gap: 2.6\n};'],
       'Pohon Bulat': ['#5b9440', 'return {\n  parts: [\n    [new THREE.CylinderGeometry(0.2, 0.3, 2, 6).translate(0, 1, 0), "#6b4a2f"],\n    [new THREE.IcosahedronGeometry(1.4).translate(0, 3, 0), warna]\n  ],\n  wind: 0.03, speed: 1.1, bend: 0, solid: 0.3, gap: 2.8\n};']
     };
-    const vegNew = (id, tpl, per) => ({ id, name: tpl, per, min: 0.8, max: 1.2, view: VEG_VIEW[tpl], color: VEG_TPL[tpl][0], code: VEG_TPL[tpl][1] });
+    const VEG_UNIT = { m2: ['per m²', 3, 0.01], chunk: ['per chunk 32×32 m', 3000, 1], kuas: ['per radius kuas', 400, 1] };
+    // Faktor pengali: berapa tanaman untuk luas tertentu (m²)
+    const vegAmount = (per, area) => { const u = vegSet().unit; return u === 'kuas' ? per : per * area / (u === 'chunk' ? 1024 : 1); };
+    function vegUnit(next) {
+      const area = Math.PI * state.brush.radius * state.brush.radius, size = { m2: 1, chunk: 1024, kuas: area };
+      vegModels().forEach((m) => { m.per = +(m.per / size[vegSet().unit] * size[next]).toFixed(next === 'm2' ? 2 : 0); });
+      vegSet().unit = next; vegUI();
+    }
+    const vegNew = (id, tpl, per) => ({ id, name: tpl, per: vegSet().unit === 'm2' ? per / 100 : per, min: 0.8, max: 1.2, view: VEG_VIEW[tpl], color: VEG_TPL[tpl][0], code: VEG_TPL[tpl][1] });
     function vegModels() {
       if (!Array.isArray(state.world.vegModels)) state.world.vegModels = [vegNew('grass', 'Rumput', 60), vegNew('rock', 'Batu', 3), vegNew('tree', 'Pinus', 2)];
       state.world.vegModels.forEach((m) => { if (m.per === undefined) Object.assign(m, { per: { grass: 60, rock: 3, tree: 2 }[m.id] || 5, min: 0.8, max: 1.2 }); });
       state.world.vegModels.forEach((m) => { if (!m.view) m.view = VEG_VIEW[m.name] || { grass: 40, rock: 80, tree: 200 }[m.id] || 80; });
+      /* Data lama memakai satuan per 100 m². */
+      if (!vegSet().unit) { vegSet().unit = 'm2'; state.world.vegModels.forEach((m) => { m.per = m.per / 100; }); }
       return state.world.vegModels;
     }
     function vegBlades(n, h, spread) {
@@ -547,10 +557,12 @@
       const own = { uWind: { value: d.wind }, uSpeed: { value: d.speed }, uBend: { value: d.bend } };
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, vegU, own);
-        sh.vertexShader = 'uniform float uTime, uWind, uSpeed, uBend; uniform vec3 uPlayer;\n' + sh.vertexShader.replace('#include <project_vertex>',
+        sh.vertexShader = 'uniform float uTime, uWind, uSpeed, uBend; uniform vec3 uPlayer; uniform vec2 uTouch;\n' + sh.vertexShader.replace('#include <project_vertex>',
           `vec4 wp = instanceMatrix * vec4(transformed, 1.0);
            float h = max(transformed.y, 0.0); wp.x += sin(uTime * uSpeed + wp.x * 0.6 + wp.z * 0.4) * uWind * h;
-           vec2 d = wp.xz - uPlayer.xz; float k = max(0.0, 1.0 - length(d) / 1.6) * uBend;
+           vec2 d = wp.xz - uPlayer.xz; float k = max(0.0, 1.0 - length(d) / uTouch.x) * min(uBend, 1.0) * 0.55;
+           float naik = instanceMatrix[3].y - uPlayer.y; k *= step(-0.6, naik) * step(naik, uTouch.y) * step(wp.y - uPlayer.y, uTouch.y);
+           h = min(h, 1.0);
            wp.xz += normalize(d + 0.001) * k * h; wp.y -= k * h * 0.3;
            vec4 mvPosition = modelViewMatrix * wp; gl_Position = projectionMatrix * mvPosition;`);
       };
@@ -657,6 +669,7 @@
     }
     function vegTick(time) {
       vegU.uTime.value = time;
+      vegU.uTouch.value.set(vegSet().touchR || 0.6, vegSet().touchH || 1.7);
       if (state.mode === 'preview') vegU.uPlayer.value.copy(walkState.pos); else vegU.uPlayer.value.set(1e6, 0, 1e6);
       if (roadEd.active && state.mode !== 'sculpt') setRoadTool(false);
       const snap = state.history[state.historyIdx], full = VEG.ref === null || VEG.snap !== snap;
@@ -665,6 +678,24 @@
         VEG.ref = state.world.vegetation; VEG.snap = snap; vegRebuild(full); if (loaded) { vegUI(); vegCodeUI(); }
       }
       vegCull();
+      const kode = $('#veg-code'); if (kode) kode.classList.toggle('hidden', state.mode !== 'sculpt');
+      objCull();
+    }
+    // Objek 3D jauh tidak dirender (di Test Walk, atau bila "Tes Jarak" aktif)
+    let objHidden = false;
+    const objBox = new THREE.Box3();
+    function objCull() {
+      if (focus) return;
+      const on = state.mode === 'preview' || VEG.testView;
+      if (!on && !objHidden) return;
+      const from = state.mode === 'preview' ? walkState.pos : activeCamera().position, jauh = state.world.objView || 90;
+      state.entities.forEach((e) => {
+        const m = entityMeshMap.get(e.id); if (!m) return;
+        objBox.setFromObject(m);
+        const d = objBox.isEmpty() ? 0 : Math.hypot(Math.max(objBox.min.x - from.x, 0, from.x - objBox.max.x), Math.max(objBox.min.z - from.z, 0, from.z - objBox.max.z));
+        m.visible = !e.hidden && (!on || d <= jauh);
+      });
+      objHidden = on;
     }
     function vegCollide(p) {
       if (!VEG.solid || !VEG.chunks) return;
@@ -679,18 +710,23 @@
       }
     }
     function vegPaint(pt) {
-      const R = state.brush.radius; let list = (state.world.vegetation || []).slice();
-      if (VEG.erase) list = list.filter((i) => Math.hypot(i.x - pt.x, i.z - pt.z) > R);
+      let full = false;
+      const R = state.brush.radius, E = R * brushExtent(), angle = brushAngle(); let list = (state.world.vegetation || []).slice();
+      const inShape = (x, z) => brushNorm(x, z, pt.x, pt.z, angle) <= 1;
+      if (VEG.erase) list = list.filter((i) => !inShape(i.x, i.z));
       else {
-        const boxes = vegFootprints(), counts = new Map(); let full = false;
+        const boxes = vegFootprints(), counts = new Map();
         list.forEach((i) => { const k = vegKey(i.x, i.z); counts.set(k, (counts.get(k) || 0) + 1); });
+        let hits = 0; for (let n = 0; n < 400; n++) if (inShape(pt.x + (n % 20 - 9.5) / 10 * E, pt.z + (Math.floor(n / 20) - 9.5) / 10 * E)) hits++;
+        const area = hits / 400 * 4 * E * E;
         vegModels().forEach((m) => {
           const meta = VEG.meta[m.id]; if (!meta || !(m.per > 0)) return;
-          const near = list.filter((i) => Math.hypot(i.x - pt.x, i.z - pt.z) < R + 4);
-          const have = near.filter((i) => i.t === m.id && Math.hypot(i.x - pt.x, i.z - pt.z) <= R).length;
-          let need = Math.min(400, Math.round(Math.PI * R * R * m.per / 100) - have);
+          const near = list.filter((i) => Math.hypot(i.x - pt.x, i.z - pt.z) < E + 4);
+          const have = near.filter((i) => i.t === m.id && inShape(i.x, i.z)).length;
+          let need = Math.min(400, Math.round(vegAmount(m.per, area)) - have);
           for (let k = need * 4; k > 0 && need > 0 && list.length < VEG_MAX_TOTAL; k--) {
-            const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * R, x = pt.x + Math.cos(a) * d, z = pt.z + Math.sin(a) * d;
+            const x = pt.x + (Math.random() * 2 - 1) * E, z = pt.z + (Math.random() * 2 - 1) * E;
+            if (!inShape(x, z) || (isShapedBrush() && Math.random() > computeBrushWeight(x, z, pt.x, pt.z, angle))) continue;
             if (Math.abs(x) > state.world.width / 2 || Math.abs(z) > state.world.depth / 2) continue;
             const cell = vegCell(x, z);
             if (!VEG.biomes.has(biomeIdMap[cell]) || roadExcludeMap[cell] || vegUnder(boxes, x, z, Math.max(0.3, meta.solid * m.max))) continue;
@@ -742,16 +778,17 @@
       const box = $('#veg-box'); box.innerHTML = '';
       vegRow(box, vegEl('b', 'text-emerald-300', { textContent: '🌿 KUAS VEGETASI' }));
       vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '1. Tanam di bioma (wajib pilih):' }));
-      vegRow(box, ...BIOME_REGISTRY.filter((b) => b.group === 'alam' && !b.isExclude).map((b) => {
+      vegRow(box, ...BIOME_REGISTRY.filter((b) => (b.group === 'alam' || b.source === 'custom') && !b.isExclude).map((b) => {
         const c = vegBtn(b.label, () => { VEG.biomes.has(b.numericId) ? VEG.biomes.delete(b.numericId) : VEG.biomes.add(b.numericId); if (!VEG.biomes.size && !VEG.erase) VEG.on = false; vegUI(); }, VEG.biomes.has(b.numericId));
         c.style.borderLeft = '6px solid ' + b.color; return c;
       }));
       vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '2. Atur tiap model (klik gambar untuk edit kode):' }));
+      vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: 'Satuan jumlah:' }), ...Object.keys(VEG_UNIT).map((u) => vegBtn(VEG_UNIT[u][0], () => vegUnit(u), vegSet().unit === u)));
       vegModels().forEach((m) => {
         const card = vegEl('div', 'p-1.5 space-y-1 rounded border border-studio-border bg-studio-bg'); box.appendChild(card);
         const img = vegEl('img', 'w-10 h-10 cursor-pointer', { alt: m.name, src: vegThumb(m), onclick: () => { VEG.sel = m.id; vegCodeUI(); switchInspectorTab('code'); } });
         vegRow(card, img, vegEl('b', 'flex-1 truncate', { textContent: m.name }));
-        vegSlider(card, 'Jumlah per 10×10 m (0 sampai 200)', m, 'per', 0, 200, 1);
+        vegSlider(card, 'Jumlah ' + VEG_UNIT[vegSet().unit][0], m, 'per', 0, VEG_UNIT[vegSet().unit][1], VEG_UNIT[vegSet().unit][2]);
         vegSlider(card, 'Jarak pandang, meter (10 sampai 400)', m, 'view', 10, 400, 1);
         const num = (k) => vegEl('input', 'w-14 bg-studio-panel2 border border-studio-border rounded px-1 text-white', { type: 'number', min: 0.1, max: 10, step: 0.1, value: m[k],
           onchange: (e) => { m[k] = Math.max(0.1, Math.min(10, +e.target.value || 1)); if (m.min > m.max) m[k === 'min' ? 'max' : 'min'] = m[k]; vegUI(); } });
@@ -761,6 +798,10 @@
       vegRow(box, vegEl('span', '', { textContent: 'Kualitas' }), ...Object.keys(VEG_QUALITY).map((q) => vegBtn(q, () => { vegSet().quality = q; vegUI(); }, vegSet().quality === q)));
       vegRow(box, vegEl('span', 'flex-1', { textContent: 'Batas tanaman per chunk' }), vegNum(vegSet().limit, 100, 5000, 1, (v) => { vegSet().limit = v; vegGridUpdate(); vegCount(); }));
       vegRow(box, vegBtn('Garis Chunk', () => { VEG.showGrid = !VEG.showGrid; vegGridUpdate(); vegUI(); }, VEG.showGrid), vegBtn('Tes Jarak di Editor', () => { VEG.testView = !VEG.testView; vegUI(); }, VEG.testView));
+      const s = vegSet(); s.touchR = s.touchR || 0.6; s.touchH = s.touchH || 1.7; state.world.objView = state.world.objView || 90;
+      vegSlider(box, 'Radius senggolan kaki (m)', s, 'touchR', 0.2, 1.5, 0.05);
+      vegSlider(box, 'Tinggi senggolan dari kaki (m)', s, 'touchH', 0.5, 2.5, 0.1);
+      vegSlider(box, 'Jarak render objek 3D (m)', state.world, 'objView', 20, 300, 5);
       vegRow(box, vegEl('span', 'w-full', { id: 'veg-count' })); vegCount();
       vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '3. Eksekusi:' }));
       vegRow(box, vegBtn(VEG.on && !VEG.erase ? '● Menanam' : 'Tanam', () => vegStart(false), VEG.on && !VEG.erase), vegBtn('Hapus', () => vegStart(true), VEG.on && VEG.erase),
@@ -822,6 +863,7 @@
     }, true);
     addEventListener('pointerup', () => { if (VEG.drag) { VEG.drag = false; pushHistory(); } }, true);
     $$('.sculpt-btn').forEach((b) => b.addEventListener('click', () => { if (VEG.on) { VEG.on = false; vegUI(); } }));
+    document.addEventListener('biomes-changed', () => vegUI());
     vegUI(); vegCodeUI();
 
     window.onload = function () { initStudio(); };

@@ -60,18 +60,55 @@
       if (b.alphaScatterJitter) a += (hash2D(brushFx.stamp, 1, 7) - 0.5) * 2 * Math.PI * b.alphaScatterJitter;
       return a;
     }
+    const CODE_SHAPES = {
+      'Hati': 'const u = x * 1.2, v = -z * 1.2 + 0.2;\nconst f = Math.pow(u*u + v*v - 1, 3) - u*u * v*v*v;\nreturn f < 0 ? Math.min(1, -f * 3 + 0.2) : 0;',
+      'Spiral': 'const d = Math.hypot(x, z), a = Math.atan2(z, x);\nreturn d < 1 && Math.sin(a * 2 + d * 12) > 0 ? 1 - d : 0;',
+      'Bulu Kuas': 'const d = Math.hypot(x, z);\nconst garis = Math.abs(Math.sin(x * 23) * Math.sin(x * 7 + 1));\nreturn d < 1 ? (1 - d) * (garis > 0.25 ? 1 : 0.1) : 0;',
+      'Batu Pecah': 'const a = Math.atan2(z, x);\nconst tepi = 0.75 + 0.15 * Math.sin(a * 5) + 0.1 * Math.sin(a * 11 + 2);\nreturn Math.max(0, 1 - Math.hypot(x, z) / tepi);'
+    };
+    const KODE_KEY = 'valoria_brush_shape_code';
+    let shapeFn = null, shapeSrc = null;
+    function codeShape(src) {
+      if (src !== shapeSrc) { const f = new Function('x', 'z', src); shapeSrc = src; shapeFn = f; }
+      return shapeFn;
+    }
+    // Jarak bentuk: 0 = pusat, 1 = tepi, > 1 = di luar. lx/lz dalam meter, sudah diputar.
+    function shapeNorm(lx, lz) {
+      const b = state.brush, r = b.radius;
+      if (b.shape === 'box') {
+        const hx = r, hz = r / b.boxAspect;
+        const c = b.boxCorner * Math.min(hx, hz), qx = Math.abs(lx) - hx + c, qz = Math.abs(lz) - hz + c;
+        return 1 + (Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - c) / Math.min(hx, hz);
+      }
+      if (b.shape === 'polygon') {
+        const sector = Math.PI * 2 / b.polygonSides, a = ((Math.atan2(lz, lx) % sector) + sector) % sector;
+        return Math.hypot(lx, lz) * Math.cos(a - sector / 2) / (r * Math.cos(sector / 2));
+      }
+      const d = Math.hypot(lx, lz) / r;
+      if (b.shape === 'star') return d / (0.45 + 0.55 * Math.pow(Math.abs(Math.cos(Math.atan2(lz, lx) * 2.5)), 3));
+      if (b.shape === 'ring') return Math.abs(d - 0.7) / 0.3;
+      if (b.shape === 'cross') return Math.min(Math.max(Math.abs(lx) / r, Math.abs(lz) / (r * 0.3)), Math.max(Math.abs(lz) / r, Math.abs(lx) / (r * 0.3)));
+      if (b.shape === 'line') return Math.max(Math.abs(lx) / r, Math.abs(lz) / (r * 0.18));
+      if (b.shape === 'code') {
+        let v = 0; try { v = Number(codeShape(b.shapeCode)(lx / r, lz / r)) || 0; } catch (e) {}
+        return v > 0 ? 1 - Math.min(1, v) : 1.5;
+      }
+      return d;
+    }
+    function brushExtent() {
+      const b = state.brush;
+      if (b.shape === 'box') return Math.hypot(1, 1 / b.boxAspect);
+      if (b.shape === 'polygon') return 1 / Math.cos(Math.PI / b.polygonSides);
+      return b.shape === 'code' || b.shape === 'cross' ? Math.SQRT2 : 1.05;
+    }
+    function brushNorm(x, z, cx, cz, angle) {
+      const dx = x - cx, dz = z - cz, cos = Math.cos(angle), sin = Math.sin(angle);
+      return shapeNorm(dx * cos + dz * sin, dz * cos - dx * sin);
+    }
     function computeBrushWeight(x, z, cx, cz, angle) {
       const b = state.brush, r = b.radius, dx = x - cx, dz = z - cz, cos = Math.cos(angle), sin = Math.sin(angle);
       const lx = dx * cos + dz * sin, lz = dz * cos - dx * sin;
-      let norm, hx = r, hz = r;
-      if (b.shape === 'box') {
-        hz = r / b.boxAspect;
-        const c = b.boxCorner * Math.min(hx, hz), qx = Math.abs(lx) - hx + c, qz = Math.abs(lz) - hz + c;
-        norm = 1 + (Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - c) / Math.min(hx, hz);
-      } else if (b.shape === 'polygon') {
-        const sector = Math.PI * 2 / b.polygonSides, a = ((Math.atan2(lz, lx) % sector) + sector) % sector;
-        norm = Math.hypot(lx, lz) * Math.cos(a - sector / 2) / (r * Math.cos(sector / 2));
-      } else norm = Math.hypot(lx, lz) / r;
+      const norm = shapeNorm(lx, lz), hx = r, hz = b.shape === 'box' ? r / b.boxAspect : r;
       const feather = Math.max(0.02, Math.min(1, 1 - (b.hardness || 0)));
       let mask = 1 - smooth01(1 - feather, 1, norm);
       if (mask <= 0) return 0;
@@ -169,21 +206,16 @@
         }
         scene.add(brushFx.cursor);
       }
-      const b = state.brush, show = brushRingMesh.visible && b.type === 'paint';
+      const b = state.brush, show = brushRingMesh.visible && (b.type === 'paint' || isShapedBrush() || VEG.on);
       brushRingMesh.material.visible = !show; brushFx.cursor.visible = show;
       if (!show) return;
-      const c = brushRingMesh.position, angle = brushAngle(), cos = Math.cos(angle), sin = Math.sin(angle), r = b.radius;
+      const c = brushRingMesh.position, angle = brushAngle(), cos = Math.cos(angle), sin = Math.sin(angle), r = b.radius, E = brushExtent();
       brushFx.cursor.children.forEach((line, n) => {
         const k = n ? Math.max(0.05, b.hardness || 0) : 1, pos = line.geometry.attributes.position;
         for (let i = 0; i <= 96; i++) {
           const a = i / 96 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
-          let lx = ca * r, lz = sa * r;
-          if (b.shape === 'box') {
-            const hz = r / b.boxAspect, round = 2 + (1 - b.boxCorner) * 10;
-            const t = 1 / Math.pow(Math.pow(Math.abs(ca) / r, round) + Math.pow(Math.abs(sa) / hz, round), 1 / round); lx = ca * t; lz = sa * t;
-          } else if (b.shape === 'polygon') {
-            const sector = Math.PI * 2 / b.polygonSides, t = r * Math.cos(sector / 2) / Math.cos(a % sector - sector / 2); lx = ca * t; lz = sa * t;
-          }
+          let t = r * E; while (t > 0 && shapeNorm(ca * t, sa * t) > 1) t -= r / 40;
+          const lx = ca * t, lz = sa * t;
           const x = c.x + (lx * cos - lz * sin) * k, z = c.z + (lx * sin + lz * cos) * k;
           pos.setXYZ(i, x, getTerrainHeight(x, z) + 0.15, z);
         }
@@ -205,7 +237,19 @@
         row(el('span', 'w-16', { textContent: label }), input, out);
       };
       const toggle = (label, key) => btn(label, () => { b[key] = !b[key]; }, b[key]);
-      choice('Bentuk', 'shape', [['circle', 'Lingkaran'], ['box', 'Kotak'], ['polygon', 'Poligon']]);
+      choice('Bentuk', 'shape', [['circle', 'Lingkaran'], ['box', 'Kotak'], ['polygon', 'Poligon'], ['star', 'Bintang'], ['ring', 'Cincin'], ['cross', 'Silang'], ['line', 'Garis'], ['code', '</> Kode']]);
+      if (b.shape === 'code') {
+        row(el('span', 'w-full text-studio-muted', { textContent: 'x, z dari -1 sampai 1. Return 0 (kosong) sampai 1 (penuh). Contoh:' }));
+        row(...Object.keys(CODE_SHAPES).map((k) => btn(k, () => { b.shapeCode = CODE_SHAPES[k]; try { localStorage.setItem(KODE_KEY, b.shapeCode); } catch (e) {} }, b.shapeCode === CODE_SHAPES[k])));
+        const status = el('div', 'w-full text-emerald-300', { textContent: '✓ Aktif' });
+        const area = el('textarea', 'w-full h-32 bg-[#0b0d11] border border-studio-border rounded p-1.5 font-mono text-[10px] text-white', { value: b.shapeCode, spellcheck: false });
+        area.onkeydown = (e) => e.stopPropagation();
+        area.oninput = () => {
+          try { const v = new Function('x', 'z', area.value)(0, 0); if (typeof v !== 'number') throw new Error('harus return angka'); b.shapeCode = area.value; localStorage.setItem(KODE_KEY, area.value); status.className = 'w-full text-emerald-300'; status.textContent = '✓ Aktif'; }
+          catch (e) { status.className = 'w-full text-red-300'; status.textContent = '✕ ' + e.message; }
+        };
+        panel.append(area, status);
+      }
       if (b.shape === 'box') { slider('Aspek', 'boxAspect', 0.25, 4, 0.05); slider('Sudut bulat', 'boxCorner', 0, 1, 0.05); }
       if (b.shape === 'polygon') {
         choice('Mode', 'polygonMode', [['area', 'Area Lasso'], ['stamp', 'Stempel']]);
@@ -228,6 +272,10 @@
     }
     function initBrushStudio() {
       Object.assign(state.brush, { shape: 'circle', boxAspect: 1, boxCorner: 0, polygonMode: 'area', polygonSides: 6, polygonFeather: 1.5, rotation: 0, followStroke: false, noiseEnabled: false, noiseMode: 'edge', noiseScale: 0.35, noiseStrength: 0.6, noiseSeed: 1337, alphaPreset: 'solid', alphaScatterJitter: 0, slopeEnabled: false, slopeMinDeg: 0, slopeMaxDeg: 90, slopeFeatherDeg: 6, slopeInvert: false });
+      try { state.brush.shapeCode = localStorage.getItem(KODE_KEY) || CODE_SHAPES.Hati; } catch (e) { state.brush.shapeCode = CODE_SHAPES.Hati; }
+      /* Panel bentuk dipindah agar terlihat di semua kuas, bukan hanya cat bioma. */
+      const studio = $('#brush-studio').parentElement, acuan = $('#inp-brush-hard').parentElement;
+      acuan.parentElement.insertBefore(studio, acuan.nextSibling);
       $('#viewport-container').addEventListener('pointerdown', onLassoPointerDown, true);
       $('#poly-apply').onclick = applyPolygonFill;
       $('#poly-undo').onclick = () => { brushFx.draft.pop(); drawPolygonDraft(); };
