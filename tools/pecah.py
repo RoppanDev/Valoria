@@ -2,61 +2,75 @@ import io, pathlib, subprocess, sys
 
 parts = pathlib.Path("apps/game/parts")
 manifest = pathlib.Path("apps/game/parts.json")
-dist = pathlib.Path("dist/valoria_survivor.html")
-old = parts / "011_armor_modular_per_slot_helm.txt"
 
-# (nama baru, baris awal, teks yang harus ada di baris itu)
-cuts = [
-    ("011a_armor_modular.txt", 1, b""),
-    ("011b_mesh_monster.txt", 367, b"createMonsterMesh"),
-    ("011c_toko_dan_npc.txt", 456, b"_createShopSignTexture"),
-    ("011d_bangunan_dan_dekorasi.txt", 865, b"createHouse("),
-]
+# file lama: [(file baru, baris awal, teks wajib di baris itu)]
+PLAN = {
+    "009_model_animasi_efek_goblin_studio.txt": [
+        ("009a_model_goblin.txt", 1, ""),
+        ("009b_efek_animasi_goblin.txt", 337, "spawnGoblinSlashEffect"),
+        ("009c_golem.txt", 644, "golemEffects"),
+        ("009d_lowpoly_factory_senjata.txt", 692, "LowPolyFactory"),
+    ],
+    "018_8_gameloop_input_handling_wardrobe.txt": [
+        ("018a_game_inti_simpan.txt", 1, ""),
+        ("018b_game_input.txt", 63, "_bindEvents"),
+        ("018c_game_rumah_menu.txt", 331, "_toggleNearbyHouse"),
+        ("018d_game_inventory_wardrobe.txt", 395, "openInventory"),
+        ("018e_game_combat_loop.txt", 551, "_selectWeaponSlot"),
+    ],
+}
 
 def build():
     subprocess.run([sys.executable, "tools/build.py"], check=True)
 
-lines = io.BytesIO(old.read_bytes()).readlines()
-for name, start, mark in cuts:
-    if mark not in lines[start - 1]:
-        sys.exit(f"BATAL: baris {start} bukan {mark.decode()}")
+def snapshot():
+    return {p: p.read_bytes() for p in pathlib.Path("dist").glob("*.html")}
 
-build()
-before = dist.read_bytes()
-old_data = old.read_bytes()
 old_manifest = manifest.read_bytes()
-entry = f'"{old.name}"'.encode()
-if old_manifest.count(entry) != 1:
-    sys.exit("BATAL: nama 011 di parts.json tidak ketemu")
-
-ok = False
-try:
+new_manifest = old_manifest
+originals, chunks = {}, {}
+for old_name, cuts in PLAN.items():
+    data = (parts / old_name).read_bytes()
+    lines = io.BytesIO(data).readlines()
+    for name, start, mark in cuts:
+        if mark.encode() not in lines[start - 1]:
+            sys.exit(f"BATAL: {old_name} baris {start} bukan {mark}")
     ends = [c[1] - 1 for c in cuts[1:]] + [len(lines)]
     for (name, start, _), end in zip(cuts, ends):
-        (parts / name).write_bytes(b"".join(lines[start - 1:end]))
+        chunks[name] = b"".join(lines[start - 1:end])
+    entry = f'"{old_name}"'.encode()
+    if new_manifest.count(entry) != 1:
+        sys.exit(f"BATAL: {old_name} tidak ketemu di parts.json")
     new_entry = ",\n    ".join(f'"{c[0]}"' for c in cuts).encode()
-    manifest.write_bytes(old_manifest.replace(entry, new_entry))
-    old.unlink()
+    new_manifest = new_manifest.replace(entry, new_entry)
+    originals[old_name] = data
+
+build()
+before = snapshot()
+ok = False
+try:
+    for name, data in chunks.items():
+        (parts / name).write_bytes(data)
+    manifest.write_bytes(new_manifest)
+    for old_name in originals:
+        (parts / old_name).unlink()
     build()
-    ok = dist.read_bytes() == before
+    ok = snapshot() == before
 finally:
     if not ok:
-        old.write_bytes(old_data)
+        for old_name, data in originals.items():
+            (parts / old_name).write_bytes(data)
         manifest.write_bytes(old_manifest)
-        for c in cuts:
-            (parts / c[0]).unlink(missing_ok=True)
-        dist.write_bytes(before)
+        for name in chunks:
+            (parts / name).unlink(missing_ok=True)
+        for path, data in before.items():
+            path.write_bytes(data)
         print("GAGAL: semua dikembalikan seperti semula")
 
-if ok:
-    doc = pathlib.Path("docs/PETA_FILE.md")
-    doc.parent.mkdir(exist_ok=True)
-    doc.write_text(
-        "# Peta file (apps/game/parts)\n\n"
-        "File berlabel DATA jangan dibuka AI. Edit sumber, jangan dist.\n\n"
-        "- 011a_armor_modular: armor dan pakaian\n"
-        "- 011b_mesh_monster: model monster\n"
-        "- 011c_toko_dan_npc: toko dan NPC\n"
-        "- 011d_bangunan_dan_dekorasi: bangunan, sumur, lampu, pagar\n"
-    )
-    print("BERHASIL: hasil build sama persis")
+if not ok:
+    sys.exit(1)
+
+with open("docs/PETA_FILE.md", "a") as doc:
+    for name in chunks:
+        doc.write(f"- {name[:-4]}\n")
+print("BERHASIL: hasil build sama persis")
