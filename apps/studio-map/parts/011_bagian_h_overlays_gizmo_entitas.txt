@@ -1,0 +1,223 @@
+    // =========================================================================
+    // BAGIAN H: OVERLAYS, GIZMO, ENTITAS & DESA VALORIA DEFAULT
+    // =========================================================================
+    function buildOverlays() {
+      if (chunkGridGroup) scene.remove(chunkGridGroup);
+      chunkGridGroup = new THREE.Group();
+      const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+      const cw = state.world.width / CHUNK_GRID, cd = state.world.depth / CHUNK_GRID;
+      const pts = [];
+      for (let i = 0; i <= CHUNK_GRID; i++) {
+        const x = -hw + i * cw, z = -hd + i * cd;
+        pts.push(x, 0.25, -hd, x, 0.25, hd, -hw, 0.25, z, hw, 0.25, z);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      chunkGridGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 })));
+      chunkGridGroup.visible = state.overlays.chunks; scene.add(chunkGridGroup);
+
+      if (fineGridHelper) scene.remove(fineGridHelper);
+      fineGridHelper = new THREE.GridHelper(Math.max(state.world.width, state.world.depth), Math.round(Math.max(state.world.width, state.world.depth) / 4), 0x475569, 0x334155);
+      fineGridHelper.position.y = 0.08; fineGridHelper.material.transparent = true; fineGridHelper.material.opacity = 0.2;
+      fineGridHelper.visible = state.overlays.grid; scene.add(fineGridHelper);
+
+      if (cullRingMesh) scene.remove(cullRingMesh);
+      cullRingMesh = new THREE.Mesh(new THREE.RingGeometry(state.world.cullRadius - 0.5, state.world.cullRadius + 0.5, 64), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide, transparent: true, opacity: 0.7 }));
+      cullRingMesh.rotation.x = -Math.PI / 2; cullRingMesh.position.y = 0.35; cullRingMesh.visible = state.overlays.cull; scene.add(cullRingMesh);
+
+      rebuildSafeZoneOverlay();
+
+      if (!brushRingMesh) {
+        brushRingMesh = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 40), new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.9 }));
+        brushRingMesh.rotation.x = -Math.PI / 2; brushRingMesh.visible = false; scene.add(brushRingMesh);
+      }
+    }
+    function rebuildSafeZoneOverlay() {
+      if (safeZoneMesh) scene.remove(safeZoneMesh);
+      const sz = state.world.safeZone, pts = [];
+      for (let i = 0; i <= 48; i++) {
+        const a = (i / 48) * Math.PI * 2, x = sz.x + Math.cos(a) * sz.radius, z = sz.z + Math.sin(a) * sz.radius;
+        pts.push(new THREE.Vector3(x, getTerrainHeight(x, z) + 0.5, z));
+      }
+      safeZoneMesh = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x46c968, depthTest: false }));
+      safeZoneMesh.visible = state.overlays.safezone; scene.add(safeZoneMesh);
+    }
+    function updateGizmoShape() {
+      if (!gizmoRoot || !gizmoRoot.userData.sets) return;
+      const kind = state.tool === 'rotate' || state.tool === 'scale' ? state.tool : 'move';
+      Object.entries(gizmoRoot.userData.sets).forEach(([k, g]) => { g.visible = k === kind; });
+      gizmoRoot.userData.sets.rotate.children.forEach((g) => { g.visible = !state.lockRotY || g.userData.axis === 'y'; });
+      $('#btn-lock-y').style.display = kind === 'rotate' ? 'block' : 'none';
+      $('#btn-lock-y').textContent = state.lockRotY ? '🔒 Kunci Y (datar): aktif' : '🔓 Kunci Y (datar): mati';
+    }
+    function buildGizmo() {
+      gizmoRoot = new THREE.Group(); gizmoHandles = [];
+      const sets = {};
+      ['move', 'rotate', 'scale'].forEach((k) => { sets[k] = new THREE.Group(); gizmoRoot.add(sets[k]); });
+      const basic = (color) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.95 });
+      const hidden = new THREE.MeshBasicMaterial({ visible: false });
+      const handle = (set, mesh, axis) => { mesh.userData.gizmoAxis = axis; gizmoHandles.push(mesh); set.add(mesh); };
+      [['x', 0xf05252, [0, 0, -Math.PI / 2]], ['y', 0x48c774, [0, 0, 0]], ['z', 0x3b9eff, [Math.PI / 2, 0, 0]]].forEach(([axis, color, rot]) => {
+        ['move', 'scale'].forEach((kind) => {
+          const grp = new THREE.Group(), mat = basic(color);
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.3, 8), mat); shaft.position.y = 1.15;
+          const head = new THREE.Mesh(kind === 'move' ? new THREE.ConeGeometry(0.22, 0.65, 10) : new THREE.BoxGeometry(0.4, 0.4, 0.4), mat); head.position.y = 2.45;
+          const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 2.9, 6), hidden); hit.position.y = 1.45;
+          grp.add(shaft, head); handle(grp, hit, axis); grp.rotation.set(...rot); sets[kind].add(grp);
+        });
+      });
+      sets.scale.add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), basic(0xffffff)));
+      [['x', 0xf05252, 2.3, [0, Math.PI / 2, 0]], ['y', 0x48c774, 2.3, [Math.PI / 2, 0, 0]], ['z', 0x3b9eff, 2.3, [0, 0, 0]], ['view', 0xd1d5db, 2.8, [0, 0, 0]]].forEach(([axis, color, radius, rot]) => {
+        const grp = new THREE.Group();
+        const hit = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.2, 6, 48), hidden);
+        grp.add(new THREE.Mesh(new THREE.TorusGeometry(radius, 0.05, 8, 64), basic(color)));
+        handle(grp, hit, axis); grp.rotation.set(...rot); grp.userData.axis = axis; sets.rotate.add(grp);
+      });
+      gizmoRoot.userData.sets = sets; updateGizmoShape();
+      gizmoRoot.renderOrder = 999; gizmoRoot.visible = false; scene.add(gizmoRoot);
+    }
+
+    function addEntity(assetId, pos, opts = {}) {
+      const def = getAssetDef(assetId);
+      const ent = {
+        id: opts.id || state.nextId++,
+        assetId, name: opts.name || (def ? def.name : assetId),
+        pos: [pos[0], pos[1] !== undefined ? pos[1] : getTerrainHeight(pos[0], pos[2]), pos[2]],
+        rot: opts.rot || [0, 0, 0], scale: opts.scale || [1, 1, 1], tint: opts.tint || null,
+        colType: opts.colType || (def && def.colType) || 'aabb',
+        colMode: opts.colMode || (def && def.colMode) || 'solid_walkable',
+        colOX: opts.colOX !== undefined ? opts.colOX : ((def && def.colOX) || 0), colOY: opts.colOY !== undefined ? opts.colOY : ((def && def.colOY) || 0), colOZ: opts.colOZ !== undefined ? opts.colOZ : ((def && def.colOZ) || 0),
+        colHW: opts.colHW !== undefined ? opts.colHW : ((def && def.hw) || 1),
+        colHD: opts.colHD !== undefined ? opts.colHD : ((def && def.hd) || 1),
+        colH: opts.colH !== undefined ? opts.colH : ((def && def.h) || 1.5),
+        colStep: opts.colStep !== undefined ? opts.colStep : ((def && def.colStep !== undefined) ? def.colStep : 0.35),
+        colRamp: opts.colRamp !== undefined ? opts.colRamp : !!(def && def.colRamp),
+        colRail: opts.colRail !== undefined ? opts.colRail : !!(def && def.colRail),
+        subColliders: opts.subColliders ? JSON.parse(JSON.stringify(opts.subColliders)) : (def && def.defaultSubColliders ? JSON.parse(JSON.stringify(def.defaultSubColliders)) : []),
+        animState: opts.animState || { open: false },
+        customCode: opts.customCode || null, hidden: !!opts.hidden, locked: !!opts.locked,
+        meta: opts.meta || (def && def.isMob ? { radius: def.defRadius || 10, count: def.defCount || 3, mob: def.mob } : {})
+      };
+      if (ent.id >= state.nextId) state.nextId = ent.id + 1;
+      state.entities.push(ent);
+      const res = mountEntityMesh(ent);
+      if (!opts.subColliders && res.subColliders && res.subColliders.length) { applyCodeColliders(ent, res.subColliders); updateColliderHelper(ent); }
+      return ent;
+    }
+
+    // Terapkan wireframe ke material cache, terrain, dan material custom di semua entitas
+    function applyWireframeState(isWireframe) {
+      state.wireframe = isWireframe;
+      const set = (m) => { if (m && 'wireframe' in m) { m.wireframe = isWireframe; m.needsUpdate = true; } };
+      materialCache.forEach(set);
+      if (terrainMesh) set(terrainMesh.material);
+      [...entityMeshMap.values(), ...(focus && focus.anchor ? [focus.anchor] : [])].forEach((root) => root.traverse((n) => { if (n.isMesh && n.material) [].concat(n.material).forEach(set); }));
+    }
+
+    function mountEntityMesh(ent) {
+      const old = entityMeshMap.get(ent.id); if (old) entityRoot.remove(old);
+      const res = buildAssetResult(ent);
+      const grp = res.group, cfg = assetAnimCfg[ent.assetId];
+      if (res.animate && cfg && Object.keys(cfg).length) {
+        const drv = makeAnimDriver(() => buildAssetResult(ent), grp, cfg);
+        if (drv.parts.length) res.animate = drv;
+      }
+      grp.position.set(...ent.pos); grp.rotation.set(...ent.rot); grp.scale.set(...ent.scale); grp.visible = !ent.hidden;
+      grp.traverse((m) => { m.userData.entityId = ent.id; }); grp.userData.entityId = ent.id;
+      entityRoot.add(grp); entityMeshMap.set(ent.id, grp);
+      if (res.animate) entityAnimMap.set(ent.id, res.animate); else entityAnimMap.delete(ent.id);
+      updateColliderHelper(ent);
+      if (state.wireframe) applyWireframeState(true);
+      return res;
+    }
+
+    // Collider dari kode menggantikan sub-collider; kotak utama yang memblokir dimatikan
+    function applyCodeColliders(ent, list) {
+      ent.subColliders = JSON.parse(JSON.stringify(list));
+      if (ent.colMode !== 'walkable_deck') { ent.colMode = 'none'; ent.colType = 'none'; }
+      if (state.colEdit.subIdx >= ent.subColliders.length) state.colEdit.subIdx = -1;
+    }
+
+    function removeEntityById(id) {
+      const i = state.entities.findIndex((e) => e.id === id); if (i < 0) return;
+      state.entities.splice(i, 1);
+      const m = entityMeshMap.get(id); if (m) { entityRoot.remove(m); entityMeshMap.delete(id); }
+      entityAnimMap.delete(id);
+      const ch = colliderHelperMap.get(id); if (ch) { colliderRoot.remove(ch); colliderHelperMap.delete(id); }
+      state.selectedIds = state.selectedIds.filter((x) => x !== id);
+    }
+
+    function activeCamera() { return state.isOrtho ? orthoCam : camera; }
+    // Ukuran gizmo tetap proporsional di layar, mengikuti zoom
+    function fitGizmo() {
+      if (!gizmoRoot || !gizmoRoot.visible) return;
+      const cam = activeCamera();
+      const span = cam.isOrthographicCamera ? (cam.top - cam.bottom) / cam.zoom : 2 * cam.position.distanceTo(gizmoRoot.position) * Math.tan(cam.fov * Math.PI / 360);
+      gizmoRoot.scale.setScalar(span * 0.042);
+      gizmoRoot.userData.sets.rotate.children.forEach((g) => { if (g.userData.axis === 'view') g.quaternion.copy(cam.quaternion); });
+    }
+    function syncSelectionRealtime() {
+      selectionBoxesGroup.children.forEach((h) => { if (h.userData.target) h.box.setFromObject(h.userData.target); });
+      fitGizmo();
+    }
+    function screenAngle(e, center) {
+      const r = $('#viewport-canvas').getBoundingClientRect(), v = center.clone().project(activeCamera());
+      return Math.atan2(-(e.clientY - (r.top + (1 - v.y) * r.height / 2)), e.clientX - (r.left + (v.x + 1) * r.width / 2));
+    }
+
+    function refreshSelectionVisuals() {
+      while (selectionBoxesGroup.children.length) { const c = selectionBoxesGroup.children.pop(); if (c.geometry) c.geometry.dispose(); }
+      if (state.appMode === 'html') return;
+      const pivot = new THREE.Vector3(); let cnt = 0;
+      state.selectedIds.forEach((id) => {
+        const m = entityMeshMap.get(id); if (!m) return;
+        const box = new THREE.Box3().setFromObject(m);
+        if (!box.isEmpty()) { const h = new THREE.Box3Helper(box, 0xff4d6a); h.userData.target = m; selectionBoxesGroup.add(h); }
+        pivot.add(m.position); cnt++;
+      });
+      if (cnt > 0 && state.mode === 'layout' && !state.colEdit.active) {
+        pivot.divideScalar(cnt); gizmoRoot.visible = true; gizmoRoot.position.copy(pivot);
+        fitGizmo();
+      } else gizmoRoot.visible = false;
+      const selEnt = state.entities.find((e) => e.id === state.selectedIds[0]);
+      if (state.colEdit.active && selEnt) rebuildColEditHandles(selEnt);
+      else colEditHandlesRoot.visible = false;
+      $('#ov-col-edit').classList.toggle('hidden', !selEnt);
+    }
+
+    function populateDesaValoria() {
+      state.entities.slice().forEach((e) => removeEntityById(e.id));
+      state.selectedIds = [];
+      resetTerrainPaint();
+      state.world.waterBasins = [];
+      applyDefaultTerrainStyle();
+      buildTerrainMesh();
+      migrateBiomeIds(); // ID awal peta bawaan diturunkan sekali dari warna generator
+
+      addEntity('fountain', [0, 0, 0], { name: 'Air Mancur Pusat' });
+      addEntity('spawn_player', [0, 0, 12], { name: 'Spawn Pemain Utama' });
+
+      // Contoh nyata Rumah Pintu & Jendela CSG Cut + Animasi Buka Pintu (Bisa dimasuki!)
+      addEntity('house_csg_door', [-10, 0, 14], { rot: [0, Math.PI * 0.4, 0], name: 'Rumah CSG (Buka Pintu [E]!)' });
+      addEntity('animated_door_wall', [0, 0, -14], { name: 'Gerbang Pintu Cut (Animasi)' });
+      addEntity('windmill_anim', [-22, 0, -18], { name: 'Kincir Angin Berputar' });
+      addEntity('chest_anim', [-5.5, 0, 10], { name: 'Peti Harta Animasi' });
+
+      addEntity('blacksmith_shop', [-16, 0, -7], { rot: [0, Math.PI * 0.35, 0], name: 'Bengkel Pandai Besi' });
+      addEntity('alchemy_shop', [12, 0, -13], { rot: [0, -Math.PI * 0.25, 0], name: 'Menara Alkemis' });
+      addEntity('market_stall', [-6, 0, -5], { rot: [0, 0.35, 0], tint: '#bd4545' });
+      addEntity('market_stall', [6, 0, -5], { rot: [0, -0.35, 0], tint: '#3f7fb5' });
+      addEntity('bench', [-5.5, 0, 4.5], { rot: [0, 0.2, 0], name: 'Bangku Barat (Lompat!)' });
+      addEntity('bench', [5.5, 0, 4.5], { rot: [0, -0.2, 0], name: 'Bangku Timur (Lompat!)' });
+      addEntity('bridge_wood', [24, -0.62, 0], { name: 'Jembatan Sungai Timur' });
+      addEntity('village_gate', [0, 0, 32], { name: 'Gerbang Selatan' });
+      addEntity('campfire', [-3.5, 0, 15]);
+      for (const [lx, lz] of [[-7, 8], [7, 8], [-7, -9], [7, -9], [16, -2], [32, -2]]) addEntity('lantern_post', [lx, 0, lz]);
+      [[-36,-28],[-42,-16],[-44,4],[-38,22],[42,-26],[46,-10],[48,14],[40,34],[-14,-40],[8,-44]].forEach(([x, z], i) => {
+        addEntity(i % 3 === 0 ? 'tree_pine' : 'tree_oak', [x, getTerrainHeight(x, z), z], { rot: [0, i * 1.1, 0] });
+      });
+      addEntity('mana_crystal', [35, getTerrainHeight(35, -18), -18], { name: 'Kristal Teleport' });
+      addEntity('spawn_slime', [50, getTerrainHeight(50, -18), -18], { name: 'Padang Slime' });
+
+      buildOverlays(); rebuildRiverMeshes(); refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); pushHistory(); updateDiagnostics();
+    }
+

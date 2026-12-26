@@ -1,0 +1,238 @@
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Efek visual layar & overlay terproyeksi 3D -->
+  <div id="damage-vignette"></div>
+  <div id="crosshair"></div>
+  <div id="world-overlay"></div>
+  <div id="toast-container"></div>
+
+  <!-- Layar Awal (Menampilkan dunia 3D hidup bergaya desa medieval) -->
+  <section id="start-screen">
+    <div class="title-card">
+      <div class="title-eyebrow">Prototipe Open World · Low-Poly WebGL2</div>
+      <h1 class="title-main">VALORIA MEDIEVAL</h1>
+      <p class="title-sub">Jelajahi desa beratap terakota, ganti desain baju/armor modular, tukar gold dengan NPC Pandai Besi &amp; Alkemis, dan lindungi lembah dari slime, goblin, serta golem batu.</p>
+    </div>
+
+    <div class="start-bottom">
+      <button id="btn-start" class="btn-primary">MULAI PETUALANGAN</button>
+      <div class="controls-hint-bar med-panel">
+        <span class="hint-chip"><kbd>WASD</kbd> Gerak</span>
+        <span class="hint-chip"><kbd>Shift</kbd> Lari</span>
+        <span class="hint-chip"><kbd>Space</kbd> Lompat</span>
+        <span class="hint-chip"><kbd>Mouse / Drag</kbd> Kamera</span>
+        <span class="hint-chip"><kbd>Klik Kiri / F</kbd> Serang</span>
+        <span class="hint-chip"><kbd>Klik Kanan / Q</kbd> Tangkis</span>
+        <span class="hint-chip"><kbd>1-4</kbd> Senjata</span>
+        <span class="hint-chip"><kbd>C</kbd> Baju Modular</span>
+        <span class="hint-chip"><kbd>E</kbd> Tukar Gold</span>
+        <span class="hint-chip"><kbd>F3</kbd> Debug</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Antarmuka HUD Saat Bermain -->
+  <div id="hud">
+    <!-- Radial Survival HUD: status berjajar horizontal di atas minimap -->
+    <div id="gta-hud">
+      <div id="vitals">
+        <div class="vital" title="Darah">
+          <div class="vital-ring"><div id="hp-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hp" aria-hidden="true"></i></div>
+          <span id="hp-text">100 / 100</span>
+        </div>
+        <div class="vital" title="Stamina">
+          <div class="vital-ring"><div id="stamina-fill" class="bar-fill" style="--progress:100"></div><i id="ico-st" aria-hidden="true"></i></div>
+          <span id="stamina-text">100%</span>
+        </div>
+        <div class="vital" title="Lapar">
+          <div class="vital-ring"><div id="hunger-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hu" aria-hidden="true"></i></div>
+          <span id="hunger-text">100%</span>
+        </div>
+        <div class="vital" title="Haus">
+          <div class="vital-ring"><div id="thirst-fill" class="bar-fill" style="--progress:100"></div><i id="ico-th" aria-hidden="true"></i></div>
+          <span id="thirst-text">100%</span>
+        </div>
+      </div>
+      <div id="minimap-wrap">
+        <canvas id="minimap" width="360" height="360"></canvas>
+        <div id="minimap-zone">Desa Valoria</div>
+      </div>
+      <div id="buff-container"></div>
+    </div>
+    <div id="money-hud"><span id="hud-gold">60</span><small>G</small></div>
+
+    <!-- Kompas navigasi tengah atas -->
+    <div id="compass-wrap" aria-label="Kompas arah">
+      <div id="compass-strip"></div>
+    </div>
+
+    <!-- Tombol kanan atas -->
+    <div id="hud-actions">
+      <button id="btn-inventory" class="icon-btn" title="Tas (I)">TAS [I]</button>
+      <button id="btn-audio" class="icon-btn" title="Suara Aktif/Senyap">AUDIO</button>
+      <button id="btn-f3" class="icon-btn" title="Toggle Debug Culling (F3)">F3</button>
+      <button id="btn-help" class="icon-btn" title="Panduan Kontrol">?</button>
+    </div>
+
+    <!-- Overlay Debug Culling F3 -->
+    <aside id="debug-panel" class="med-panel">
+      <div class="debug-header">
+        <span>OPTIMASI RENDER (F3)</span>
+        <span id="dbg-fps" class="debug-val good">60 FPS</span>
+      </div>
+      <div class="debug-grid-stats">
+        <span class="debug-label">Objek Rendered</span>
+        <span id="dbg-rendered" class="debug-val good">0</span>
+        <span class="debug-label">Objek Culled</span>
+        <span id="dbg-culled" class="debug-val warn">0</span>
+        <span class="debug-label">Chunk Aktif</span>
+        <span id="dbg-chunks" class="debug-val">0 / 64</span>
+        <span class="debug-label">Draw Calls</span>
+        <span id="dbg-draws" class="debug-val">0</span>
+        <span class="debug-label">Triangles</span>
+        <span id="dbg-tris" class="debug-val">0</span>
+        <span class="debug-label">Far Plane Cull</span>
+        <span class="debug-val">95 m</span>
+        <span class="debug-label">Posisi Pemain</span>
+        <span id="dbg-pos" class="debug-val">0, 0</span>
+        <span class="debug-label">Monster Hidup</span>
+        <span id="dbg-enemies" class="debug-val">0</span>
+      </div>
+  
+  
+    <div id="chunk-map-wrap">
+        <canvas id="chunk-minimap" width="128" height="128"></canvas>
+        <div class="chunk-legend">
+          <span><i class="leg-dot" style="background:#46c968;"></i>Frustum</span>
+          <span><i class="leg-dot" style="background:#c99636;"></i>Radius</span>
+          <span><i class="leg-dot" style="background:#2d251f;"></i>Culled</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Prompt interaksi kontekstual dekat kios Toko -->
+    <div id="interact-prompt" class="med-panel">
+      <span class="key-badge">E</span>
+      <span id="interact-text">Buka Toko Desa</span>
+    </div>
+
+    <!-- Bilah slot senjata 1-4 -->
+    <div id="weapon-bar" class="med-panel"></div>
+  </div>
+
+  <!-- Kontrol sentuh perangkat mobile -->
+  <div id="touch-controls">
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+    <div id="touch-buttons">
+      <button id="btn-touch-shop" class="touch-action-btn shop" type="button" aria-label="Buka Toko">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5"/><path d="M4 9v10h16V9"/><path d="M9 19v-6h6v6"/></svg>
+        <span>TOKO</span>
+      </button>
+      <button id="btn-touch-sprint" class="touch-action-btn sprint" type="button" aria-label="Toggle Lari" aria-pressed="false">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5l5 5-5 5"/><path d="M6 5l5 5-5 5"/></svg>
+        <span>LARI</span>
+      </button>
+      <button id="btn-touch-jump" class="touch-action-btn jump" type="button" aria-label="Lompat">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V6"/><path d="M6 12l6-6 6 6"/></svg>
+        <span>LOMPAT</span>
+      </button>
+      <button id="btn-touch-block" class="touch-action-btn block" type="button" aria-label="Tangkis Perisai" aria-pressed="false">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5.2-3.5 8.5-8 10-4.5-1.5-8-4.8-8-10V6l8-3z"/></svg>
+        <span>TANGKIS</span>
+      </button>
+      <button id="btn-touch-attack" class="touch-action-btn attack" type="button" aria-label="Serang">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>
+        <span>SERANG</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Toko Desa (Pandai Besi & Alkemis) -->
+  <div id="shop-modal" class="modal-backdrop">
+    <div id="shop-panel" class="med-panel">
+      <div class="shop-header">
+        <div class="shop-title-wrap">
+          <h2 id="shop-modal-title">Pasar Desa Valoria</h2>
+          <p id="shop-modal-sub">Rumah Pandai Besi &amp; Alkemis · Area Aman</p>
+        </div>
+        <div class="shop-header-right">
+          <div class="gold-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9.5" fill="#f5c542" stroke="#8a6116" stroke-width="2" />
+            </svg>
+            <span id="shop-gold">60</span>
+          </div>
+          <button id="btn-close-shop-top" class="icon-btn" title="Tutup">✕</button>
+        </div>
+      </div>
+      <div class="shop-npc-greeting">
+        <span id="shop-npc-badge" class="shop-npc-badge">Pedagang</span>
+        <span id="shop-npc-text">“Selamat datang! Tukarkan gold hasil buruanmu di sini.”</span>
+      </div>
+      <div class="shop-body">
+        <div class="shop-section">
+          <h3>Pandai Besi — Senjata</h3>
+          <div id="shop-weapons-list" class="shop-list"></div>
+        </div>
+        <div class="shop-section">
+          <h3>Alkemis — Sumber Daya</h3>
+          <div id="shop-resources-list" class="shop-list"></div>
+        </div>
+      </div>
+      <div class="shop-footer">
+        <button id="btn-close-shop" class="icon-btn">Tutup Toko [E / Esc]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Inventory -->
+  <div id="inventory-screen" class="modal-backdrop">
+    <div id="inv-panel">
+      <div class="inv-head"><span>TAS &amp; KARAKTER</span><button class="icon-btn" data-act="close">✕ Tutup [I]</button></div>
+      <div id="inv-body">
+        <section id="inv-left"><span class="inv-h" id="inv-lh">INVENTORY</span><div id="inv-lv"><div class="inv-tabs" id="inv-tabs"></div><div class="inv-grid" id="inv-grid"></div><div class="inv-detail" id="inv-detail"></div></div><div id="inv-wd"></div></section>
+        <section><div class="inv-chd"><span class="inv-h">KARAKTER</span><button class="icon-btn" id="btn-wd" data-act="wd">WARDROBE</button></div><div id="inv-stage"><div class="inv-col" id="inv-sl"></div><div id="inv-pv"><canvas id="inv-cv"></canvas><em>DRAG UNTUK PUTAR</em></div><div class="inv-col" id="inv-sr"></div></div><span class="inv-h">SLOTS SENJATA</span><div class="inv-quick" id="inv-quick"></div></section>
+        <section><div class="inv-ph"><span>RINGKASAN</span><em>VALORIA</em></div><div id="inv-sum"></div></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Bantuan -->
+  <div id="help-modal" class="modal-backdrop">
+    <div class="small-modal help med-panel">
+      <h2>Panduan Kontrol</h2>
+      <div class="stats-summary">
+        <span><strong>WASD / Panah</strong></span><span>Gerak relatif kamera</span>
+        <span><strong>Shift / Tombol Lari</strong></span><span>Lari cepat (toggle di HP)</span>
+        <span><strong>Space / Tombol Lompat</strong></span><span>Lompat &amp; hindari serangan</span>
+        <span><strong>Klik Kiri / F</strong></span><span>Ayun senjata</span>
+        <span><strong>Klik Kanan / Q / Tangkis</strong></span><span>Tangkis perisai &amp; parry</span>
+        <span><strong>Drag Mouse / Lock</strong></span><span>Putar kamera orbit</span>
+        <span><strong>Scroll Wheel</strong></span><span>Zoom kamera</span>
+        <span><strong>Tombol 1–4</strong></span><span>Ganti senjata dimiliki</span>
+        <span><strong>Tombol C / 🛡 Baju</strong></span><span>Ganti desain baju modular</span>
+        <span><strong>Tombol E</strong></span><span>Buka/tutup Toko dekat kios</span>
+        <span><strong>Tombol F3</strong></span><span>Debug Culling &amp; Draw Calls</span>
+      </div>
+      <button id="btn-close-help" class="btn-primary" style="padding:10px 24px; font-size:13px;">Mengerti</button>
+    </div>
+  </div>
+
+  <!-- Modal Gugur / Reset -->
+  <div id="death-modal" class="modal-backdrop">
+    <div class="small-modal med-panel">
+      <h2>Kesatria Gugur</h2>
+      <p style="font-size:13px; color:var(--text-muted);">Anda tumbang di luar gerbang desa. Bangkit kembali untuk melanjutkan petualangan.</p>
+      <div class="stats-summary">
+        <span>Monster Dikalahkan</span><span id="death-kills" style="text-align:right; font-weight:700;">0</span>
+        <span>Total Gold Didapat</span><span id="death-gold" style="text-align:right; font-weight:700;">0</span>
+        <span>Senjata Dimiliki</span><span id="death-weapons" style="text-align:right; font-weight:700;">1 / 4</span>
+      </div>
+      <button id="btn-respawn" class="btn-primary" style="padding:12px 24px; font-size:14px;">Bangkit di Desa</button>
+    </div>
+  </div>

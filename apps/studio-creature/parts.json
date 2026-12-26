@@ -1,0 +1,17 @@
+{
+  "output": "Valoria_Creature_Studio.html",
+  "parts": [
+    "001_doctype_html.txt",
+    "002_focus_mode_viewport_full_code.txt",
+    "003_style.txt",
+    "004_DATA_jangan_dibuka.txt",
+    "005_script.txt",
+    "006_script.txt",
+    "007_util.txt",
+    "008_scene.txt",
+    "009_animasi.txt",
+    "010_penunggang_dari_studio_karakter.txt",
+    "011_thumbnail_3d.txt",
+    "012_ekspor_impor.txt"
+  ]
+}

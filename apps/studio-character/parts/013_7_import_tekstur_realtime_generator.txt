@@ -1,0 +1,238 @@
+    // =========================================================================
+    // 7. IMPORT TEKSTUR REALTIME + GENERATOR PROSEDURAL
+    // =========================================================================
+    function compressImageFile(file, maxSize = 512, forcePng = false) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.width, h = img.height;
+            const scale = Math.min(1, maxSize / Math.max(w, h));
+            w = Math.max(8, Math.round(w * scale));
+            h = Math.max(8, Math.round(h * scale));
+            const cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            const ctx = cv.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const hasAlpha = forcePng || file.type === 'image/png' || file.name.toLowerCase().endsWith('.png');
+            const outUrl = hasAlpha ? cv.toDataURL('image/png') : cv.toDataURL('image/webp', 0.86);
+            resolve({ url: outUrl, w, h, name: (file.name || 'tekstur').replace(/\.[^/.]+$/, '').slice(0, 28) });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function generateProceduralTex(kind) {
+      const sz = 256;
+      const cv = document.createElement('canvas');
+      cv.width = sz; cv.height = sz;
+      const ctx = cv.getContext('2d');
+
+      if (kind === 'checker') {
+        const step = 32;
+        for (let y = 0; y < sz; y += step) {
+          for (let x = 0; x < sz; x += step) {
+            ctx.fillStyle = ((x / step + y / step) % 2 === 0) ? '#38bdf8' : '#0f172a';
+            ctx.fillRect(x, y, step, step);
+          }
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.strokeRect(2, 2, sz - 4, sz - 4);
+      } else if (kind === 'stone') {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(0, 0, sz, sz);
+        for (let i = 0; i < 650; i++) {
+          const x = Math.random() * sz, y = Math.random() * sz, r = 2 + Math.random() * 14;
+          const v = 55 + Math.floor(Math.random() * 90);
+          ctx.fillStyle = `rgba(${v},${v + 5},${v + 12},0.35)`;
+          ctx.fillRect(x, y, r, r * 0.7);
+        }
+      } else if (kind === 'steel') {
+        const gr = ctx.createLinearGradient(0, 0, sz, sz);
+        gr.addColorStop(0, '#64748b'); gr.addColorStop(0.5, '#cbd5e1'); gr.addColorStop(1, '#475569');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, sz, sz);
+        for (let i = 0; i < 180; i++) {
+          ctx.strokeStyle = `rgba(255,255,255,${0.06 + Math.random() * 0.12})`;
+          ctx.beginPath();
+          const y = Math.random() * sz;
+          ctx.moveTo(0, y); ctx.lineTo(sz, y + (Math.random() - 0.5) * 14); ctx.stroke();
+        }
+      } else if (kind === 'wood') {
+        ctx.fillStyle = '#784824'; ctx.fillRect(0, 0, sz, sz);
+        for (let i = 0; i < 55; i++) {
+          ctx.strokeStyle = i % 2 ? 'rgba(42,20,8,0.35)' : 'rgba(196,134,82,0.28)';
+          ctx.lineWidth = 1 + (i % 4);
+          const x = (i / 55) * sz;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.bezierCurveTo(x + Math.sin(i) * 12, sz * 0.35, x - Math.cos(i) * 12, sz * 0.7, x, sz);
+          ctx.stroke();
+        }
+      } else if (kind === 'scales') {
+        ctx.fillStyle = '#0f2922'; ctx.fillRect(0, 0, sz, sz);
+        for (let row = 0; row < 10; row++) {
+          for (let col = -1; col < 10; col++) {
+            const cx = col * 32 + (row % 2 ? 16 : 0), cy = row * 28;
+            ctx.fillStyle = `rgb(${20 + (row * 4)}, ${115 + (col % 3) * 18}, ${95})`;
+            ctx.strokeStyle = '#6ee7b7';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.arc(cx, cy, 17, 0, Math.PI, false); ctx.lineTo(cx, cy - 10); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+          }
+        }
+      } else if (kind === 'rune') {
+        ctx.fillStyle = '#081226'; ctx.fillRect(0, 0, sz, sz);
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#0ea5e9'; ctx.shadowBlur = 10;
+        for (let y = 32; y < sz; y += 64) {
+          for (let x = 32; x < sz; x += 64) {
+            ctx.beginPath();
+            ctx.moveTo(x, y - 20); ctx.lineTo(x + 18, y); ctx.lineTo(x, y + 20); ctx.lineTo(x - 18, y); ctx.closePath();
+            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x, y + 10); ctx.stroke();
+          }
+        }
+      } else if (kind === 'fabric') {
+        ctx.fillStyle = '#581c2c'; ctx.fillRect(0, 0, sz, sz);
+        for (let y = 0; y < sz; y += 8) {
+          ctx.fillStyle = y % 16 === 0 ? 'rgba(255,215,128,0.18)' : 'rgba(0,0,0,0.22)';
+          ctx.fillRect(0, y, sz, 4);
+        }
+        for (let x = 0; x < sz; x += 8) {
+          ctx.fillStyle = x % 16 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.18)';
+          ctx.fillRect(x, 0, 4, sz);
+        }
+      }
+      return { url: cv.toDataURL('image/png'), w: sz, h: sz, name: 'gen_' + kind };
+    }
+
+    function ensureSlotTexConfig(k = slotKey()) {
+      let c = d.studio.tex[k];
+      if (!c) {
+        c = { layers: [], url: null, repeat: 1 };
+        d.studio.tex[k] = c;
+      } else if (!Array.isArray(c.layers)) {
+        const legacy = Object.assign({
+          id: uid('ly'), targetMesh: 'all', uvMode: 'box',
+          repeatX: c.repeat || 1, repeatY: c.repeat || 1,
+          offsetX: 0, offsetY: 0, rotation: 0,
+          tint: '#ffffff', roughness: 0.7, metalness: 0.1,
+          opacity: 1, transparent: false, emissiveMix: 0, applyPbr: false
+        }, c);
+        c.layers = (legacy.url || legacy.texId) ? [legacy] : [];
+      }
+      return c;
+    }
+
+    function syncLegacyTexFields(k = slotKey()) {
+      const c = d.studio.tex[k];
+      if (!c || !Array.isArray(c.layers) || !c.layers.length) {
+        delete d.studio.tex[k];
+        return;
+      }
+      const first = c.layers[0];
+      const lib = first.texId ? d.studio.texLibrary[first.texId] : null;
+      c.url = lib ? lib.url : first.url;
+      c.texId = first.texId;
+      c.repeat = first.repeatX || 1;
+    }
+
+    function assignTextureToSlot(texObj, k = slotKey(), targetMesh = 'all', asNewLayer = false) {
+      let tid = texObj.id;
+      if (!tid || !d.studio.texLibrary[tid]) {
+        tid = uid('tex');
+        d.studio.texLibrary[tid] = { id: tid, name: texObj.name || 'tekstur', url: texObj.url, w: texObj.w || 256, h: texObj.h || 256 };
+      }
+      const cfg = ensureSlotTexConfig(k);
+      if (!cfg.layers.length || asNewLayer) {
+        cfg.layers.push({
+          id: uid('ly'),
+          texId: tid,
+          url: d.studio.texLibrary[tid].url,
+          targetMesh,
+          uvMode: 'box',
+          repeatX: 1, repeatY: 1,
+          offsetX: 0, offsetY: 0,
+          rotation: 0,
+          tint: '#ffffff',
+          roughness: 0.68, metalness: 0.12,
+          opacity: 1, transparent: false,
+          emissiveMix: 0, applyPbr: false
+        });
+        activeLayerIdx = cfg.layers.length - 1;
+      } else {
+        const idx = Math.max(0, Math.min(activeLayerIdx, cfg.layers.length - 1));
+        cfg.layers[idx].texId = tid;
+        cfg.layers[idx].url = d.studio.texLibrary[tid].url;
+        activeLayerIdx = idx;
+      }
+      syncLegacyTexFields(k);
+      bp.clearTexCache();
+      bp.reapplySkin(model, d.loadout);
+     
+      pushHistory();
+      renderLeft();
+      renderOutliner();
+      if (rightTab === 'Kode') renderInspector();
+      if (document.body.classList.contains('focus-mode')) renderFocusPanel();
+      toast(`Tekstur "${d.studio.texLibrary[tid].name}" diterapkan!`, 'ok', 1800);
+    }
+
+    async function handleTextureFiles(files, applyToActive = true, maxSize = 512) {
+      const list = Array.from(files || []).filter(f => f && /^image\//.test(f.type));
+      if (!list.length) return toast('Pilih file gambar (PNG / JPG / WebP)', 'warn');
+      for (let i = 0; i < list.length; i++) {
+        try {
+          const item = await compressImageFile(list[i], maxSize);
+          const tid = uid('tex');
+          d.studio.texLibrary[tid] = { id: tid, ...item };
+          if (applyToActive && i === 0) {
+            assignTextureToSlot(d.studio.texLibrary[tid], slotKey(), 'all', false);
+          } else {
+            pushHistory();
+            renderLeft();
+            if (rightTab === 'Kode') renderInspector();
+            if (document.body.classList.contains('focus-mode')) renderFocusPanel();
+            toast(`"${item.name}" ditambahkan ke Texture Library`, 'ok', 1600);
+          }
+        } catch (err) {
+          toast('Gagal membaca gambar: ' + err.message, 'err');
+        }
+      }
+    }
+
+    let skinPending = false;
+    function applySkinRealtimeOnly() {
+      syncLegacyTexFields(slotKey());
+      markDirty(true);
+      lastEdit = performance.now();
+      if (skinPending) return; // maksimal sekali per frame
+      skinPending = true;
+      requestAnimationFrame(() => {
+        skinPending = false;
+        if (!bp || !bp.reapplySkin || !model) return;
+        const old = texturesOf(model);
+        bp.reapplySkin(model, d.loadout);
+        const keep = texturesOf(model);
+        old.forEach(t => { if (!keep.has(t)) t.dispose(); });
+      });
+    }
+
+    function bindDropzone(zoneEl, onFiles) {
+      ['dragenter', 'dragover'].forEach(ev => zoneEl.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); zoneEl.classList.add('dragover');
+      }));
+      ['dragleave', 'drop'].forEach(ev => zoneEl.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); zoneEl.classList.remove('dragover');
+      }));
+      zoneEl.addEventListener('drop', e => {
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length) onFiles(dt.files);
+      });
+    }
+

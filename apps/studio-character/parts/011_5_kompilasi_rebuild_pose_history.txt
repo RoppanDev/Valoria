@@ -1,0 +1,381 @@
+    // =========================================================================
+    // 5. KOMPILASI, REBUILD, POSE & HISTORY
+    // =========================================================================
+    // Pengaman default berkas lama
+    function ensureRigConfig(x) { x.rig = Object.assign({ nodeOffsets: {}, pivotOffsets: {}, clampRigAngles: true }, x.rig || {}); }
+    function ensureAnimConfig(x) {
+      x.anim = Object.assign({ activeClip: 'idle', speed: 1, loop: true }, x.anim || {});
+      x.anim.speed = Math.max(0.1, Math.min(3, +x.anim.speed || 1));
+    }
+
+    function compilePackage(x) {
+      if (!x || x.valoria !== 1 || !x.core) throw new Error('Format file karakter tidak valid (valoria !== 1)');
+      const pureCore = x.core.split('\n/*studio*/')[0];
+      x.core = pureCore;
+      const b = new Function(pureCore + '\nreturn BP;')();
+      x.studio = Object.assign({
+        aura: JSON.parse(JSON.stringify(AURA)),
+        items: [], data: {}, code: {}, tex: {}, texLibrary: {}, vfx: {}, sfx: {}
+      }, x.studio || {});
+      x.studio.texLibrary = x.studio.texLibrary || {};
+      x.studio.tex = x.studio.tex || {};
+      // Migrasi otomatis tekstur legacy ke texLibrary agar muncul di panel & bisa dipakai di kode
+      Object.entries(x.studio.tex).forEach(([slotKey, cfg]) => {
+        if (!cfg) return;
+        const list = Array.isArray(cfg.layers) ? cfg.layers : [cfg];
+        list.forEach(ly => {
+          if (ly && ly.url && !ly.texId) {
+            const exist = Object.values(x.studio.texLibrary).find(it => it.url === ly.url);
+            if (exist) ly.texId = exist.id;
+            else {
+              const tid = uid('tex');
+              x.studio.texLibrary[tid] = { id: tid, name: slotKey.replace(':', '_') + '_img', url: ly.url, w: 256, h: 256 };
+              ly.texId = tid;
+            }
+          }
+        });
+      });
+      x.anims = x.anims || {};
+      ensureRigConfig(x); ensureAnimConfig(x);
+      x.cloth = Object.assign({ enableSmoothCloth: true, windStrength: 0.38, windSpeed: 2.2, capeWaveAmp: 0.14, capeStiffness: 18, capeDamping: 5.8, skirtFollow: 0.85, hairSway: 1, smoothAnimBlend: true, blendDuration: 0.22 }, x.cloth || {});
+      studioExt(b, x.studio);
+      b.animErrors = {};
+      b.onEvent = name => { if (name === 'hit' && foe.visible) foeShake = 1; };
+      Object.keys(x.anims).forEach(n => {
+        try { setAnimSrc(b, n, x.anims[n]); }
+        catch (e) { b.animErrors[n] = e.message; }
+      });
+      return b;
+    }
+
+    function setAnimSrc(b, n, src) {
+      const fn = new Function('p', 'model', 'animTime', 'elapsed', 'state', 'ctx', src);
+      b.animErrors = b.animErrors || {};
+      delete b.animErrors[n];
+      b.compiledAnims()[n] = (...args) => {
+        try { fn(...args); delete b.animErrors[n]; }
+        catch (e) { b.animErrors[n] = e.message; throw e; }
+      };
+    }
+
+    // ---- Klip animasi custom ----
+    const clipCfg = n => (d.studio.clips || []).find(c => c.id === n);
+    const NEW_CLIP_SRC = [
+      '// animTime = detik di dalam klip (0 sampai durasi)',
+      '// Sumbu: rotation.x negatif = ayun ke depan',
+      'const w = Math.abs(Math.sin(animTime * Math.PI));',
+      'p.armR.rotation.set(-2.4 * w, 0, -0.2);',
+      'p.forearmR.rotation.x = -0.5 * w;',
+      'p.armL.rotation.set(0, 0, 0.2);',
+      'p.torso.rotation.y = -0.25 * w;'
+    ].join('\n');
+
+    function selectClip(n) {
+      anim = n; d.anim.activeClip = n; animT = 0; scrubbing = false; playing = true; syncPlayBtn();
+      if (bp.clearEffects) bp.clearEffects();
+      simState = { scene, kontak: $('#chk-target').checked };
+      refreshClipUI();
+    }
+
+    function refreshClipUI() {
+      renderAnimClips();
+      if (rightTab === 'Animasi') renderInspector();
+      if (document.body.classList.contains('focus-mode') && focusModeKind === 'anim') renderFocusPanel();
+    }
+
+    async function askClipName(title, def) {
+      const raw = await modalPrompt(title, 'Nama klip (huruf, angka, garis bawah):', def);
+      if (!raw) return null;
+      const id = raw.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').slice(0, 32);
+      if (!id || id in {} || bp.ANIM_NAMES.includes(id)) { toast(`Nama "${id}" sudah dipakai atau tidak valid`, 'warn'); return null; }
+      return id;
+    }
+
+    function registerClip(cfg, src) {
+      d.studio.clips.push(cfg);
+      bp.ANIM_NAMES.push(cfg.id);
+      d.anims[cfg.id] = src;
+      try { setAnimSrc(bp, cfg.id, src); }
+      catch (e) { bp.animErrors[cfg.id] = e.message; bp.compiledAnims()[cfg.id] = () => { }; }
+    }
+
+    function unregisterClip(id) {
+      d.studio.clips.splice(d.studio.clips.findIndex(c => c.id === id), 1);
+      bp.ANIM_NAMES.splice(bp.ANIM_NAMES.indexOf(id), 1);
+      delete bp.compiledAnims()[id];
+      delete bp.animErrors[id];
+      delete d.anims[id];
+    }
+
+    async function addClip(fromName) {
+      const id = await askClipName(fromName ? `Duplikat Klip "${fromName}"` : 'Klip Animasi Baru', fromName ? `${fromName}_2` : 'klip_baru');
+      if (!id) return;
+      let cfg = { id, dur: 2, loop: true, type: 'normal' }, src = NEW_CLIP_SRC;
+      if (fromName) {
+        src = d.anims[fromName] ?? bp.DEFAULT_ANIM_SOURCES[fromName] ?? NEW_CLIP_SRC;
+        const from = clipCfg(fromName);
+        const wp = bp.BLUEPRINT_CATALOG.weapons[d.loadout.weapon] || {};
+        const builtin = { attack: [+((wp.cycle || 0.8) * 1.25).toFixed(2), true], jump: [1.3, true], death: [2, false] }[fromName] || [4, true];
+        cfg = from ? { ...from, id } : { id, dur: builtin[0], loop: builtin[1], type: fromName === 'attack' ? 'attack' : 'normal' };
+      }
+      registerClip(cfg, src);
+      selectClip(id);
+      pushHistory();
+      toast(`Klip "${id}" ditambahkan`, 'ok');
+    }
+
+    async function renameClip(oldId) {
+      const cfg = clipCfg(oldId);
+      if (!cfg) return;
+      const id = await askClipName('Ganti Nama Klip', oldId);
+      if (!id) return;
+      const src = d.anims[oldId], at = d.studio.clips.indexOf(cfg);
+      unregisterClip(oldId);
+      registerClip({ ...cfg, id }, src);
+      d.studio.clips.splice(at, 0, d.studio.clips.pop());
+      selectClip(id);
+      pushHistory();
+    }
+
+    async function deleteClip(id) {
+      if (!clipCfg(id)) return toast('Klip bawaan tidak bisa dihapus', 'warn');
+      if (!await modalConfirm('Hapus Klip', `Hapus klip animasi "${id}" beserta kodenya?`, 'Hapus', true)) return;
+      unregisterClip(id);
+      selectClip('idle');
+      pushHistory();
+      toast(`Klip "${id}" dihapus`, 'info');
+    }
+
+    const tf = id => d.transforms[id] || (d.transforms[id] = { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] });
+    const slotKey = (s = activeSlot) => `${s}:${d.loadout[s]}`;
+    const catOf = s => Array.isArray(SLOTS[s]) ? s : SLOTS[s];
+    const isCustomItem = (s = activeSlot, id = d.loadout[s]) => d.studio.items.some(m => m.id === id && m.cat === catOf(s));
+    const BASE_LISTS = Object.fromEntries(Object.entries(SLOTS).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.slice()]));
+    // Daftar rambut/poni/jenggot dibangun ulang supaya tidak ada item "hantu" setelah Undo / buka file
+    const syncCustom = () => {
+      if (!d.loadout.face) d.loadout.face = 'netral'; // file / simpanan lama belum punya ekspresi
+      Object.entries(BASE_LISTS).forEach(([k, base]) => {
+        SLOTS[k].splice(0, SLOTS[k].length, ...base, ...d.studio.items.filter(m => m.cat === k).map(m => m.id));
+      });
+      if (!SLOTS.face.includes(d.loadout.face)) d.loadout.face = 'netral'; // ekspresi yang sudah dihapus
+    };
+    const KEEP_IDS = ['none', 'bare', 'unarmed', 'bald', 'netral']; // pilihan "kosong", tidak bisa disembunyikan
+    const isBaseItem = id => KEEP_IDS.includes(id) || ['wraps', 'shorts', 'bare_wraps'].includes(id);
+    const isHidden = (slot, id) => d.studio.hidden.includes(`${slot}:${id}`);
+    const slotIds = slot => { syncCustom(); return Array.isArray(SLOTS[slot]) ? SLOTS[slot] : Object.keys(bp.BLUEPRINT_CATALOG[SLOTS[slot]]); };
+
+    function makeModel(lo) {
+      return build(bp, lo, d.body, d.transforms);
+    }
+
+    function pose(m, a, time) {
+      if (!m || !m.userData) return;
+      const p = m.userData.parts, meta = m.userData.editMeta;
+      Object.values(meta).forEach(x => {
+        if (x && x.mode === 'additive') {
+          x.node.position.fromArray(x.basePos);
+          x.node.scale.fromArray(x.baseScale);
+        }
+      });
+      simState.scrub = scrubbing && !playing;
+      bp.updateCharacterAnimation(m, a, time, elapsed, simState);
+      m.rotation.y = 0;
+      const L = d.body.legLength || 1;
+      p.torso.position.y += (L - 1) * 0.89;
+      Object.entries(meta).forEach(([id, x]) => {
+        if (!x) return;
+        const n = x.node, abs = x.mode !== 'additive', f = d.transforms[id];
+        if (abs) {
+          n.position.fromArray(x.basePos);
+          n.rotation.fromArray(x.baseRot);
+          n.scale.fromArray(x.baseScale);
+        }
+        n.userData.pre = { p: n.position.toArray(), r: [n.rotation.x, n.rotation.y, n.rotation.z], s: x.baseScale };
+        if (!f) return;
+        ['x', 'y', 'z'].forEach((ax, i) => {
+          n.position[ax] += f.pos[i] || 0;
+          n.rotation[ax] += (f.rot[i] || 0) * Math.PI / 180;
+          n.scale[ax] = (abs ? x.baseScale[i] : 1) * (f.scale[i] ?? 1);
+        });
+      });
+    }
+
+    function applyWireframe() {
+      if (!model) return;
+      model.traverse(o => {
+        if (o.isMesh && o.material && o.name !== 'fx') {
+          o.material.wireframe = wireframeOn;
+        }
+      });
+    }
+
+    let rbTimer = null, rbCost = 0, lastEdit = 0;
+    // Untuk input beruntun (color picker, slider): maksimal satu rebuild per giliran
+    function rebuildSoon() {
+      lastEdit = performance.now();
+      if (rbTimer) return;
+      rbTimer = setTimeout(() => requestAnimationFrame(() => { rbTimer = null; rebuild(); }), Math.min(250, rbCost * 2));
+    }
+    function texturesOf(obj, set = new Set()) {
+      if (obj) obj.traverse(o => [].concat(o.material || []).forEach(m => Object.values(m).forEach(v => { if (v && v.isTexture) set.add(v); })));
+      return set;
+    }
+    let renderLeftTimer = null;
+    function renderLeftSoon() { clearTimeout(renderLeftTimer); renderLeftTimer = setTimeout(renderLeft, 900); }
+    // Kode yang belum lengkap diketik tidak perlu memicu rebuild
+    function syntaxError(src) {
+      try { new Function('THREE', 'node', 'model', 'ctx', src); return ''; } catch (e) { return e.message; }
+    }
+
+    function rebuild() {
+      const t0 = performance.now();
+      lastEdit = t0;
+      const oldTex = texturesOf(model);
+      try { gz.detach(); } catch (e) { }
+      if (model) {
+        scene.remove(model);
+        model.userData.dispose && model.userData.dispose();
+        bp.clearEffects && bp.clearEffects();
+      }
+      model = makeModel(d.loadout);
+      scene.add(model);
+      model.userData.attach(d);
+      model.userData.onPlay = selectClip;
+      if (bp.ANIM_NAMES.includes(d.anim.activeClip)) anim = d.anim.activeClip;
+      $('#spd-slider').value = d.anim.speed;
+      $('#spd-label').textContent = (+d.anim.speed).toFixed(1) + 'x';
+      simState = { scene, kontak: $('#chk-target').checked };
+      pose(model, anim, animT);
+      applyWireframe();
+      attachGizmo();
+      updateHUD();
+      const keep = texturesOf(model);
+      oldTex.forEach(t => { if (!keep.has(t)) t.dispose(); });
+      rbCost = performance.now() - t0;
+    }
+
+    function attachGizmo() {
+      if (activeTool === 'select' || !model || !model.userData.editMeta) {
+        gz.detach();
+        return;
+      }
+      const x = model.userData.editMeta[part];
+      if (x && x.node) {
+        gz.setMode(activeTool);
+        gz.attach(x.node);
+      } else {
+        gz.detach();
+      }
+    }
+
+    gz.addEventListener('dragging-changed', e => {
+      isGizmoDrag = e.value;
+      if (e.value) playing = false;
+      else {
+        syncPlayBtn();
+        pushHistory();
+        if (rightTab === 'Objek') renderInspector();
+      }
+    });
+    gz.addEventListener('objectChange', () => {
+      const n = gz.object;
+      if (!n || !n.userData || !n.userData.pre || !model.userData.editMeta[part]) return;
+      const q = n.userData.pre;
+      const abs = model.userData.editMeta[part].mode !== 'additive';
+      const f = tf(part), D = 180 / Math.PI;
+      ['x', 'y', 'z'].forEach((a, i) => {
+        f.pos[i] = +(n.position[a] - q.p[i]).toFixed(3);
+        f.rot[i] = Math.round((n.rotation[a] - q.r[i]) * D);
+        f.scale[i] = +(abs ? n.scale[a] / (q.s[i] || 1) : n.scale[a]).toFixed(2);
+      });
+      if (rightTab === 'Objek') updateTransformReadouts();
+    });
+
+    function markDirty(dirty = true) {
+      isDirty = dirty;
+      const dot = $('#save-dot');
+      if (dot) {
+        dot.className = `inline-block w-1.5 h-1.5 rounded-full ${dirty ? 'bg-amber-400' : 'bg-emerald-400'}`;
+        dot.title = dirty ? 'Ada perubahan belum diexport' : 'Tersimpan';
+      }
+    }
+
+    // Data URL (tekstur/SFX) disimpan sekali saja; snapshot hanya memegang token pendek
+    const blobIds = new Map(), blobList = [];
+    function pack(value) {
+      return JSON.stringify(value, (k, v) => {
+        if (typeof v !== 'string' || v.length < 2000 || !v.startsWith('data:')) return v;
+        let id = blobIds.get(v);
+        if (id === undefined) { id = blobList.push(v) - 1; blobIds.set(v, id); }
+        return '@@blob:' + id;
+      });
+    }
+    const unpack = s => JSON.parse(s, (k, v) => (typeof v === 'string' && v.startsWith('@@blob:')) ? blobList[+v.slice(7)] : v);
+
+    function snapshot() {
+      return pack({
+        loadout: d.loadout,
+        body: d.body,
+        transforms: d.transforms,
+        anims: d.anims,
+        studio: d.studio,
+        cloth: d.cloth,
+        rig: d.rig,
+        anim: d.anim
+      });
+    }
+
+    function pushHistory() {
+      const s = snapshot();
+      if (hist.length && hist[hist.length - 1] === s) return;
+      hist.push(s);
+      if (hist.length > 26) hist.shift();
+      redoStack.length = 0;
+      markDirty(true);
+    }
+
+    function restoreSnapshot(s) {
+      const p = unpack(s);
+      // Kompilasi ulang (mahal) hanya bila studio / kode animasi memang berubah
+      const recompile = pack(d.studio) !== pack(p.studio) || pack(d.anims) !== pack(p.anims);
+      d.loadout = p.loadout;
+      d.body = p.body;
+      d.transforms = p.transforms;
+      d.cloth = p.cloth;
+      d.rig = p.rig;
+      d.anim = p.anim;
+      anim = p.anim.activeClip; animT = 0;
+      if (recompile) {
+        d.anims = p.anims;
+        d.studio = p.studio; // bila tidak berubah, objek lama dipertahankan karena dipakai bp
+        if (bp.clearEffects) bp.clearEffects();
+        if (bp.clearTexCache) bp.clearTexCache();
+        bp = compilePackage(d);
+      }
+      refreshAll();
+    }
+
+    // Ctrl+Z ditahan / ditekan beruntun: tumpukan langsung bergeser, layar digambar sekali per frame
+    let restorePending = false;
+    function scheduleRestore() {
+      if (restorePending) return;
+      restorePending = true;
+      requestAnimationFrame(() => {
+        restorePending = false;
+        restoreSnapshot(hist[hist.length - 1]);
+      });
+    }
+
+    function undo() {
+      if (hist.length <= 1) return toast('Tidak ada riwayat Undo', 'warn', 1400);
+      redoStack.push(hist.pop());
+      scheduleRestore();
+      toast('Undo diterapkan', 'info', 1200);
+    }
+    function redo() {
+      if (!redoStack.length) return toast('Tidak ada riwayat Redo', 'warn', 1400);
+      hist.push(redoStack.pop());
+      scheduleRestore();
+      toast('Redo diterapkan', 'info', 1200);
+    }
+

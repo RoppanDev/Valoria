@@ -1,0 +1,102 @@
+    // =========================================================================
+    // 6. THUMBNAIL 3D GENERATOR (Cached & Cepat)
+    // =========================================================================
+    let tr, ts, tc;
+    const thumbQueue = [], lastThumb = new Map(), thumbJobs = new WeakMap();
+    let thumbBusy = false;
+    function queueThumb(job) {
+      thumbQueue.push(job);
+      if (!thumbBusy) { thumbBusy = true; setTimeout(runThumbQueue, 30); }
+    }
+    const thumbSeen = new IntersectionObserver(list => list.forEach(x => {
+      if (!x.isIntersecting) return;
+      thumbSeen.unobserve(x.target);
+      const job = thumbJobs.get(x.target);
+      if (job) queueThumb(job);
+    }), { rootMargin: '150px' });
+
+    function thumbKey(lo, slot) {
+      const id = lo[slot], k = `${slot}:${id}`, X = d.studio, tex = X.tex[k];
+      const look = Object.entries(lo).filter(([n]) => !(n in SLOTS)); // warna & opsi
+      const layers = tex ? (tex.layers || [tex]) : [];
+      return pack([k, look, d.body, X.items.find(m => m.id === id), X.data, X.code[k], X.bodyCode, tex,
+        layers.map(l => l && X.texLibrary[l.texId] && X.texLibrary[l.texId].url), X.auraCode && X.auraCode[k]]);
+    }
+
+    // Mengembalikan <img>; bila belum ada di cache, gambarnya diisi belakangan
+    function getThumb(lo, slot) {
+      const img = el('img', { alt: lo[slot] });
+      const key = thumbKey(lo, slot);
+      if (thumbs.has(key)) img.src = thumbs.get(key);
+      else {
+        const old = lastThumb.get(`${slot}:${lo[slot]}`);
+        if (old) img.src = old; // tampilkan gambar lama sambil menunggu yang baru
+        thumbJobs.set(img, { img, key, lo, slot, tries: 0 });
+        thumbSeen.observe(img);
+      }
+      return img;
+    }
+
+    function runThumbQueue() {
+      if (performance.now() - lastEdit < 900) return void setTimeout(runThumbQueue, 300);
+      const start = performance.now();
+      // Maksimal ~12ms per giliran supaya UI tetap responsif
+      while (thumbQueue.length && performance.now() - start < 12) {
+        const job = thumbQueue.shift();
+        if (!job.img.isConnected) continue; // kartu sudah diganti
+        if (thumbs.has(job.key)) { job.img.src = thumbs.get(job.key); continue; }
+        const lastError = bp.error;
+        const res = renderThumb(job.lo, job.slot);
+        bp.error = lastError;
+        if (!res) continue;
+        job.img.src = res.url;
+        if (!res.ready && job.tries++ < 5) { setTimeout(() => { thumbQueue.push(job); if (!thumbBusy) { thumbBusy = true; runThumbQueue(); } }, 80); continue; }
+        if (thumbs.size > 400) thumbs.delete(thumbs.keys().next().value);
+        thumbs.set(job.key, res.url);
+        lastThumb.set(`${job.slot}:${job.lo[job.slot]}`, res.url);
+      }
+      thumbBusy = thumbQueue.length > 0;
+      if (thumbBusy) setTimeout(runThumbQueue, 16);
+    }
+
+    function renderThumb(lo, slot) {
+      try {
+        if (!tr) {
+          tr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+          tr.setSize(128, 128);
+          ts = new THREE.Scene();
+          ts.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.25));
+          const dl = new THREE.DirectionalLight(0xfff4e0, 0.9);
+          dl.position.set(2, 3, 2.5);
+          ts.add(dl);
+          tc = new THREE.PerspectiveCamera(32, 1, 0.05, 30);
+        }
+        const m = makeModel(lo);
+        m.rotation.y = slot === 'cape' ? 2.75 : (slot === 'weapon' ? 0.65 : 0.45);
+        ts.add(m);
+        m.updateMatrixWorld(true);
+        const node = (m.userData.editMeta[NODE[slot]] || {}).node;
+        let b = new THREE.Box3().setFromObject(node || m);
+        if (/hair|bangs|beard|head|face/.test(slot)) b.setFromObject(m.userData.parts.head);
+        if (b.isEmpty()) b.setFromObject(m);
+        const c = b.getCenter(new THREE.Vector3());
+        const r = Math.max(0.32, b.getSize(new THREE.Vector3()).length());
+        const zoom = slot === 'face' ? 0.65 : 1;
+        tc.position.set(c.x + r * 0.2 * zoom, c.y + r * 0.12 * zoom, c.z + r * 1.55 * zoom);
+        tc.lookAt(c);
+        tr.render(ts, tc);
+        ts.remove(m);
+        const url = tr.domElement.toDataURL('image/png');
+        let ready = true;
+        m.traverse(o => [].concat(o.material || []).forEach(x => {
+          if (x.map && !(x.map.image && x.map.image.complete !== false)) ready = false;
+        }));
+        const live = texturesOf(model);
+        texturesOf(m).forEach(t => { if (!live.has(t)) t.dispose(); });
+        if (m.userData.dispose) m.userData.dispose(); // bebaskan memori GPU
+        return { url, ready };
+      } catch (e) {
+        return null;
+      }
+    }
+

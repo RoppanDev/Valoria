@@ -1,0 +1,244 @@
+    // ===================== KUAS STUDIO (TAHAP 2, MODUL B) =====================
+    const brushFx = { tiles: new Map(), draft: [], dir: null, stamp: 0, cursor: null, draftGroup: null };
+    const smooth01 = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1e-6))); return t * t * (3 - 2 * t); };
+    const hash2D = (x, y, seed) => { const v = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453; return v - Math.floor(v); };
+    function valueNoise2D(x, y, seed) {
+      const ix = Math.floor(x), iy = Math.floor(y), fx = smooth01(0, 1, x - ix), fy = smooth01(0, 1, y - iy);
+      const a = hash2D(ix, iy, seed), b = hash2D(ix + 1, iy, seed), c = hash2D(ix, iy + 1, seed), d = hash2D(ix + 1, iy + 1, seed);
+      return a + (b - a) * fx + (c - a + (a - b + d - c) * fx) * fy;
+    }
+    const fbm2D = (x, y, seed) => (valueNoise2D(x, y, seed) + valueNoise2D(x * 2, y * 2, seed) * 0.5 + valueNoise2D(x * 4, y * 4, seed) * 0.25) / 1.75;
+    function alphaTile(name) {
+      if (brushFx.tiles.has(name)) return brushFx.tiles.get(name);
+      if (name === 'custom') return null;
+      const S = 128, t = new Float32Array(S * S);
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        let v = 1;
+        if (name === 'splatter') v = smooth01(0.55, 0.68, fbm2D(x / 11, y / 11, 3));
+        else if (name === 'cracks') v = 1 - smooth01(0.02, 0.09, Math.abs(fbm2D(x / 22, y / 22, 9) - 0.5));
+        else if (name === 'grass-tuft') v = smooth01(0.55, 0.75, valueNoise2D(x / 3, y / 14, 5)) * smooth01(0.35, 0.55, fbm2D(x / 20, y / 20, 6));
+        else if (name === 'noise-cloud') v = smooth01(0.25, 0.75, fbm2D(x / 28, y / 28, 11));
+        t[y * S + x] = v;
+      }
+      brushFx.tiles.set(name, t); return t;
+    }
+    function sampleAlphaMask(u, v) {
+      const t = alphaTile(state.brush.alphaPreset); if (!t) return 1;
+      const x = Math.max(0, Math.min(127, u * 127)), y = Math.max(0, Math.min(127, v * 127)), x0 = x | 0, y0 = y | 0, x1 = Math.min(127, x0 + 1), y1 = Math.min(127, y0 + 1), fx = x - x0, fy = y - y0;
+      return (t[y0 * 128 + x0] * (1 - fx) + t[y0 * 128 + x1] * fx) * (1 - fy) + (t[y1 * 128 + x0] * (1 - fx) + t[y1 * 128 + x1] * fx) * fy;
+    }
+    async function loadAlphaUpload(file) {
+      if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10 * 1048576) return showToast('Pilih PNG/JPG/WebP maksimal 10 MB.', 'err');
+      const img = await decodeImage(file), c = makeCanvas(128), g = c.getContext('2d'); g.drawImage(img, 0, 0, 128, 128); if (img.close) img.close();
+      const d = g.getImageData(0, 0, 128, 128).data, t = new Float32Array(16384);
+      for (let i = 0; i < t.length; i++) t[i] = (d[i * 4] * 0.2126 + d[i * 4 + 1] * 0.7152 + d[i * 4 + 2] * 0.0722) / 255 * (d[i * 4 + 3] / 255);
+      brushFx.tiles.set('custom', t); state.brush.alphaPreset = 'custom'; renderBrushPanel();
+    }
+    function getTerrainSlopeDeg(x, z) {
+      const e = Math.max(0.25, Math.min(state.world.width, state.world.depth) / TERRAIN_SEG), hw = state.world.width / 2 - 0.01, hd = state.world.depth / 2 - 0.01;
+      const h = (a, b) => getTerrainHeight(Math.max(-hw, Math.min(hw, a)), Math.max(-hd, Math.min(hd, b)));
+      return Math.atan(Math.hypot(h(x + e, z) - h(x - e, z), h(x, z + e) - h(x, z - e)) / (2 * e)) * 180 / Math.PI;
+    }
+    function evalSlopeWeight(deg) {
+      const b = state.brush; if (!b.slopeEnabled) return 1;
+      const f = b.slopeFeatherDeg, min = Math.min(b.slopeMinDeg, b.slopeMaxDeg), max = Math.max(b.slopeMinDeg, b.slopeMaxDeg);
+      const low = min <= 0 ? 1 : f ? smooth01(min - f, min + f, deg) : +(deg >= min);
+      const high = max >= 90 ? 1 : f ? 1 - smooth01(max - f, max + f, deg) : +(deg <= max);
+      return b.slopeInvert ? 1 - low * high : low * high;
+    }
+    function applyNoise(mask, x, z) {
+      const b = state.brush; if (!b.noiseEnabled || mask <= 0) return mask;
+      const n = fbm2D(x * b.noiseScale, z * b.noiseScale, b.noiseSeed);
+      if (b.noiseMode === 'full') return mask * Math.max(0, 1 - b.noiseStrength * (1 - n) * 1.6);
+      return mask >= 0.98 ? mask : smooth01(0.3, 0.7, mask + (n - 0.5) * 3 * b.noiseStrength);
+    }
+    const isShapedBrush = () => { const b = state.brush; return b.shape !== 'circle' || b.noiseEnabled || b.slopeEnabled || b.alphaPreset !== 'solid'; };
+    function brushAngle() {
+      const b = state.brush;
+      let a = b.rotation * Math.PI / 180;
+      if (b.followStroke && brushFx.dir !== null) a += brushFx.dir;
+      if (b.alphaScatterJitter) a += (hash2D(brushFx.stamp, 1, 7) - 0.5) * 2 * Math.PI * b.alphaScatterJitter;
+      return a;
+    }
+    function computeBrushWeight(x, z, cx, cz, angle) {
+      const b = state.brush, r = b.radius, dx = x - cx, dz = z - cz, cos = Math.cos(angle), sin = Math.sin(angle);
+      const lx = dx * cos + dz * sin, lz = dz * cos - dx * sin;
+      let norm, hx = r, hz = r;
+      if (b.shape === 'box') {
+        hz = r / b.boxAspect;
+        const c = b.boxCorner * Math.min(hx, hz), qx = Math.abs(lx) - hx + c, qz = Math.abs(lz) - hz + c;
+        norm = 1 + (Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - c) / Math.min(hx, hz);
+      } else if (b.shape === 'polygon') {
+        const sector = Math.PI * 2 / b.polygonSides, a = ((Math.atan2(lz, lx) % sector) + sector) % sector;
+        norm = Math.hypot(lx, lz) * Math.cos(a - sector / 2) / (r * Math.cos(sector / 2));
+      } else norm = Math.hypot(lx, lz) / r;
+      const feather = Math.max(0.02, Math.min(1, 1 - (b.hardness || 0)));
+      let mask = 1 - smooth01(1 - feather, 1, norm);
+      if (mask <= 0) return 0;
+      if (b.alphaPreset !== 'solid') mask *= sampleAlphaMask((lx / hx + 1) / 2, (lz / hz + 1) / 2);
+      mask = applyNoise(mask, x, z);
+      return b.slopeEnabled && mask > 0 ? mask * evalSlopeWeight(getTerrainSlopeDeg(x, z)) : mask;
+    }
+    // Kalikan alpha sumber dengan bobot kuas per piksel
+    function maskPixels(g, ox, oy, w, h, weight, alpha) {
+      const img = g.getImageData(0, 0, w, h), d = img.data, R = albedoRes, W = state.world.width, D = state.world.depth;
+      for (let y = 0; y < h; y++) {
+        const wz = ((oy + y + 0.5) / R - 0.5) * D;
+        for (let x = 0; x < w; x++) { const o = (y * w + x) * 4 + 3; d[o] = d[o] ? d[o] * alpha * weight(((ox + x + 0.5) / R - 0.5) * W, wz) : 0; }
+      }
+      g.putImageData(img, 0, 0);
+    }
+    // Tulis ID bioma untuk setiap sel yang bobot efektifnya cukup
+    function writeMaskedIds(x0, z0, x1, z1, weight, strength) {
+      let id = state.brush.biomeId;
+      if (id === null || id === undefined) { if (!$('#chk-paint-override').checked) return; id = 254; }
+      const N = BIOME_GRID_RES, W = state.world.width, D = state.world.depth, cell = (v, size) => Math.max(0, Math.min(N - 1, Math.floor((v / size + 0.5) * N)));
+      for (let gz = cell(z0, D); gz <= cell(z1, D); gz++) for (let gx = cell(x0, W); gx <= cell(x1, W); gx++) {
+        if (strength * weight(((gx + 0.5) / N - 0.5) * W, ((gz + 0.5) / N - 0.5) * D) >= 0.25) biomeIdMap[gz * N + gx] = id;
+      }
+    }
+    const paintStrength = () => Math.max(0.05, Math.min(1, state.brush.strength || 0.5));
+    // Isi satu wilayah (poligon atau seluruh peta) lalu gabungkan ke kanvas dasar
+    function fillRegion(x0, z0, x1, z1, weight) {
+      const R = albedoRes, W = state.world.width, D = state.world.depth;
+      const px = (v, size) => Math.max(0, Math.min(R, Math.round((v / size + 0.5) * R)));
+      const ox = px(x0, W), oy = px(z0, D), w = px(x1, W) - ox, h = px(z1, D) - oy;
+      if (w <= 0 || h <= 0) return;
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), g = c.getContext('2d');
+      fillPaintSource(g, ox, oy, w, h, new Map());
+      maskPixels(g, ox, oy, w, h, weight, paintStrength());
+      baseTerrainCanvas.getContext('2d').drawImage(c, ox, oy);
+      writeMaskedIds(x0, z0, x1, z1, weight, paintStrength());
+      compositeTerrainAlbedo({ x: ox, y: oy, w, h });
+      pushHistory();
+    }
+    function fillBySlope() {
+      if (!state.brush.slopeEnabled) return showToast('Aktifkan filter lereng terlebih dahulu.', 'info');
+      showConfirm('Cat seluruh peta', 'Terapkan material aktif ke seluruh peta sesuai filter lereng?', () => {
+        const hw = state.world.width / 2, hd = state.world.depth / 2;
+        fillRegion(-hw, -hd, hw, hd, (x, z) => applyNoise(evalSlopeWeight(getTerrainSlopeDeg(x, z)), x, z));
+      });
+    }
+
+    // ---- Poligon area ----
+    const isLasso = () => state.mode === 'sculpt' && state.brush.type === 'paint' && state.brush.shape === 'polygon' && state.brush.polygonMode === 'area';
+    function applyPolygonFill() {
+      const p = brushFx.draft.slice(); if (p.length < 3) return showToast('Minimal 3 titik.', 'info');
+      const feather = state.brush.polygonFeather, xs = p.map((q) => q.x), zs = p.map((q) => q.z);
+      fillRegion(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (x, z) => {
+        let inside = false, dist = Infinity;
+        for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+          const a = p[j], b = p[i], dx = b.x - a.x, dz = b.z - a.z;
+          if ((a.z > z) !== (b.z > z) && x < dx * (z - a.z) / dz + a.x) inside = !inside;
+          const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+          dist = Math.min(dist, Math.hypot(x - a.x - dx * t, z - a.z - dz * t));
+        }
+        if (!inside) return 0;
+        let mask = feather > 0 ? smooth01(0, feather, dist) : 1;
+        mask = applyNoise(mask, x, z);
+        return state.brush.slopeEnabled ? mask * evalSlopeWeight(getTerrainSlopeDeg(x, z)) : mask;
+      });
+      brushFx.draft = []; drawPolygonDraft();
+    }
+    function drawPolygonDraft() {
+      if (!brushFx.draftGroup) { brushFx.draftGroup = new THREE.Group(); brushFx.draftGroup.userData.isEditorGizmo = true; scene.add(brushFx.draftGroup); }
+      const G = brushFx.draftGroup, pts = brushFx.draft.map((p) => new THREE.Vector3(p.x, getTerrainHeight(p.x, p.z) + 0.2, p.z));
+      G.children.slice().forEach((o) => { G.remove(o); o.geometry.dispose(); o.material.dispose(); });
+      $('#poly-bar').style.display = pts.length ? 'flex' : 'none';
+      if (!pts.length) return;
+      const path = [];
+      pts.concat(pts.length > 2 ? [pts[0]] : []).forEach((p, i, all) => { if (!i) return; const a = all[i - 1]; for (let k = 0; k <= 16; k++) { const v = a.clone().lerp(p, k / 16); v.y = getTerrainHeight(v.x, v.z) + 0.2; path.push(v); } });
+      if (path.length) G.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(path), new THREE.LineBasicMaterial({ color: 0xfacc15, depthTest: false })));
+      G.add(new THREE.Points(new THREE.BufferGeometry().setFromPoints(pts), new THREE.PointsMaterial({ color: 0x4ade80, size: 12, sizeAttenuation: false, depthTest: false })));
+    }
+    function onLassoPointerDown(e) {
+      if (!isLasso() || roadEd.active || e.button !== 0 || !e.isPrimary || e.target !== $('#viewport-canvas')) return;
+      e.stopPropagation(); e.preventDefault();
+      const hit = getPointerGroundHit(e); if (hit) { brushFx.draft.push({ x: hit.x, z: hit.z }); drawPolygonDraft(); }
+    }
+
+    // ---- Kursor bentuk kuas (buffer tetap) ----
+    function updateBrushCursor() {
+      if (!brushRingMesh) return;
+      if (!brushFx.cursor) {
+        brushFx.cursor = new THREE.Group();
+        for (const opacity of [1, 0.45]) {
+          const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(97 * 3), 3));
+          const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x22e58b, depthTest: false, transparent: true, opacity }));
+          line.frustumCulled = false; brushFx.cursor.add(line);
+        }
+        scene.add(brushFx.cursor);
+      }
+      const b = state.brush, show = brushRingMesh.visible && b.type === 'paint';
+      brushRingMesh.material.visible = !show; brushFx.cursor.visible = show;
+      if (!show) return;
+      const c = brushRingMesh.position, angle = brushAngle(), cos = Math.cos(angle), sin = Math.sin(angle), r = b.radius;
+      brushFx.cursor.children.forEach((line, n) => {
+        const k = n ? Math.max(0.05, b.hardness || 0) : 1, pos = line.geometry.attributes.position;
+        for (let i = 0; i <= 96; i++) {
+          const a = i / 96 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+          let lx = ca * r, lz = sa * r;
+          if (b.shape === 'box') {
+            const hz = r / b.boxAspect, round = 2 + (1 - b.boxCorner) * 10;
+            const t = 1 / Math.pow(Math.pow(Math.abs(ca) / r, round) + Math.pow(Math.abs(sa) / hz, round), 1 / round); lx = ca * t; lz = sa * t;
+          } else if (b.shape === 'polygon') {
+            const sector = Math.PI * 2 / b.polygonSides, t = r * Math.cos(sector / 2) / Math.cos(a % sector - sector / 2); lx = ca * t; lz = sa * t;
+          }
+          const x = c.x + (lx * cos - lz * sin) * k, z = c.z + (lx * sin + lz * cos) * k;
+          pos.setXYZ(i, x, getTerrainHeight(x, z) + 0.15, z);
+        }
+        pos.needsUpdate = true;
+      });
+    }
+
+    // ---- Panel ----
+    function renderBrushPanel() {
+      const panel = $('#brush-studio'), b = state.brush; panel.innerHTML = '';
+      const el = (tag, cls, props) => Object.assign(document.createElement(tag), { className: cls || '' }, props);
+      const row = (...kids) => { const r = el('div', 'flex flex-wrap items-center gap-1'); r.append(...kids); panel.appendChild(r); };
+      const btn = (text, onclick, on) => el('button', 'px-2 py-1 rounded border border-studio-border ' + (on ? 'bg-studio-accent text-white' : 'bg-studio-panel2'), { type: 'button', textContent: text, onclick: () => { onclick(); renderBrushPanel(); } });
+      const choice = (label, key, list) => row(el('span', 'w-16', { textContent: label }), ...list.map(([v, t]) => btn(t, () => { b[key] = v; brushFx.draft = []; drawPolygonDraft(); }, b[key] === v)));
+      const slider = (label, key, min, max, step) => {
+        const input = el('input', 'studio-range flex-1 min-w-0', { type: 'range', min, max, step }); input.value = b[key];
+        const out = el('span', 'w-9 text-right font-mono', { textContent: b[key] });
+        input.oninput = () => { b[key] = +input.value; out.textContent = input.value; };
+        row(el('span', 'w-16', { textContent: label }), input, out);
+      };
+      const toggle = (label, key) => btn(label, () => { b[key] = !b[key]; }, b[key]);
+      choice('Bentuk', 'shape', [['circle', 'Lingkaran'], ['box', 'Kotak'], ['polygon', 'Poligon']]);
+      if (b.shape === 'box') { slider('Aspek', 'boxAspect', 0.25, 4, 0.05); slider('Sudut bulat', 'boxCorner', 0, 1, 0.05); }
+      if (b.shape === 'polygon') {
+        choice('Mode', 'polygonMode', [['area', 'Area Lasso'], ['stamp', 'Stempel']]);
+        if (b.polygonMode === 'area') slider('Feather (m)', 'polygonFeather', 0, 12, 0.5); else slider('Sisi', 'polygonSides', 3, 12, 1);
+      }
+      slider('Rotasi °', 'rotation', -180, 180, 5); row(toggle('Ikuti goresan', 'followStroke'));
+      row(toggle('Noise', 'noiseEnabled'), btn('Tepi', () => { b.noiseMode = 'edge'; }, b.noiseMode === 'edge'), btn('Penuh', () => { b.noiseMode = 'full'; }, b.noiseMode === 'full'), btn('Acak seed', () => { b.noiseSeed = 1 + Math.floor(Math.random() * 9999); }));
+      if (b.noiseEnabled) { slider('Skala', 'noiseScale', 0.05, 2, 0.05); slider('Kekuatan', 'noiseStrength', 0, 1, 0.05); }
+      choice('Alpha', 'alphaPreset', [['solid', 'Solid'], ['splatter', 'Percik'], ['cracks', 'Retak'], ['grass-tuft', 'Rumput'], ['noise-cloud', 'Awan'], ...(brushFx.tiles.has('custom') ? [['custom', 'Custom']] : [])]);
+      const file = el('input', 'w-full text-[9px]', { type: 'file', accept: 'image/png,image/jpeg,image/webp' });
+      file.onchange = () => loadAlphaUpload(file.files[0]).catch(() => showToast('Alpha gagal dibaca.', 'err'));
+      row(el('span', 'w-full text-studio-muted', { textContent: '+ Upload alpha (sesi ini)' }), file);
+      slider('Jitter', 'alphaScatterJitter', 0, 1, 0.05);
+      const preset = (text, on, min, max) => btn(text, () => { b.slopeEnabled = on; b.slopeMinDeg = min; b.slopeMaxDeg = max; });
+      row(el('span', 'w-16', { textContent: 'Lereng' }), preset('Off', false, 0, 90), preset('Datar', true, 0, 20), preset('Lereng', true, 20, 45), preset('Tebing', true, 45, 90));
+      if (b.slopeEnabled) {
+        slider('Min °', 'slopeMinDeg', 0, 90, 1); slider('Max °', 'slopeMaxDeg', 0, 90, 1); slider('Feather °', 'slopeFeatherDeg', 0, 25, 1);
+        row(toggle('Balik rentang', 'slopeInvert'), btn('Cat seluruh peta', fillBySlope));
+      }
+    }
+    function initBrushStudio() {
+      Object.assign(state.brush, { shape: 'circle', boxAspect: 1, boxCorner: 0, polygonMode: 'area', polygonSides: 6, polygonFeather: 1.5, rotation: 0, followStroke: false, noiseEnabled: false, noiseMode: 'edge', noiseScale: 0.35, noiseStrength: 0.6, noiseSeed: 1337, alphaPreset: 'solid', alphaScatterJitter: 0, slopeEnabled: false, slopeMinDeg: 0, slopeMaxDeg: 90, slopeFeatherDeg: 6, slopeInvert: false });
+      $('#viewport-container').addEventListener('pointerdown', onLassoPointerDown, true);
+      $('#poly-apply').onclick = applyPolygonFill;
+      $('#poly-undo').onclick = () => { brushFx.draft.pop(); drawPolygonDraft(); };
+      $('#poly-cancel').onclick = () => { brushFx.draft = []; drawPolygonDraft(); };
+      window.addEventListener('keydown', (e) => {
+        if (roadEd.active || state.mode !== 'sculpt' || state.brush.type !== 'paint' || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+        if (e.key === '[' || e.key === ']') { state.brush.rotation = ((state.brush.rotation + (e.key === ']' ? 15 : -15) + 540) % 360) - 180; renderBrushPanel(); }
+        else if (brushFx.draft.length && (e.key === 'Backspace' || e.key === 'Escape')) { if (e.key === 'Escape') brushFx.draft = []; else brushFx.draft.pop(); drawPolygonDraft(); }
+        else return;
+        e.preventDefault(); e.stopPropagation();
+      }, true);
+      renderBrushPanel();
+    }
+

@@ -1,0 +1,94 @@
+// ================= util =================
+const $ = s => document.querySelector(s);
+const el = (tag, props, ...kids) => {
+  const n = document.createElement(tag);
+  Object.entries(props || {}).forEach(([k, v]) => {
+    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k === 'data') Object.assign(n.dataset, v);
+    else if (v !== undefined && v !== null) n[k] = v;
+  });
+  n.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
+  return n;
+};
+const btn = (text, onclick, cls = '') => el('button', { className: 'st-btn xs ' + cls, textContent: text, onclick });
+const card = (title, ...kids) => el('div', { className: 'st-card col' }, title ? el('div', { className: 'ttl', textContent: title }) : null, ...kids);
+const note = t => el('div', { className: 'muted', textContent: t });
+const clone = o => JSON.parse(JSON.stringify(o));
+let toastT;
+const toast = t => { const n = $('#toast'); n.textContent = t; n.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(() => n.style.opacity = 0, 2200); };
+const slider = (label, value, min, max, step, onInput, onDone) => {
+  const out = el('b', { textContent: (+value).toFixed(2) });
+  return el('label', { className: 'slider' }, label, el('input', { type: 'range', min, max, step, value, oninput: e => { out.textContent = (+e.target.value).toFixed(2); onInput(+e.target.value); }, onchange: () => onDone && onDone() }), out);
+};
+function download(name, text, type) { const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+const hex = c => '#' + c.getHexString();
+
+// ================= data =================
+const KEY = 'valoria_creature_studio_v1', OLD_KEY = 'valoria_monster_studio_v1', CHAR_KEY = 'valoria_creature_rider_v1';
+const BASE_CLIPS = ['idle', 'walk', 'run', 'attack', 'hit', 'death', 'eat', 'happy'];
+const LEGACY_CLIPS = ['idle', 'walk', 'attack', 'hit', 'death'];
+const EVENTS = ['attack', 'hit', 'step', 'hurt', 'interact'];
+const CATS = [['tunggangan', 'Tunggangan'], ['hewan', 'Hewan'], ['monster', 'Monster']];
+const blank = o => Object.assign({ parts: {}, over: { transforms: {}, materials: {} }, body: {}, vfx: {}, sfx: {}, aura: '', ride: { can: false, x: 0, y: 0.3, z: 0 }, zoom: 4.5, lookY: 1 }, o);
+function builtin(id) {
+  if (ANIMALS[id]) return blank(Object.assign({ id, legacy: false }, clone(ANIMALS[id])));
+  const L = LEGACY[id];
+  return L && blank({ id, name: L.name, cat: 'monster', legacy: true, model: L.model.toString(), anim: L.anim, zoom: L.zoom, lookY: L.lookY, ride: { can: false, x: 0, y: 0.6, z: 0 } });
+}
+const BUILTIN_IDS = ['horse', 'sheep', 'chicken', 'golem', 'goblin', 'slime'];
+function freshState() {
+  const creatures = {};
+  BUILTIN_IDS.forEach(id => { creatures[id] = builtin(id); });
+  return { v: 1, cur: 'horse', creatures, rider: clone(RIDER_CLIPS) };
+}
+// Ambil monster buatan / editan dari studio lama (datanya tidak diubah)
+function migrateOld(s) {
+  try {
+    const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+    Object.entries((old && old.monsters) || {}).forEach(([id, m]) => {
+      if (!m || !m.modelCode) return;
+      const c = s.creatures[id] || (s.creatures[id] = blank({ id, name: m.name || id, cat: 'monster', legacy: true, anim: '' }));
+      if (!c.legacy) return;
+      c.model = m.modelCode; c.anim = m.animCode || c.anim;
+      c.zoom = +m.defaultZoom || c.zoom; c.lookY = +m.defaultLookY || c.lookY;
+      if (m.overrides) c.over = { transforms: m.overrides.transforms || {}, materials: m.overrides.materials || {} };
+    });
+  } catch (e) { console.warn('Data studio lama tidak terbaca', e); }
+  return s;
+}
+function normalize(s) {
+  if (!s || s.v !== 1 || !s.creatures || !Object.keys(s.creatures).length) throw new Error('Format bukan Creature Studio');
+  Object.entries(s.creatures).forEach(([id, c]) => { s.creatures[id] = blank(c); });
+  BUILTIN_IDS.forEach(id => { if (!s.creatures[id]) s.creatures[id] = builtin(id); });
+  s.rider = Object.assign(clone(RIDER_CLIPS), s.rider);
+  if (!s.creatures[s.cur]) s.cur = 'horse';
+  return s;
+}
+let S;
+try { const raw = localStorage.getItem(KEY); S = raw ? normalize(JSON.parse(raw)) : migrateOld(freshState()); }
+catch (e) { console.warn(e); S = migrateOld(freshState()); }
+const C = () => S.creatures[S.cur];
+Object.defineProperty(window, 'currentType', { get: () => S.cur });
+
+// ---- simpan & undo ----
+let saveT, hist = [JSON.stringify(S)], redo = [];
+function save() {
+  $('#save-state').textContent = '○ Menyimpan…';
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(S)); $('#save-state').textContent = '● Tersimpan'; }
+    catch (e) { $('#save-state').textContent = '✕ Gagal simpan, export .json'; }
+  }, 400);
+}
+function commit() {
+  const now = JSON.stringify(S);
+  if (now !== hist[hist.length - 1]) { hist.push(now); if (hist.length > 60) hist.shift(); redo = []; }
+  save();
+}
+function travel(from, to) {
+  if (from === hist) { if (hist.length < 2) return; redo.push(hist.pop()); S = JSON.parse(hist[hist.length - 1]); }
+  else { if (!redo.length) return; const s = redo.pop(); hist.push(s); S = JSON.parse(s); }
+  save(); rebuild(); refresh();
+}
+addEventListener('beforeunload', () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } });
+

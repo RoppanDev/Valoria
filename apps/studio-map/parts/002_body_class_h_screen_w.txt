@@ -1,0 +1,1159 @@
+<body class="h-screen w-screen overflow-hidden flex flex-col bg-studio-bg text-studio-text select-none text-xs">
+
+  <!-- ===================== HEADER UTAMA STUDIO ===================== -->
+  <header class="h-11 shrink-0 bg-studio-panel border-b border-studio-border px-2 flex items-center justify-between gap-2 z-40 overflow-x-auto">
+    <!-- Kiri: Brand, Buka Game HTML, Menu & Undo/Redo -->
+    <div class="flex items-center gap-1 min-w-0 shrink-0">
+      <div class="flex items-center gap-1.5 pr-2 mr-1 border-r border-studio-border shrink-0">
+        <div class="w-6 h-6 rounded bg-gradient-to-br from-studio-accent to-orange-500 flex items-center justify-center shadow">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/>
+          </svg>
+        </div>
+        <div class="leading-none hidden sm:block">
+          <div class="font-display font-bold text-sm tracking-wider text-white">VALORIA STUDIO</div>
+          <div id="header-sub" class="text-[9px] text-studio-muted tracking-widest uppercase">3D Map, CSG &amp; Live HTML</div>
+        </div>
+      </div>
+
+      <!-- Tombol Utama: Buka Game (.html) langsung -->
+      <button id="btn-open-html" title="Buka file game (.html) untuk diedit langsung beserta semua asetnya" class="px-2.5 py-1 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/50 text-sky-200 font-medium flex items-center gap-1 shrink-0 transition">
+        <span>📂</span><span class="hidden sm:inline">Buka Game</span>
+      </button>
+      <input type="file" id="inp-open-html-file" accept=".html,.htm" class="hidden" />
+
+      <button id="btn-close-html" title="Kembali ke Mode Studio Default" class="hidden px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-[10px] font-medium shrink-0">
+        ✕ Tutup HTML
+      </button>
+
+      <!-- Toggle panel aset kiri -->
+      <button id="btn-toggle-assets" title="Tampilkan/Sembunyikan Panel Aset" class="px-2 py-1 rounded hover:bg-studio-hover text-studio-text flex items-center gap-1 shrink-0">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+        <span class="hidden lg:inline">Aset</span>
+      </button>
+
+      <!-- Dropdown File -->
+      <div class="relative menu-group">
+        <button data-menu="menu-file" class="px-2 py-1 rounded hover:bg-studio-hover text-studio-text">File</button>
+        <div id="menu-file" class="hidden menu-dropdown fixed mt-1 w-64 bg-studio-panel border border-studio-border rounded-lg shadow-2xl py-1 z-[80]">
+          <button data-action="open-html-game" class="w-full px-3 py-1.5 text-left hover:bg-sky-500/20 text-sky-300 font-medium flex justify-between"><span>📂 Buka File Game (.html)...</span></button>
+          <button data-action="load-valoria-default" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Muat Desa Valoria (Default)</span></button>
+          <button data-action="new-blank-map" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Peta Baru Kosong</span></button>
+          <div class="my-1 border-t border-studio-border"></div>
+          <button data-action="save-local" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Simpan di Browser</span><span class="text-studio-muted">Ctrl+S</span></button>
+          <button data-action="open-import" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Import Proyek (.json)...</span></button>
+          <button data-action="download-project" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Download Proyek (.vmap.json)</span></button>
+          <div class="my-1 border-t border-studio-border"></div>
+          <button data-action="open-custom-asset" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Import GLB / Primitif...</span></button>
+          <button data-action="open-code-asset" class="w-full px-3 py-1.5 text-left hover:bg-sky-500/20 text-sky-300 flex justify-between"><span>&lt;/&gt; Editor Kode, CSG &amp; Animasi...</span></button>
+          <button data-action="export-html-direct" class="w-full px-3 py-1.5 text-left hover:bg-emerald-500/20 text-emerald-300 font-medium flex justify-between"><span>⬇ Export Langsung HTML</span></button>
+          <button data-action="open-export" class="w-full px-3 py-1.5 text-left hover:bg-studio-accent/20 text-studio-accent font-medium flex justify-between"><span>Panel Export Lengkap...</span><span class="text-[10px]">Ctrl+E</span></button>
+        </div>
+      </div>
+
+      <!-- Dropdown Edit -->
+      <div class="relative menu-group hidden sm:block">
+        <button data-menu="menu-edit" class="px-2 py-1 rounded hover:bg-studio-hover text-studio-text">Edit</button>
+        <div id="menu-edit" class="hidden menu-dropdown fixed mt-1 w-56 bg-studio-panel border border-studio-border rounded-lg shadow-2xl py-1 z-[80]">
+          <button data-action="undo" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Undo</span><span class="text-studio-muted">Ctrl+Z</span></button>
+          <button data-action="redo" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Redo</span><span class="text-studio-muted">Ctrl+Y</span></button>
+          <div class="my-1 border-t border-studio-border"></div>
+          <button data-action="duplicate-selected" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Duplikat</span><span class="text-studio-muted">Ctrl+D</span></button>
+          <button data-action="group-selected" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Grup Pilihan (HTML)</span><span class="text-studio-muted">Ctrl+G</span></button>
+          <button data-action="ungroup-selected" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Lepas Grup</span><span class="text-studio-muted">Ctrl+Shift+G</span></button>
+          <button data-action="snap-ground" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Tempel ke Tanah</span><span class="text-studio-muted">End</span></button>
+          <button data-action="delete-selected" class="w-full px-3 py-1.5 text-left hover:bg-red-500/20 text-red-400 flex justify-between"><span>Hapus</span><span class="text-studio-muted">Del</span></button>
+          <div class="my-1 border-t border-studio-border"></div>
+          <button data-action="focus-selected" class="w-full px-3 py-1.5 text-left hover:bg-studio-hover flex justify-between"><span>Fokus Kamera</span><span class="text-studio-muted">F</span></button>
+          <button data-action="auto-fix-map" class="w-full px-3 py-1.5 text-left hover:bg-emerald-500/20 text-emerald-400 flex justify-between"><span>Auto-Fix Masalah Peta</span></button>
+        </div>
+      </div>
+
+      <!-- Undo / Redo -->
+      <div class="hidden md:flex items-center gap-0.5 ml-1 pl-1.5 border-l border-studio-border">
+        <button id="btn-undo" title="Undo (Ctrl+Z)" class="p-1.5 rounded hover:bg-studio-hover text-studio-muted hover:text-white disabled:opacity-30">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)" class="p-1.5 rounded hover:bg-studio-hover text-studio-muted hover:text-white disabled:opacity-30">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tengah: Switcher Mode Studio -->
+    <div class="flex items-center bg-studio-bg border border-studio-border rounded-md p-0.5 shrink-0">
+      <button data-mode="layout" class="mode-tab px-2.5 py-1 rounded text-[11px] font-medium transition bg-studio-accent text-white">Layout</button>
+      <button data-mode="sculpt" class="mode-tab px-2.5 py-1 rounded text-[11px] font-medium transition text-studio-muted hover:text-white">Sculpt</button>
+      <button data-mode="preview" class="mode-tab px-2.5 py-1 rounded text-[11px] font-medium transition text-studio-muted hover:text-white flex items-center gap-1">
+        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span class="hidden sm:inline">Test Walk</span>
+      </button>
+    </div>
+
+    <!-- Kanan: Export Langsung HTML, Panel Toggle, Bantuan -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-test-html" title="Coba mainkan game HTML yang dibuka" class="hidden px-2.5 py-1 rounded bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-500/50 text-emerald-200 font-medium text-[11px]">
+        ▶ Coba di Game
+      </button>
+      <button id="btn-shortcuts" title="Pintasan Keyboard" class="p-1.5 rounded hover:bg-studio-hover text-studio-muted hover:text-white hidden sm:flex">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </button>
+      <button id="btn-toggle-inspector" title="Tampilkan/Sembunyikan Inspector" class="px-2 py-1 rounded hover:bg-studio-hover text-studio-text flex items-center gap-1">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        <span class="hidden lg:inline">Panel</span>
+      </button>
+      <button id="btn-quick-export-html" title="Export langsung ke file .html siap main" class="px-2.5 py-1.5 rounded bg-emerald-600/90 hover:bg-emerald-500 text-white font-semibold tracking-wide flex items-center gap-1 transition">
+        <span>⬇</span><span class="hidden sm:inline">HTML</span>
+      </button>
+      <button id="btn-open-export" class="valoria-cut px-3 py-1.5 bg-studio-accent hover:bg-studio-accentHover text-white font-semibold tracking-wide flex items-center gap-1.5 shadow-lg shadow-studio-accent/20 transition">
+        <span class="hidden sm:inline">Export</span>
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================== MAIN WORKSPACE ===================== -->
+  <div class="flex-1 min-h-0 flex relative overflow-hidden">
+
+    <!-- 1. TOOL RAIL KIRI -->
+    <aside class="w-11 shrink-0 bg-studio-panel border-r border-studio-border flex flex-col items-center py-2 gap-1.5 z-30">
+      <button data-tool="select" title="Pilih (Q)" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center bg-studio-accent text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 3l7.5 18 2.8-6.7L21 11.5 4 3z"/></svg>
+      </button>
+      <button data-tool="boxselect" title="Kotak Seleksi (B) / Ctrl+Drag" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>
+      </button>
+      <button data-tool="move" title="Geser (G)" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+      </button>
+      <button data-tool="rotate" title="Putar (R)" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+      <button data-tool="scale" title="Skala (S)" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      </button>
+
+      <div class="w-6 h-px bg-studio-border my-0.5"></div>
+
+      <button data-tool="place" title="Taruh Aset / Stamp (P)" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      </button>
+      <button data-tool="scatter" title="Sebar Acak / Brush Hutan" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="10" r="2"/><circle cx="13" cy="6" r="2"/><circle cx="18" cy="12" r="2"/><circle cx="10" cy="17" r="2"/><circle cx="16" cy="18" r="1.5"/></svg>
+      </button>
+      <button data-tool="measure" title="Penggaris Jarak (M)" class="tool-btn w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.3 8.7l-6-6a1 1 0 0 0-1.4 0L2.7 13.9a1 1 0 0 0 0 1.4l6 6a1 1 0 0 0 1.4 0L21.3 10.1a1 1 0 0 0 0-1.4z"/></svg>
+      </button>
+
+      <div class="w-6 h-px bg-studio-border my-0.5"></div>
+
+      <button id="rail-snap-ground" title="Tempel ke Tanah (End)" class="w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-emerald-400">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="3" x2="12" y2="15"/><polyline points="7 10 12 15 17 10"/><line x1="4" y1="20" x2="20" y2="20"/></svg>
+      </button>
+      <button id="rail-duplicate" title="Duplikat (Ctrl+D)" class="w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-sky-400">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
+      <button id="rail-delete" title="Hapus (Del)" class="w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-red-500/20 hover:text-red-400">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+      </button>
+
+      <div class="flex-1"></div>
+      <button id="rail-focus" title="Fokus ke Objek (F)" class="w-8 h-8 rounded-md flex items-center justify-center text-studio-muted hover:bg-studio-hover hover:text-white">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/><circle cx="12" cy="12" r="2.5"/></svg>
+      </button>
+    </aside>
+
+    <!-- 2. DRAWER KIRI: ASSET LIBRARY 3D & SCULPT / PETA HTML -->
+    <aside id="left-drawer" class="w-72 shrink-0 bg-studio-panel border-r border-studio-border flex flex-col z-20 absolute md:relative left-11 md:left-0 top-0 bottom-0 shadow-2xl md:shadow-none">
+      <!-- Konten Asset Library dengan ICON 3D RENDER REALTIME -->
+      <div id="left-panel-assets" class="flex-1 min-h-0 flex flex-col">
+        <div class="p-2.5 border-b border-studio-border flex items-center justify-between gap-1">
+          <div class="font-display font-bold text-sm tracking-wide flex items-center gap-1.5">
+            <span id="asset-lib-dot" class="w-2 h-2 rounded-full bg-studio-accent"></span>
+            <span id="asset-lib-title">ASSET LIBRARY 3D</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="btn-open-code-asset" title="Buat / Edit Aset, Animasi & CSG Cut" class="px-1.5 py-0.5 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/40 text-sky-300 text-[10px] font-medium">&lt;/&gt; CSG</button>
+            <button id="btn-add-custom" class="px-2 py-0.5 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border text-[10px] font-medium">+ Custom</button>
+          </div>
+        </div>
+
+        <!-- Panel khusus Zona Peta saat mode Live HTML Game aktif -->
+        <div id="html-zones-panel" class="hidden p-2 border-b border-studio-border bg-sky-950/25 space-y-1.5">
+          <div class="flex items-center justify-between text-[10px]">
+            <span class="font-semibold text-sky-300 uppercase tracking-wider">● Peta Game HTML</span>
+            <span id="html-game-badge" class="font-mono text-[9px] text-emerald-300 truncate max-w-[110px]">—</span>
+          </div>
+          <div id="html-zones-btns" class="grid grid-cols-3 gap-1"></div>
+          <div id="html-zones-opts" class="space-y-1 text-[10px]"></div>
+          <div id="html-zones-list" class="max-h-24 overflow-y-auto studio-scroll space-y-1"></div>
+          <div class="flex items-center gap-1 pt-1 border-t border-studio-border/60">
+            <select id="html-variant" class="flex-1 bg-studio-bg border border-studio-border rounded px-1.5 py-0.5 text-[10px] text-white outline-none">
+              <option value="0">Varian 1</option>
+              <option value="1">Varian 2</option>
+              <option value="2">Varian 3</option>
+            </select>
+            <input id="html-color" type="color" value="#60a5fa" title="Warna Bentuk Dasar / Aset Kode" class="w-7 h-5 rounded border border-studio-border bg-transparent cursor-pointer" />
+            <button id="btn-html-imp-asset" title="Impor aset Valoria .json" class="px-1.5 py-0.5 rounded bg-studio-panel2 border border-studio-border text-[9px] text-amber-200 hover:bg-studio-hover">+ .json</button>
+          </div>
+        </div>
+
+        <!-- Pencarian & Filter Kategori -->
+        <div class="p-2 border-b border-studio-border space-y-2">
+          <div class="flex items-center gap-1">
+            <input id="asset-search" type="text" placeholder="Cari aset, pintu, rumah, terowongan..." class="flex-1 px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white placeholder-studio-muted focus:border-studio-accent outline-none" />
+          </div>
+          <div id="asset-categories" class="flex flex-wrap gap-1">
+            <button data-cat="all" class="cat-pill px-2 py-0.5 rounded text-[10px] bg-studio-accent text-white font-medium">Semua</button>
+            <button data-cat="village" class="cat-pill px-2 py-0.5 rounded text-[10px] bg-studio-panel2 text-studio-muted hover:text-white">Desa</button>
+            <button data-cat="nature" class="cat-pill px-2 py-0.5 rounded text-[10px] bg-studio-panel2 text-studio-muted hover:text-white">Alam</button>
+            <button data-cat="props" class="cat-pill px-2 py-0.5 rounded text-[10px] bg-studio-panel2 text-studio-muted hover:text-white">Props</button>
+            <button data-cat="npc" class="cat-pill px-2 py-0.5 rounded text-[10px] bg-studio-panel2 text-studio-muted hover:text-white">NPC/Spawn</button>
+            <button data-cat="custom" class="cat-pill px-2 py-0.5 rounded text-[10px] bg-studio-panel2 text-studio-muted hover:text-white">CSG/Anim</button>
+          </div>
+        </div>
+
+        <!-- Opsi Penempatan (Stamp / Scatter) -->
+        <div id="stamp-opts-box" class="px-2.5 py-2 border-b border-studio-border bg-studio-panel2/50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-studio-muted uppercase tracking-wider font-semibold">Opsi Stamp / Brush</span>
+            <label class="flex items-center gap-1 text-[10px] cursor-pointer">
+              <input id="opt-rand-rot" type="checkbox" checked class="accent-studio-accent" />
+              <span>Acak Rot</span>
+            </label>
+          </div>
+          <div class="flex items-center justify-between gap-2 text-[10px]">
+            <label class="flex items-center gap-1 cursor-pointer">
+              <input id="opt-rand-scale" type="checkbox" class="accent-studio-accent" />
+              <span>Acak Skala</span>
+            </label>
+            <label class="flex items-center gap-1 cursor-pointer">
+              <input id="opt-avoid-collide" type="checkbox" checked class="accent-studio-accent" />
+              <span>Anti-Tabrak</span>
+            </label>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] text-studio-muted w-16 shrink-0">Radius: <b id="lbl-scatter-rad" class="text-white">12</b>m</span>
+            <input id="inp-scatter-rad" type="range" min="3" max="35" value="12" class="studio-range flex-1" />
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] text-studio-muted w-16 shrink-0">Jumlah: <b id="lbl-scatter-cnt" class="text-white">6</b></span>
+            <input id="inp-scatter-cnt" type="range" min="1" max="25" value="6" class="studio-range flex-1" />
+          </div>
+        </div>
+
+        <!-- Grid Kartu Aset 3D Thumbnail -->
+        <div id="asset-grid" class="flex-1 overflow-y-auto studio-scroll p-2 grid grid-cols-2 gap-2 content-start"></div>
+
+        <div class="px-2.5 py-1.5 border-t border-studio-border text-[10px] text-studio-muted bg-studio-bg/60">
+          Semua icon dirender langsung dari model 3D. Klik <b>&lt;/&gt; CSG</b> untuk buat pintu/jendela berlubang!
+        </div>
+      </div>
+
+      <!-- Konten Mode Sculpt (DIPERLUAS LENGKAP: Lubang/Terowongan, Plateau, Terasering, Jalan A→B, Palet Lengkap, Air Terpisah!) -->
+      <div id="left-panel-sculpt" class="hidden flex-1 min-h-0 flex flex-col">
+        <div class="p-2.5 border-b border-studio-border bg-emerald-950/20">
+          <div class="flex items-center justify-between">
+            <div class="font-display font-bold text-sm tracking-wide flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              TERRAIN SCULPT PRO
+            </div>
+            <span id="sculpt-active-badge" class="px-1.5 py-0.5 rounded bg-studio-accent text-white text-[9px] font-bold uppercase tracking-wider">▲ NAIKKAN</span>
+          </div>
+          <p class="text-[10px] text-studio-muted mt-0.5">Tahan klik kiri di tanah. Air laut global terpisah — menurunkan tanah hanya menggali tanah kering!</p>
+        </div>
+
+        <div class="p-2.5 space-y-2.5 overflow-y-auto studio-scroll flex-1">
+          <!-- Daftar Lengkap Kuas Sculpt -->
+          <div>
+            <div class="text-[10px] text-studio-muted uppercase tracking-wider font-semibold mb-1.5">Mode Kuas Terrain</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-brush="raise" class="sculpt-btn is-active px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted text-[11px]">▲ Naikkan</button>
+              <button data-brush="lower" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">▼ Turunkan</button>
+              <button data-brush="flatten" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">━ Ratakan</button>
+              <button data-brush="smooth" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">〰 Haluskan</button>
+              <button data-brush="mountain" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">⛰ Gunung</button>
+              <button data-brush="valley" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">⌄ Lembah</button>
+              <button data-brush="plateau" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">▀ Dataran Tinggi</button>
+              <button data-brush="terrace" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">☰ Terasering</button>
+              <button data-brush="noise" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">≈ Tekstur Acak</button>
+              <button data-brush="ramp" class="sculpt-btn px-2 py-1.5 rounded border border-studio-border bg-studio-panel2 text-studio-muted hover:text-white text-[11px]">⟋ Tanjakan A→B</button>
+              <button data-brush="tunnel" class="sculpt-btn col-span-2 px-2 py-2 rounded border border-amber-500/40 bg-studio-panel2 text-amber-200 hover:text-white text-[11px] font-medium">🕳 Lubangi Gunung / Terowongan Gua</button>
+              <button data-brush="road" class="sculpt-btn px-2 py-1.5 rounded border border-sky-500/40 bg-studio-panel2 text-sky-200 hover:text-white text-[11px]">🛣 Jalan A→B</button>
+              <button data-brush="river" class="sculpt-btn px-2 py-1.5 rounded border border-cyan-500/40 bg-studio-panel2 text-cyan-200 hover:text-white text-[11px]">🌊 Sungai Spline</button>
+              <button data-brush="paint" class="sculpt-btn col-span-2 px-2 py-1.5 rounded border border-emerald-500/40 bg-studio-panel2 text-emerald-200 hover:text-white text-[11px] font-medium">🎨 Cat Warna Bioma &amp; Jalan</button>
+            </div>
+          </div>
+
+          <!-- Extra: Lubangi Gunung / Terowongan -->
+          <div id="sculpt-extra-tunnel" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-amber-500/40">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">🕳 Lubangi Gunung &amp; Gua</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-tmode="bore" class="tmode-btn is-active py-1 rounded border border-studio-border bg-studio-bg text-[9.5px]">Bor Lubang</button>
+              <button data-tmode="tunnel" class="tmode-btn py-1 rounded border border-studio-border bg-studio-bg text-studio-muted text-[9.5px]">Terowongan</button>
+              <button data-tmode="fill" class="tmode-btn py-1 rounded border border-studio-border bg-studio-bg text-studio-muted text-[9.5px]">Tutup Lubang</button>
+            </div>
+            <p id="tunnel-help-txt" class="text-[10px] text-studio-muted leading-snug">
+              <b>Bor Lubang:</b> klik/tahan untuk memotong segitiga tanah menjadi lubang kawah/gua nyata yang bisa dilompati atau dipasang terowongan.
+            </p>
+            <div class="flex justify-between text-[10px]">
+              <span class="text-studio-muted">Tinggi Terowongan</span><span id="lbl-tun-h" class="font-mono text-white">5.2 m</span>
+            </div>
+            <input id="inp-tun-h" type="range" min="3" max="12" step="0.4" value="5.2" class="studio-range w-full" />
+            <div class="flex gap-1">
+              <button id="btn-tunnel-reset-pt" class="flex-1 py-1 rounded bg-studio-bg border border-studio-border text-[9.5px] text-studio-muted hover:text-white">Reset Titik A</button>
+              <button id="btn-tunnel-clear-holes" class="flex-1 py-1 rounded bg-red-600/20 border border-red-500/40 text-[9.5px] text-red-200 hover:bg-red-600/35">Tutup Semua Lubang</button>
+            </div>
+          </div>
+
+          <!-- Extra: Gunung -->
+          <div id="sculpt-extra-mountain" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-amber-500/30">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-amber-300">Profil Gunung</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-mprof="smooth" class="mprof-btn is-active py-1 rounded border border-studio-border bg-studio-bg text-[10px]">Landai</button>
+              <button data-mprof="sharp" class="mprof-btn py-1 rounded border border-studio-border bg-studio-bg text-studio-muted text-[10px]">Curam</button>
+              <button data-mprof="ridge" class="mprof-btn py-1 rounded border border-studio-border bg-studio-bg text-studio-muted text-[10px]">Punggung</button>
+            </div>
+            <div class="flex justify-between text-[10px]">
+              <span class="text-studio-muted">Tinggi Puncak</span><span id="lbl-mtn-max" class="font-mono text-white">14 m</span>
+            </div>
+            <input id="inp-mtn-max" type="range" min="3" max="36" step="1" value="14" class="studio-range w-full" />
+          </div>
+
+          <!-- Extra: Lembah -->
+          <div id="sculpt-extra-valley" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-indigo-500/30">
+            <div class="flex justify-between text-[10px]">
+              <span class="text-studio-muted">Target Kedalaman (Y)</span><span id="lbl-val-depth" class="font-mono text-white">-4.5 m</span>
+            </div>
+            <input id="inp-val-depth" type="range" min="-18" max="-0.5" step="0.5" value="-4.5" class="studio-range w-full" />
+            <p class="text-[9.5px] text-emerald-300">Tanah tetap kering! Aktifkan Laut Global di bawah bila ingin mengisi air.</p>
+          </div>
+
+          <!-- Extra: Dataran Tinggi / Plateau -->
+          <div id="sculpt-extra-plateau" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-orange-500/30">
+            <div class="flex justify-between text-[10px]">
+              <span class="text-studio-muted">Target Tinggi Tebing (Y)</span><span id="lbl-plat-h" class="font-mono text-white">6.0 m</span>
+            </div>
+            <input id="inp-plat-h" type="range" min="-10" max="24" step="0.5" value="6" class="studio-range w-full" />
+          </div>
+
+          <!-- Extra: Terasering -->
+          <div id="sculpt-extra-terrace" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-lime-500/30">
+            <div class="flex justify-between text-[10px]">
+              <span class="text-studio-muted">Tinggi Tiap Undakan</span><span id="lbl-terrace-step" class="font-mono text-white">1.5 m</span>
+            </div>
+            <input id="inp-terrace-step" type="range" min="0.5" max="5" step="0.25" value="1.5" class="studio-range w-full" />
+          </div>
+
+          <!-- Extra: Tanjakan -->
+          <div id="sculpt-extra-ramp" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-emerald-500/30">
+            <p class="text-[10px] text-studio-muted leading-snug">Klik titik bawah (A), lalu titik atas bukit (B) untuk membentuk tanjakan mulus.</p>
+            <div class="flex justify-between text-[10px]">
+              <span class="text-studio-muted">Lebar</span><span id="lbl-ramp-w" class="font-mono text-white">8 m</span>
+            </div>
+            <input id="inp-ramp-w" type="range" min="3" max="24" step="1" value="8" class="studio-range w-full" />
+            <button id="btn-ramp-reset" class="w-full py-1 rounded bg-studio-bg border border-studio-border text-[10px] text-studio-muted hover:text-white">Reset Titik A</button>
+          </div>
+
+          <!-- Extra: Jalan A→B -->
+          <div id="sculpt-extra-road" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-sky-500/40">
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">🛣 Generator Jalan A→B</div>
+            <p class="text-[9.5px] text-studio-muted leading-snug">Klik titik awal (A) lalu titik tujuan (B). Tanah otomatis diratakan mulus &amp; dicat sesuai material jalan!</p>
+            <div class="flex justify-between text-[10px]">
+              <span class="text-studio-muted">Lebar Jalan</span><span id="lbl-road-w" class="font-mono text-white">5.5 m</span>
+            </div>
+            <input id="inp-road-w" type="range" min="2" max="16" step="0.5" value="5.5" class="studio-range w-full" />
+            <select id="sel-road-style" class="w-full bg-studio-bg border border-studio-border rounded px-2 py-1 text-[10px] text-white outline-none">
+              <option value="#8a7250">Jalan Tanah Desa</option>
+              <option value="#7f7970">Jalan Batu Pasar (Cobble)</option>
+              <option value="#363940">Aspal Modern Gelap</option>
+              <option value="#8d4e3d">Paving Bata Merah</option>
+              <option value="#b09a6e">Jalur Pasir Pantai</option>
+              <option value="#6e4e34">Jembatan Papan Kayu</option>
+            </select>
+            <label class="flex items-center gap-1.5 text-[10px] cursor-pointer"><input id="chk-road-edge" type="checkbox" checked class="accent-sky-400" /><span>Tambah Tepi Batu / Bahu Jalan</span></label>
+            <label class="flex items-center gap-1.5 text-[10px] cursor-pointer"><input id="chk-road-dash" type="checkbox" class="accent-sky-400" /><span>Marka Garis Tengah Putih (Aspal)</span></label>
+            <button id="btn-road-reset" class="w-full py-1 rounded bg-studio-bg border border-studio-border text-[10px] text-studio-muted hover:text-white">Reset Titik A Jalan</button>
+          </div>
+
+          <!-- Extra: Sungai Spline (Terpisah dari laut global!) -->
+          <div id="sculpt-extra-river" class="hidden space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-cyan-500/40">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">Sungai (Air Lokal Terpisah)</span>
+              <button id="btn-river-new" class="px-2 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-medium">+ Sungai</button>
+            </div>
+            <div id="river-list" class="space-y-1 overflow-y-auto studio-scroll"></div>
+            <div id="river-editor-fields" class="hidden space-y-2 pt-1.5 border-t border-studio-border">
+              <input id="rv-name" type="text" placeholder="Nama sungai" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white text-[11px] outline-none" />
+              <div class="grid grid-cols-2 gap-1.5">
+                <label class="block"><span class="text-[9px] text-studio-muted">Lebar (m)</span><input id="rv-width" type="number" min="2" max="36" step="0.5" value="10" class="w-full px-1.5 py-0.5 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+                <label class="block"><span class="text-[9px] text-studio-muted">Kedalaman (m)</span><input id="rv-depth" type="number" min="0.6" max="8" step="0.2" value="2.2" class="w-full px-1.5 py-0.5 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+                <label class="block"><span class="text-[9px] text-studio-muted">Landai Tepi</span><input id="rv-slope" type="number" min="1" max="18" step="0.5" value="4.5" class="w-full px-1.5 py-0.5 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+                <label class="block"><span class="text-[9px] text-studio-muted">Tinggi Air Y</span><input id="rv-watery" type="number" min="-15" max="15" step="0.2" value="-0.8" class="w-full px-1.5 py-0.5 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+              </div>
+              <label class="flex items-center gap-1.5 text-[10px] cursor-pointer"><input id="rv-closed" type="checkbox" class="accent-cyan-400" /><span>Tutup Jalur (Parit Keliling)</span></label>
+              <label class="flex items-center gap-1.5 text-[10px] cursor-pointer"><input id="rv-autocol" type="checkbox" checked class="accent-cyan-400" /><span>Warnai Pasir / Dasar Otomatis</span></label>
+              <div class="grid grid-cols-2 gap-1 text-[10px]">
+                <label class="flex items-center justify-between bg-studio-bg px-1.5 py-1 rounded border border-studio-border"><span>Tepi</span><input id="rv-bank-col" type="color" value="#b8a172" class="w-5 h-4 bg-transparent border-0 cursor-pointer" /></label>
+                <label class="flex items-center justify-between bg-studio-bg px-1.5 py-1 rounded border border-studio-border"><span>Dasar</span><input id="rv-bed-col" type="color" value="#4c5552" class="w-5 h-4 bg-transparent border-0 cursor-pointer" /></label>
+              </div>
+              <div class="grid grid-cols-2 gap-1">
+                <button id="btn-rv-add-pt" class="py-1.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-semibold">Klik Tambah Titik</button>
+                <button id="btn-water-fill" class="py-1.5 rounded bg-blue-700 hover:bg-blue-600 text-white text-[10px] font-semibold">Isi Air di Titik</button>
+                <button id="btn-water-empty" class="py-1.5 rounded bg-studio-panel2 text-white text-[10px]">Kosongkan Cekungan</button>
+                <button id="btn-rv-clear-pt" class="py-1.5 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-amber-300 text-[10px]">Hapus Titik Akhir</button>
+              </div>
+              <button id="btn-rv-carve" class="w-full py-1.5 rounded bg-emerald-600/30 hover:bg-emerald-600/45 border border-emerald-500/50 text-emerald-200 text-[10px] font-semibold">⛏ Gali &amp; Sinkronkan Air Sungai</button>
+              <button id="btn-rv-delete" class="w-full py-1 rounded bg-red-600/20 hover:bg-red-600/35 border border-red-500/40 text-red-300 text-[10px]">Hapus Sungai Ini</button>
+            </div>
+          </div>
+
+          <!-- Parameter Kuas -->
+          <div class="space-y-2 p-2.5 rounded-lg bg-studio-panel2 border border-studio-border">
+            <div>
+              <div class="flex justify-between text-[11px] mb-1"><span class="text-studio-muted">Radius Kuas</span><span id="lbl-brush-rad" class="font-mono text-white">10 m</span></div>
+              <input id="inp-brush-rad" type="range" min="1.5" max="36" step="0.5" value="10" class="studio-range w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1"><span class="text-studio-muted">Kekuatan Kuas</span><span id="lbl-brush-str" class="font-mono text-white">0.40</span></div>
+              <input id="inp-brush-str" type="range" min="0.05" max="1" step="0.05" value="0.40" class="studio-range w-full" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] mb-1"><span class="text-studio-muted">Ketajaman Tepi</span><span id="lbl-brush-hard" class="font-mono text-white">0.35</span></div>
+              <input id="inp-brush-hard" type="range" min="0.05" max="0.95" step="0.05" value="0.35" class="studio-range w-full" />
+            </div>
+            <label class="flex items-center gap-2 text-[10.5px] pt-0.5 cursor-pointer"><input id="opt-sculpt-follow" type="checkbox" checked class="accent-studio-accent" /><span>Geser Y objek mengikuti tanah</span></label>
+          </div>
+
+          <!-- Kontrol Air / Laut Global TERPISAH dari Sculpt Tanah -->
+          <div class="p-2.5 rounded-lg bg-sky-950/25 border border-sky-500/35 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-sky-300">🌊 Layer Air / Laut Global</span>
+              <label class="flex items-center gap-1 text-[10px] cursor-pointer text-white">
+                <input id="s-water-on" type="checkbox" class="accent-sky-400" />
+                <span>Aktif</span>
+              </label>
+            </div>
+            <div class="flex items-center gap-2 text-[10px]">
+              <span class="text-studio-muted shrink-0">Tinggi Y:</span>
+              <input id="s-water-y" type="range" min="-20" max="12" step="0.2" value="-4.5" class="studio-range flex-1" />
+              <span id="s-water-y-lbl" class="font-mono text-sky-200 w-10 text-right">-4.5</span>
+            </div>
+            <p class="text-[9.5px] text-studio-muted">Default <b>nonaktif</b> agar tanah yang diturunkan tetap menjadi lembah kering sampai Anda menyalakan air.</p>
+          </div>
+
+          <!-- Palet Material Tanah, Bioma & Jalan (18 SWATCH + CUSTOM COLOR!) -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <div class="text-[10px] text-studio-muted uppercase tracking-wider font-semibold" id="lbl-palette-count">Palet Bioma &amp; Jalan (18)</div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-sky-300">
+                <button id="btn-add-texture" type="button" class="px-1.5 rounded border border-studio-border">+ Tekstur</button>
+                <label class="flex items-center gap-0.5 cursor-pointer" title="Timpa ID Bioma saat memakai warna Custom"><input id="chk-paint-override" type="checkbox" />Timpa ID</label>
+                <label class="flex items-center gap-1 cursor-pointer">Custom<input id="inp-paint-custom" type="color" value="#8c867c" class="w-6 h-4 rounded border border-studio-border bg-transparent cursor-pointer" /></label>
+              </div>
+            </div>
+            <div class="text-[9px] font-semibold text-emerald-300/90 uppercase tracking-wider">Alam &amp; Bioma</div>
+            <div id="biome-swatches-nature" class="grid grid-cols-3 gap-1"></div>
+            <div class="text-[9px] font-semibold text-amber-300/90 uppercase tracking-wider pt-1">Jalan &amp; Struktur</div>
+            <div id="biome-swatches-road" class="grid grid-cols-3 gap-1"></div>
+            <label class="flex items-center gap-2 text-[10px]">Skala Tile (m)<input id="inp-tile" type="range" min="1" max="32" step="0.5" class="studio-range flex-1" /><span id="lbl-tile" class="w-10 text-right font-mono"></span></label>
+            <label class="flex items-center justify-between text-[10px]">Resolusi Peta Albedo<select id="sel-albedo-res" class="bg-studio-bg border border-studio-border rounded text-white"><option value="1024">1024×1024 (Hemat)</option><option value="2048">2048×2048 (Tajam)</option></select></label>
+            <details class="text-[10px]"><summary class="cursor-pointer font-semibold text-sky-300 py-1">Kuas Studio</summary><div id="brush-studio" class="space-y-1.5 pt-1"></div></details>
+          </div>
+
+          <div class="pt-2 border-t border-studio-border space-y-1.5">
+            <button id="btn-terrain-flatten-all" class="w-full py-1.5 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Ratakan Semua ke Y = 0</button>
+            <button id="btn-terrain-hills" class="w-full py-1.5 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Buat Bukit Pinggiran Otomatis</button>
+            <button id="btn-snap-all-ground" class="w-full py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300">Auto-Snap Objects to Ground</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div id="rz-assets" class="rz rz-v" title="Tarik untuk ubah lebar, klik ganda untuk reset"></div>
+
+    <!-- 3. VIEWPORT 3D UTAMA -->
+    <div id="code-panel-left" class="bg-[#0b0d11] border-r border-studio-border">
+      <div class="p-2 space-y-1.5 bg-studio-panel border-b border-studio-border">
+        <div class="flex gap-1.5"><button id="ca-btn-new" class="px-2 py-1 rounded border border-studio-border bg-studio-panel2 hover:bg-studio-hover text-[10.5px] shrink-0">+ Baru</button><input id="ca-name" placeholder="Nama aset" aria-label="Nama aset" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-[10.5px] text-white outline-none" /><input id="ca-color" type="color" value="#c9beaa" aria-label="Warna" class="w-8 h-[26px] shrink-0 bg-transparent" /></div>
+        <div class="flex gap-1.5"><input id="ca-id" placeholder="ID aset" aria-label="ID aset" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-[10.5px] text-white outline-none font-mono" /><select id="ca-cat" class="w-full mt-0.5 px-1.5 py-1 rounded bg-studio-bg border border-studio-border text-[10.5px] text-white outline-none">
+                  <option value="custom">CSG/Anim</option><option value="village">Desa</option><option value="nature">Alam</option><option value="props">Props</option>
+                </select></div>
+        <select id="ca-col-mode" class="w-full mt-0.5 px-1.5 py-1 rounded bg-studio-bg border border-studio-border text-[10.5px] text-white outline-none">
+                <option value="solid_walkable">Padat &amp; Bisa Diinjak / Dilompati</option>
+                <option value="walkable_deck">Lantai / Jembatan (Walkable Deck)</option>
+                <option value="solid_wall">Dinding Tinggi (Blokir Penuh)</option>
+                <option value="none">Tanpa Fisika</option>
+              </select>
+        <select id="ca-sel-example" class="px-2 py-1 rounded bg-studio-bg border border-studio-border text-[10.5px] text-sky-300 outline-none w-full">
+              <option value="">✨ Muat Preset CSG Cut &amp; Animasi...</option>
+              <option value="house_csg_door">🏠 Rumah Cut Pintu &amp; Jendela + Animasi Buka Pintu!</option>
+              <option value="animated_door_wall">🚪 Tembok Cut + Pintu Berengsel Animasi</option>
+              <option value="window_shutter_anim">🪟 Tembok Cut Jendela + Daun Jendela Animasi</option>
+              <option value="arch_gate_csg">🏛 Gerbang Lengkungan CSG Arch</option>
+              <option value="windmill_anim">🌬 Kincir Angin Berputar (Animasi Kontinu)</option>
+              <option value="chest_anim">🧰 Peti Harta (Animasi Buka Tutup)</option>
+              <option value="bench">Bangku Taman</option>
+              <option value="bridge_wood">Jembatan Kayu</option>
+              <option value="tree_oak">Pohon Ek</option>
+            </select>
+        <div id="ca-saved-list" class="space-y-1 overflow-y-auto studio-scroll"></div>
+        <div id="rz-saved" class="rz rz-h" style="height:5px" title="Tarik untuk ubah tinggi, klik ganda untuk reset"></div>
+        <button id="ca-btn-delete" class="hidden px-2 py-1 rounded border border-studio-border bg-studio-panel2 hover:bg-studio-hover text-[10.5px] w-full text-red-300">Hapus aset custom</button>
+      </div>
+      <div class="px-2 py-1 text-[9.5px] text-studio-muted font-mono">ctx.subtract / union / cutOpening • ctx.onAnim(fn, 'nama') • ctx.addCollider • return group atau {group, animate}</div>
+      <textarea id="ca-code-input" spellcheck="false" class="code-area flex-1 w-full bg-[#0b0d11] p-3 font-mono text-[11px] text-emerald-200 outline-none resize-none overflow-auto studio-scroll"></textarea>
+      <div id="ca-error-box" class="px-2 py-1 text-[10px] font-mono border-t border-studio-border"></div>
+      <div id="rz-anim" class="rz rz-h" title="Tarik untuk ubah tinggi, klik ganda untuk reset"></div>
+      <div id="fc-anim-sec" class="p-2 bg-studio-panel space-y-1">
+        <div class="flex justify-between items-center"><span class="font-semibold">Animasi &amp; interaksi</span><button id="fc-reset" class="px-2 py-1 rounded border border-studio-border bg-studio-panel2 hover:bg-studio-hover text-[10.5px]">Reset pose</button></div>
+        <div id="fc-anim-list" class="space-y-1 max-h-28 overflow-y-auto studio-scroll"></div>
+        <div id="ca-prev-stats" class="text-[10px] font-mono text-studio-muted"></div>
+      </div>
+      <div class="p-2 flex gap-1.5 border-t border-studio-border bg-studio-panel2">
+        <button id="fc-apply" class="px-2 py-1 rounded border border-studio-border bg-studio-panel2 hover:bg-studio-hover text-[10.5px] flex-1">Terapkan</button><button id="ca-btn-save" class="flex-1 py-1 rounded bg-studio-accent text-white font-semibold">Simpan ke Library</button><button id="fc-exit" class="px-2 py-1 rounded border border-studio-border bg-studio-panel2 hover:bg-studio-hover text-[10.5px]">Keluar Focus</button>
+      </div>
+    </div>
+    <div id="rz-left" class="rz rz-v" title="Tarik untuk ubah lebar, klik ganda untuk reset"></div>
+    <main class="flex-1 min-w-0 relative bg-[#12161d] overflow-hidden" id="viewport-container">
+      <canvas id="viewport-canvas"></canvas>
+      <div id="poly-bar" style="display:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:27" class="gap-1 p-1 rounded bg-black/80 border border-white/20 text-[11px] text-white whitespace-nowrap"><button id="poly-apply" class="px-2 min-h-[36px] rounded bg-studio-accent">Terapkan Isi</button><button id="poly-undo" class="px-2">Undo Titik</button><button id="poly-cancel" class="px-2">Batal</button></div>
+      <button id="btn-road-tool" style="position:absolute;right:8px;top:200px;z-index:26" class="px-2 min-h-[36px] rounded bg-black/75 border border-white/20 text-[11px] text-white">🛣 Jalan Spline</button>
+      <div id="road-panel" style="display:none;position:absolute;right:8px;top:242px;bottom:100px;width:232px;max-width:70vw;overflow-y:auto;z-index:26" class="studio-scroll p-2 space-y-1.5 rounded-lg bg-studio-panel border border-studio-border text-[10.5px]"></div>
+      <button id="btn-lock-y" style="display:none;position:absolute;left:50%;bottom:92px;transform:translateX(-50%);z-index:25" class="px-3 py-1 rounded bg-black/70 border border-white/20 text-[11px] text-white whitespace-nowrap">Kunci Y</button>
+      <div id="focus-bar" class="absolute top-12 left-2 z-30 gap-1">
+        <button id="btn-focus-collapse" class="px-2 py-1 rounded bg-black/70 border border-white/10">Panel Kode</button>
+        <button id="btn-focus-wire" class="px-2 py-1 rounded bg-black/70 border border-white/10">Wireframe</button>
+        <button id="btn-focus-apply" class="px-2 py-1 rounded bg-studio-accent text-white font-semibold">Terapkan</button>
+        <button id="btn-focus-exit" class="px-2 py-1 rounded bg-black/70 border border-white/10">Keluar Focus</button>
+      </div>
+      <iframe id="html-game-iframe" class="hidden absolute inset-0 w-full h-full border-0 z-10 bg-[#0d1016]"></iframe>
+      <div id="box-select-rect"></div>
+
+      <!-- Bar Kontrol Floating Atas Viewport -->
+      <div class="absolute top-2 left-2 right-2 flex items-start justify-between gap-2 pointer-events-none z-20">
+        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+          <div class="flex items-center bg-studio-panel/90 backdrop-blur border border-studio-border rounded-md p-0.5 shadow-lg">
+            <button id="btn-space-toggle" title="Ruang Transformasi (Global/Local)" class="px-2 py-1 rounded hover:bg-studio-hover text-[11px] font-medium text-sky-300">Global</button>
+            <div class="w-px h-4 bg-studio-border mx-0.5"></div>
+            <button id="btn-focus-mode" title="Focus Mode" class="px-2 py-1 rounded hover:bg-studio-hover text-[11px] text-studio-muted">Focus</button>
+            <button id="btn-wire-toggle" title="Wireframe (W)" class="px-2 py-1 rounded hover:bg-studio-hover text-[11px] text-studio-muted">Wire</button>
+            <button id="btn-shadow-toggle" title="Bayangan Realtime" class="px-2 py-1 rounded bg-studio-hover text-[11px] text-white">Shadow</button>
+          </div>
+
+          <div class="flex items-center bg-studio-panel/90 backdrop-blur border border-studio-border rounded-md p-0.5 shadow-lg gap-0.5">
+            <button id="btn-snap-toggle" title="Snap Grid" class="px-2 py-1 rounded text-[11px] text-studio-muted hover:text-white">🧲 Snap</button>
+            <select id="sel-grid-snap" class="bg-transparent text-[11px] text-white outline-none pr-1 cursor-pointer">
+              <option class="bg-studio-panel" value="0.5">0.5m</option>
+              <option class="bg-studio-panel" value="1" selected>1m</option>
+              <option class="bg-studio-panel" value="2">2m</option>
+              <option class="bg-studio-panel" value="4">4m</option>
+            </select>
+            <label title="Otomatis ikuti tinggi tanah saat digeser" class="flex items-center gap-1 px-1.5 py-0.5 text-[10px] text-emerald-300 cursor-pointer border-l border-studio-border">
+              <input id="chk-ground-follow" type="checkbox" checked class="accent-emerald-400" />
+              <span>Auto-Y</span>
+            </label>
+          </div>
+
+          <div class="flex items-center bg-studio-panel/90 backdrop-blur border border-studio-border rounded-md px-2 py-1 shadow-lg gap-1.5" title="Atur Kecerahan / Exposure Map">
+            <span class="text-[11px]">☀</span>
+            <input id="inp-top-exposure" type="range" min="0.45" max="1.45" step="0.02" value="0.82" class="studio-range w-16" />
+            <span id="lbl-top-exposure" class="font-mono text-[10px] text-amber-200 w-7">0.82</span>
+          </div>
+
+          <div class="flex items-center bg-studio-panel/90 backdrop-blur border border-studio-border rounded-md p-0.5 shadow-lg gap-0.5">
+            <button id="ov-chunks" title="Grid 8×8 Chunk" class="px-2 py-1 rounded bg-sky-500/25 text-sky-300 text-[11px] font-medium">8×8</button>
+            <button id="ov-colliders" title="Tampilkan Fisika Collider 3D" class="px-2 py-1 rounded text-studio-muted hover:text-white text-[11px]">Collider</button>
+            <button id="ov-col-edit" title="Edit Collider Langsung di 3D (Drag Sisi Kotak!)" class="px-2 py-1 rounded text-amber-300 hover:bg-amber-500/20 text-[11px] font-medium hidden">✎ Edit Col</button>
+            <button id="ov-safezone" title="Safe Zone Pasar" class="px-2 py-1 rounded bg-emerald-500/25 text-emerald-300 text-[11px] font-medium">Safe</button>
+            <button id="ov-cull" title="Radius Far Cull" class="px-2 py-1 rounded text-studio-muted hover:text-white text-[11px]">95m</button>
+            <button id="ov-grid" title="Grid Halus" class="px-2 py-1 rounded bg-studio-hover text-white text-[11px]">Grid</button>
+          </div>
+        </div>
+
+        <!-- Kanan: Axis Gizmo & Preset Kamera -->
+        <div id="camera-widget" class="flex flex-col items-end gap-1.5 pointer-events-auto">
+          <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-studio-panel/65 backdrop-blur border border-studio-border/80 shadow-lg flex items-center justify-center overflow-hidden">
+            <canvas id="axis-gizmo-canvas" width="160" height="160" class="w-full h-full"></canvas>
+          </div>
+          <div class="flex gap-1">
+            <button id="cam-btn-ortho" class="px-1.5 py-0.5 rounded bg-studio-panel/85 border border-studio-border text-[9px] hover:bg-studio-hover text-sky-300">ORTHO</button>
+            <button id="cam-btn-top" class="px-1.5 py-0.5 rounded bg-studio-panel/85 border border-studio-border text-[9px] hover:bg-studio-hover">TOP</button>
+            <button id="cam-btn-front" class="px-1.5 py-0.5 rounded bg-studio-panel/85 border border-studio-border text-[9px] hover:bg-studio-hover">FRT</button>
+            <button id="cam-btn-iso" class="px-1.5 py-0.5 rounded bg-studio-panel/85 border border-studio-border text-[9px] hover:bg-studio-hover">ISO</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- HUD Edit Collider 3D Interaktif -->
+      <div id="collider-edit-hud" class="hidden absolute top-14 left-1/2 -translate-x-1/2 bg-amber-950/92 backdrop-blur border border-amber-400 rounded-lg px-3 py-1.5 text-[11px] text-amber-100 shadow-2xl z-30 flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="ce-hud-label" class="font-display font-bold tracking-wide text-amber-300">EDIT COLLIDER 3D</span>
+        <span class="text-[10px] text-amber-100/80 hidden sm:inline">Tarik bola handle X / Y / Z di kotak untuk ubah ukuran &amp; offset!</span>
+        <button id="btn-ce-done" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-semibold">Selesai</button>
+      </div>
+
+      <!-- Bar Aksi Cepat Objek Terpilih -->
+      <div id="selection-quick-bar" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 bg-studio-panel/92 backdrop-blur border border-studio-border rounded-lg px-2 py-1.5 flex items-center gap-1 shadow-2xl z-20 max-w-[95%] overflow-x-auto">
+        <span id="quick-sel-name" class="font-semibold text-white px-1.5 max-w-[140px] truncate">—</span>
+        <span id="quick-sel-chunk" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-studio-bg text-sky-300 border border-studio-border">C0</span>
+        <div class="w-px h-4 bg-studio-border"></div>
+        <button data-q="anim" id="quick-btn-anim" class="hidden px-2 py-1 rounded bg-violet-500/25 hover:bg-violet-500/40 text-violet-200 text-[10px] font-semibold">🚪 Animasi</button>
+        <button data-q="col3d" class="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-[10px] font-medium">✎ Collider</button>
+        <button data-q="code" class="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 text-[10px] font-medium">&lt;/&gt; Kode</button>
+        <button data-q="move" class="px-2 py-1 rounded hover:bg-studio-hover text-[10px]">Geser</button>
+        <button data-q="rotate" class="px-2 py-1 rounded hover:bg-studio-hover text-[10px]">Putar</button>
+        <button data-q="scale" class="px-2 py-1 rounded hover:bg-studio-hover text-[10px]">Skala</button>
+        <button data-q="ground" class="px-2 py-1 rounded hover:bg-emerald-500/20 text-emerald-300 text-[10px]">Tanah</button>
+        <button data-q="dup" class="px-2 py-1 rounded hover:bg-sky-500/20 text-sky-300 text-[10px]">Duplikat</button>
+        <button data-q="grp" id="quick-btn-grp" class="hidden px-2 py-1 rounded hover:bg-amber-500/20 text-amber-300 text-[10px]">Grup</button>
+        <button data-q="ungrp" id="quick-btn-ungrp" class="hidden px-2 py-1 rounded hover:bg-amber-500/20 text-amber-300 text-[10px]">Lepas</button>
+        <button data-q="focus" class="px-2 py-1 rounded hover:bg-studio-hover text-[10px]">Fokus</button>
+        <button data-q="del" class="px-2 py-1 rounded hover:bg-red-500/20 text-red-400 text-[10px]">Hapus</button>
+      </div>
+
+      <!-- Koordinat Kursor -->
+      <div id="viewport-coords" class="absolute bottom-2 left-2 bg-black/65 backdrop-blur px-2.5 py-1 rounded text-[10px] font-mono text-gray-200 border border-white/10 pointer-events-none z-20">
+        X: 0.0 • Y: 0.0 • Z: 0.0 | Chunk [4,4] #36
+      </div>
+
+      <!-- Overlay Test Walk Mode (dengan fisika 3D injak/lompat, terowongan & interaksi [E] pintu animasi!) -->
+      <div id="walk-overlay" class="hidden absolute inset-0 pointer-events-none z-30">
+        <div class="w-1.5 h-1.5 rounded-full bg-white/90 border border-black/60 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"></div>
+        <div class="absolute top-14 left-1/2 -translate-x-1/2 bg-black/80 border border-emerald-400/60 rounded-lg px-3 py-1.5 text-[11px] text-emerald-100 flex items-center gap-3 pointer-events-auto shadow-xl">
+          <span class="font-display font-bold tracking-wide text-emerald-400">TEST WALK 3D</span>
+          <span class="hidden sm:inline text-gray-300">WASD • Shift • <b>Spasi Lompat</b> • <b>E Buka Pintu</b></span>
+          <span id="walk-surface-badge" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-amber-300">Tanah</span>
+          <button id="btn-exit-walk" class="px-2 py-0.5 rounded bg-studio-accent text-white text-[10px] font-semibold">Keluar</button>
+        </div>
+        <!-- Prompt Interaksi Pintu / Objek Animasi -->
+        <div id="walk-interact-prompt" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 bg-violet-950/90 border border-violet-400 rounded-full px-4 py-1.5 text-xs font-semibold text-white shadow-2xl pointer-events-auto cursor-pointer">
+          [E] Buka / Tutup Pintu
+        </div>
+        <!-- Kontrol sentuh mobile -->
+        <div class="md:hidden absolute bottom-5 left-4 pointer-events-auto grid grid-cols-3 gap-1 w-28">
+          <div></div><button data-wk="w" class="walk-touch p-3 rounded bg-black/65 border border-white/20 text-white font-bold">▲</button><div></div>
+          <button data-wk="a" class="walk-touch p-3 rounded bg-black/65 border border-white/20 text-white font-bold">◀</button>
+          <button data-wk="s" class="walk-touch p-3 rounded bg-black/65 border border-white/20 text-white font-bold">▼</button>
+          <button data-wk="d" class="walk-touch p-3 rounded bg-black/65 border border-white/20 text-white font-bold">▶</button>
+        </div>
+        <div class="md:hidden absolute bottom-5 right-4 pointer-events-auto flex flex-col gap-2">
+          <button id="mob-btn-interact" class="px-3 py-2 rounded-lg bg-violet-600/90 border border-white/20 text-white font-bold text-[11px]">[E] AKSI</button>
+          <button data-wk="jump" class="walk-touch px-4 py-3 rounded-lg bg-studio-accent/90 border border-white/20 text-white font-bold">LOMPAT</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 4. DRAWER KANAN: OUTLINER & INSPECTOR -->
+    <div id="rz-right" class="rz rz-v" title="Tarik untuk ubah lebar, klik ganda untuk reset"></div>
+    <aside id="right-drawer" class="w-80 shrink-0 bg-studio-panel border-l border-studio-border flex flex-col z-20 absolute md:relative right-0 top-0 bottom-0 shadow-2xl md:shadow-none">
+      <!-- Outliner -->
+      <div class="h-[32%] min-h-[135px] flex flex-col border-b border-studio-border">
+        <div class="px-2.5 py-1.5 border-b border-studio-border flex items-center justify-between gap-2">
+          <div class="font-display font-bold text-sm tracking-wide flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            OUTLINER
+          </div>
+          <span id="outliner-count" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-studio-bg text-studio-muted">0 obj</span>
+        </div>
+        <div class="p-1.5 border-b border-studio-border">
+          <input id="outliner-search" type="text" placeholder="Cari objek di scene / HTML game..." class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-[11px] text-white placeholder-studio-muted focus:border-studio-accent outline-none" />
+        </div>
+        <div id="outliner-list" class="flex-1 overflow-y-auto studio-scroll p-1 space-y-0.5"></div>
+      </div>
+
+      <!-- Inspector Tabs -->
+      <div class="flex-1 min-h-0 flex flex-col">
+        <div class="grid grid-cols-4 border-b border-studio-border bg-studio-panel2 text-[11px]">
+          <button data-insp="obj" class="insp-tab py-2 font-medium text-white border-b-2 border-studio-accent">Objek</button>
+          <button data-insp="code" class="insp-tab py-2 font-medium text-sky-300 hover:text-white border-b-2 border-transparent">&lt;/&gt; Kode</button>
+          <button data-insp="world" class="insp-tab py-2 font-medium text-studio-muted hover:text-white border-b-2 border-transparent">Dunia</button>
+          <button data-insp="chunk" class="insp-tab py-2 font-medium text-studio-muted hover:text-white border-b-2 border-transparent">F3</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto studio-scroll p-2.5 flex flex-col">
+          <!-- TAB OBJEK & COLLIDER 3D EDITOR LENGKAP -->
+          <div id="insp-pane-obj" class="space-y-2.5">
+            <div id="no-sel-msg" class="py-8 text-center text-studio-muted space-y-2">
+              <p>Pilih objek di viewport 3D atau Outliner untuk mengedit posisi, <b>Collider 3D (drag langsung!)</b>, <b>Animasi</b>, dan <b>CSG Cut</b>.</p>
+            </div>
+            <div id="sel-inspector-form" class="hidden space-y-2.5">
+              <!-- Identitas -->
+              <div class="space-y-1">
+                <div class="flex items-center justify-between">
+                  <label class="text-[10px] text-studio-muted uppercase tracking-wider font-semibold">Identitas</label>
+                  <button id="p-btn-open-code-tab" class="text-[10px] text-sky-300 hover:underline font-medium">&lt;/&gt; Edit Kode / CSG</button>
+                </div>
+                <input id="p-name" type="text" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white focus:border-studio-accent outline-none" />
+                <div class="flex items-center justify-between text-[10px] text-studio-muted pt-0.5">
+                  <span id="p-type-badge" class="px-1.5 py-0.5 rounded bg-studio-panel2 border border-studio-border font-mono">house_small</span>
+                  <span id="p-chunk-badge" class="font-mono text-sky-300">Chunk #36</span>
+                </div>
+              </div>
+
+              <!-- Kontrol Animasi Bila Objek Mendukung Animasi -->
+              <div id="p-anim-box" class="hidden p-2 rounded-lg bg-violet-950/35 border border-violet-500/40 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-violet-300">✦ Kontrol Animasi</span>
+                  <span id="p-anim-state-lbl" class="text-[9px] font-mono text-emerald-300">Tertutup</span>
+                </div>
+                <button id="p-btn-toggle-anim" class="w-full py-1.5 rounded bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold">🚪 Trigger Buka / Tutup (Animasi)</button>
+              </div>
+
+              <!-- Transform -->
+              <div class="p-2 rounded-lg bg-studio-panel2 border border-studio-border space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-studio-muted">Transform</span>
+                  <button id="p-reset-xf" class="text-[10px] text-studio-accent hover:underline">Reset</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1">
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisX font-bold mr-1">X</span><input id="p-px" type="number" step="0.25" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisY font-bold mr-1">Y</span><input id="p-py" type="number" step="0.25" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisZ font-bold mr-1">Z</span><input id="p-pz" type="number" step="0.25" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                </div>
+                <div class="grid grid-cols-3 gap-1">
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisX font-bold mr-1">rX</span><input id="p-rx" type="number" step="5" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisY font-bold mr-1">rY</span><input id="p-ry" type="number" step="5" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisZ font-bold mr-1">rZ</span><input id="p-rz" type="number" step="5" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                </div>
+                <div class="grid grid-cols-3 gap-1">
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisX font-bold mr-1">sX</span><input id="p-sx" type="number" min="0.1" step="0.1" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisY font-bold mr-1">sY</span><input id="p-sy" type="number" min="0.1" step="0.1" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisZ font-bold mr-1">sZ</span><input id="p-sz" type="number" min="0.1" step="0.1" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[11px]" /></label>
+                </div>
+              </div>
+
+              <!-- Tint -->
+              <div class="p-2 rounded-lg bg-studio-panel2 border border-studio-border flex items-center justify-between gap-2">
+                <span class="text-studio-muted text-[11px]">Tint Warna Utama</span>
+                <div class="flex items-center gap-1.5">
+                  <input id="p-tint" type="color" value="#bf5639" class="w-7 h-5 rounded border border-studio-border bg-transparent cursor-pointer" />
+                  <button id="p-tint-clear" class="px-1.5 py-0.5 rounded bg-studio-bg border border-studio-border text-[9px] text-studio-muted hover:text-white">Reset</button>
+                </div>
+              </div>
+
+              <!-- EDITOR COLLIDER 3D INTERAKTIF + SUB-COLLIDERS (UNTUK PINTU TEMBUS / MULTI-BOX!) -->
+              <div class="p-2 rounded-lg bg-studio-panel2 border border-amber-500/45 space-y-2">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-amber-300">⚙ Editor Collider 3D</span>
+                  <div class="flex gap-1">
+                    <button id="p-col-edit3d" title="Tarik handle 3D langsung di viewport untuk edit ukuran & posisi collider" class="px-1.5 py-0.5 rounded bg-amber-500/25 hover:bg-amber-500/45 border border-amber-400/60 text-amber-100 text-[9px] font-bold">✎ Edit 3D</button>
+                    <button id="p-col-autofit" title="Hitung otomatis dari ukuran mesh" class="px-1.5 py-0.5 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-sky-300 text-[9px]">Auto-Fit</button>
+                  </div>
+                </div>
+
+                <!-- Pilihan Sub-Collider (Utama atau Box Tambahan untuk bingkai pintu/jendela!) -->
+                <div class="space-y-1 bg-studio-bg/60 rounded p-1.5 border border-studio-border/80">
+                  <div class="flex items-center justify-between text-[9.5px]">
+                    <span class="text-studio-muted font-semibold">Target Collider:</span>
+                    <div class="flex gap-1">
+                      <button id="p-subcol-add" class="px-1.5 py-0.5 rounded bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-200 text-[9px]">+ Box</button>
+                      <button id="p-subcol-del" class="px-1.5 py-0.5 rounded bg-red-600/25 hover:bg-red-600/45 text-red-200 text-[9px]">Hapus</button>
+                    </div>
+                  </div>
+                  <select id="p-subcol-sel" class="w-full bg-studio-panel border border-studio-border rounded px-1.5 py-1 text-[10px] text-amber-200 outline-none">
+                    <option value="-1">Collider Utama</option>
+                  </select>
+                </div>
+
+                <label class="block">
+                  <span class="text-[10px] text-studio-muted">Perilaku Fisika</span>
+                  <select id="p-col-mode" class="mt-0.5 w-full bg-studio-bg border border-studio-border rounded px-2 py-1 text-[11px] text-white outline-none focus:border-amber-400">
+                    <option value="solid_walkable">Padat &amp; Bisa Diinjak / Dilompati</option>
+                    <option value="walkable_deck">Lantai / Jembatan (Walkable Deck)</option>
+                    <option value="solid_wall">Dinding Tinggi (Blokir Penuh)</option>
+                    <option value="none">Tanpa Fisika (Tembus)</option>
+                  </select>
+                </label>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                  <label class="block">
+                    <span class="text-[10px] text-studio-muted">Bentuk</span>
+                    <select id="p-col-type" class="mt-0.5 w-full bg-studio-bg border border-studio-border rounded px-1.5 py-1 text-[11px] text-white outline-none">
+                      <option value="aabb">Kotak OBB</option>
+                      <option value="circle">Silinder / Radius</option>
+                      <option value="none">Nonaktif</option>
+                    </select>
+                  </label>
+                  <label class="block">
+                    <span class="text-[10px] text-studio-muted">Tinggi H (m)</span>
+                    <input id="p-col-h" type="number" min="0.05" max="40" step="0.05" class="mt-0.5 w-full bg-studio-bg border border-studio-border rounded px-1.5 py-1 font-mono text-[11px] text-white outline-none" />
+                  </label>
+                </div>
+
+                <!-- Offset X / Y / Z (BARU!) -->
+                <div class="text-[9px] text-studio-muted uppercase tracking-wider">Offset Posisi Relatif (m)</div>
+                <div class="grid grid-cols-3 gap-1">
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisX font-bold mr-1 text-[9px]">oX</span><input id="p-col-ox" type="number" step="0.1" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[10px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisY font-bold mr-1 text-[9px]">oY</span><input id="p-col-oy" type="number" step="0.1" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[10px]" /></label>
+                  <label class="flex items-center bg-studio-bg border border-studio-border rounded px-1"><span class="text-studio-axisZ font-bold mr-1 text-[9px]">oZ</span><input id="p-col-oz" type="number" step="0.1" class="w-full bg-transparent py-0.5 text-white outline-none font-mono text-[10px]" /></label>
+                </div>
+
+                <div class="grid grid-cols-3 gap-1">
+                  <label class="block"><span class="text-[9px] text-studio-muted">Half W (X)</span><input id="p-col-hw" type="number" min="0.08" step="0.1" class="w-full bg-studio-bg border border-studio-border rounded px-1 py-0.5 font-mono text-[10px] text-white outline-none" /></label>
+                  <label class="block"><span class="text-[9px] text-studio-muted">Half D (Z)</span><input id="p-col-hd" type="number" min="0.08" step="0.1" class="w-full bg-studio-bg border border-studio-border rounded px-1 py-0.5 font-mono text-[10px] text-white outline-none" /></label>
+                  <label class="block"><span class="text-[9px] text-studio-muted">Step-Up</span><input id="p-col-step" type="number" min="0" max="4" step="0.05" class="w-full bg-studio-bg border border-studio-border rounded px-1 py-0.5 font-mono text-[10px] text-white outline-none" /></label>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1 text-[10px]">
+                  <label class="flex items-center gap-1 cursor-pointer"><input id="p-col-ramp" type="checkbox" class="accent-emerald-400" /><span>Tanjakan Deck</span></label>
+                  <label class="flex items-center gap-1 cursor-pointer"><input id="p-col-rail" type="checkbox" class="accent-amber-400" /><span>Pagar Samping</span></label>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1">
+                  <button data-cpre="bench" class="col-pre-btn py-1 rounded bg-studio-bg hover:bg-amber-500/25 border border-studio-border text-[9px] text-amber-200">Preset Bangku</button>
+                  <button data-cpre="bridge" class="col-pre-btn py-1 rounded bg-studio-bg hover:bg-emerald-500/25 border border-studio-border text-[9px] text-emerald-200">Preset Jembatan</button>
+                  <button data-cpre="doorframe" class="col-pre-btn py-1 rounded bg-studio-bg hover:bg-violet-500/25 border border-studio-border text-[9px] text-violet-200">Preset Pintu Tembus</button>
+                  <button data-cpre="wall" class="col-pre-btn py-1 rounded bg-studio-bg hover:bg-sky-500/25 border border-studio-border text-[9px] text-sky-200">Preset Tembok</button>
+                </div>
+                <div id="p-col-dims" class="text-[9.5px] font-mono text-studio-muted bg-studio-bg/70 rounded px-2 py-1 leading-snug">—</div>
+              </div>
+
+              <!-- Properti Khusus Game (NPC / Monster Spawner) -->
+              <div id="p-game-meta" class="hidden p-2 rounded-lg bg-studio-panel2 border border-studio-border space-y-2">
+                <div class="text-[10px] uppercase tracking-wider font-semibold text-amber-300">Data Game Valoria</div>
+                <div id="p-meta-fields" class="space-y-1.5"></div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-1.5 pt-1">
+                <button id="p-btn-ground" class="py-1.5 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-medium">Tempel Tanah</button>
+                <button id="p-btn-dup" class="py-1.5 rounded bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 font-medium">Duplikat</button>
+                <button id="p-btn-lock" class="py-1.5 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Kunci / Buka</button>
+                <button id="p-btn-del" class="py-1.5 rounded bg-red-600/20 hover:bg-red-600/30 border border-red-500/40 text-red-300 font-medium">Hapus Objek</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB </> KODE ASET LIVE -->
+          <div id="insp-pane-code" class="hidden flex-1 min-h-0 flex flex-col gap-2">
+            <div id="live-code-empty" class="py-8 text-center text-studio-muted space-y-2">
+              <div class="text-2xl opacity-50">&lt;/&gt;</div>
+              <p>Pilih aset di map untuk mengedit <b>kode Three.js, CSG Cut, dan Animasi secara realtime</b>.</p>
+            </div>
+            <div id="live-code-wrap" class="hidden flex-1 min-h-0 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-1">
+                <div class="min-w-0">
+                  <div id="lc-asset-title" class="font-semibold text-white text-[11px] truncate">—</div>
+                  <div id="lc-asset-id" class="font-mono text-[9px] text-sky-300 truncate">—</div>
+                </div>
+                <button id="lc-btn-popout" class="px-2 py-0.5 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border text-[9px] text-amber-200 shrink-0">⤢ CSG &amp; Anim</button>
+              </div>
+
+              <div class="flex items-center justify-between gap-1 text-[10px] bg-studio-panel2 border border-studio-border rounded px-2 py-1">
+                <select id="lc-scope" class="bg-studio-bg border border-studio-border rounded px-1 py-0.5 text-[10px] text-white outline-none">
+                  <option value="single">Hanya Objek Ini</option>
+                  <option value="global">Semua Tipe Ini</option>
+                </select>
+                <label class="flex items-center gap-1 cursor-pointer text-emerald-300">
+                  <input id="lc-auto-live" type="checkbox" checked class="accent-emerald-400" />
+                  <span>Live Auto</span>
+                </label>
+              </div>
+
+              <div class="text-[9px] font-mono text-studio-muted bg-[#0e1116] px-2 py-0.5 rounded-t border border-b-0 border-studio-border">
+                function(THREE, ctx, c1, c2) { // ctx.cutOpening, ctx.subtract, ctx.onAnim
+              </div>
+              <textarea id="lc-textarea" spellcheck="false" class="code-area flex-1 min-h-[210px] w-full bg-[#090b0f] border border-studio-border p-2 font-mono text-[10.5px] text-emerald-200 outline-none focus:border-sky-400 resize-none studio-scroll"></textarea>
+              <div class="text-[9px] font-mono text-studio-muted bg-[#0e1116] px-2 py-0.5 rounded-b border border-t-0 border-studio-border -mt-1.5">
+                } // return group atau { group, animate }
+              </div>
+
+              <div id="lc-status" class="px-2 py-1 rounded text-[10px] font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 break-words">
+                ✓ Siap — edit kode untuk langsung melihat perubahan 3D.
+              </div>
+
+              <div class="grid grid-cols-2 gap-1.5">
+                <button id="lc-btn-apply" class="py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-semibold">▶ Terapkan Live</button>
+                <button id="lc-btn-reset" class="py-1.5 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border text-studio-muted hover:text-white text-[10px]">↺ Reset Default</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB DUNIA, PENCAHAYAAN, UKURAN MAP REALTIME & LAYER AIR -->
+          <div id="insp-pane-world" class="hidden space-y-2.5">
+            <!-- Pencahayaan -->
+            <div class="p-2 rounded-lg bg-studio-panel2 border border-amber-500/40 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-amber-300">☀ Pencahayaan &amp; Exposure</span>
+                <button id="btn-w-reset-light" class="text-[9px] text-sky-300 hover:underline">Reset Nyaman</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1">
+                <button data-sky="day" class="sky-btn py-1 rounded bg-studio-accent text-white font-medium text-[10px]">Siang Nyaman</button>
+                <button data-sky="sunset" class="sky-btn py-1 rounded bg-studio-bg border border-studio-border text-studio-muted hover:text-white text-[10px]">Senja Emas</button>
+                <button data-sky="night" class="sky-btn py-1 rounded bg-studio-bg border border-studio-border text-studio-muted hover:text-white text-[10px]">Malam Bulan</button>
+                <button data-sky="studio" class="sky-btn py-1 rounded bg-studio-bg border border-studio-border text-studio-muted hover:text-white text-[10px]">Studio Gelap</button>
+              </div>
+              <div class="space-y-1.5 text-[10px]">
+                <div class="flex items-center gap-2"><span class="text-studio-muted w-20">Brightness</span><input id="w-exposure" type="range" min="0.45" max="1.45" step="0.02" value="0.82" class="studio-range flex-1" /><span id="w-exposure-lbl" class="font-mono w-9 text-right">0.82</span></div>
+                <div class="flex items-center gap-2"><span class="text-studio-muted w-20">Matahari</span><input id="w-sun-int" type="range" min="0.2" max="1.6" step="0.05" value="0.72" class="studio-range flex-1" /><span id="w-sun-lbl" class="font-mono w-9 text-right">0.72</span></div>
+                <div class="flex items-center gap-2"><span class="text-studio-muted w-20">Ambient</span><input id="w-hemi-int" type="range" min="0.2" max="1.2" step="0.05" value="0.56" class="studio-range flex-1" /><span id="w-hemi-lbl" class="font-mono w-9 text-right">0.56</span></div>
+                <div class="flex items-center gap-2"><span class="text-studio-muted w-20">Kabut Fog</span><input id="w-fog" type="range" min="0" max="0.015" step="0.0005" value="0.0042" class="studio-range flex-1" /><span id="w-fog-lbl" class="font-mono w-9 text-right">0.004</span></div>
+              </div>
+            </div>
+
+            <!-- PELEBARAN UKURAN MAP REALTIME (FIXED!) -->
+            <div class="p-2 rounded-lg bg-studio-panel2 border border-emerald-500/40 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-emerald-300">📐 Ukuran Map Realtime</span>
+                <span id="w-cur-size-badge" class="font-mono text-[9.5px] text-white">192×192m</span>
+              </div>
+              <input id="w-name" type="text" value="Desa Valoria" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white outline-none" />
+              <div class="grid grid-cols-2 gap-2">
+                <label class="block"><span class="text-[10px] text-studio-muted">Lebar X (m)</span><input id="w-resize-w" type="number" min="64" max="640" step="8" value="192" class="w-full px-1.5 py-1 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+                <label class="block"><span class="text-[10px] text-studio-muted">Dalam Z (m)</span><input id="w-resize-d" type="number" min="64" max="640" step="8" value="192" class="w-full px-1.5 py-1 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+              </div>
+              <div class="grid grid-cols-3 gap-1">
+                <button data-msize="128" class="msize-pre-btn py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[9px]">128m</button>
+                <button data-msize="256" class="msize-pre-btn py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[9px]">256m</button>
+                <button data-msize="384" class="msize-pre-btn py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[9px]">384m</button>
+              </div>
+              <select id="w-resize-mode" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-[10px] text-white outline-none">
+                <option value="extend">Extend (Perlebar luar, objek &amp; bentuk tetap)</option>
+                <option value="scale">Scale (Skalakan seluruh layout &amp; posisi)</option>
+              </select>
+              <label class="flex items-center gap-1.5 text-[10px] text-emerald-200 cursor-pointer">
+                <input id="w-resize-live" type="checkbox" checked class="accent-emerald-400" />
+                <span>Update otomatis secara realtime</span>
+              </label>
+              <button id="btn-w-resize-apply" class="w-full py-1.5 rounded bg-emerald-600/35 hover:bg-emerald-600/55 border border-emerald-400/60 text-emerald-100 text-[10px] font-semibold">✓ Terapkan Ukuran Map</button>
+            </div>
+
+            <!-- Layer Air / Laut Global TERPISAH -->
+            <div class="p-2 rounded-lg bg-studio-panel2 border border-sky-500/40 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-sky-300">🌊 Layer Air / Laut Global</span>
+                <label class="flex items-center gap-1.5 text-[10px] cursor-pointer text-white">
+                  <input id="w-water-on" type="checkbox" class="accent-sky-400" />
+                  <span>Aktifkan</span>
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="block"><span class="text-[10px] text-studio-muted">Tinggi Air Y (m)</span><input id="w-water-y" type="number" min="-25" max="15" step="0.2" value="-4.5" class="w-full px-1.5 py-1 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+                <label class="block"><span class="text-[10px] text-studio-muted">Far Cull (m)</span><input id="w-cull" type="number" min="40" max="300" step="5" value="95" class="w-full px-1.5 py-1 rounded bg-studio-bg border border-studio-border font-mono text-white text-[11px]" /></label>
+              </div>
+              <div class="grid grid-cols-2 gap-1 text-[10px]">
+                <label class="flex items-center justify-between bg-studio-bg px-2 py-1 rounded border border-studio-border"><span>Warna Air</span><input id="w-water-col" type="color" value="#2b7cb3" class="w-5 h-4 bg-transparent border-0 cursor-pointer" /></label>
+                <button id="btn-w-water-dip" class="rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-sky-300 text-[9.5px]">Turunkan (-4.5m)</button>
+              </div>
+              <p class="text-[9.5px] text-studio-muted">Memisahkan air laut global dari sungai lokal sehingga Anda bebas menggali lembah/lubang kering!</p>
+            </div>
+
+            <!-- Safe Zone -->
+            <div class="p-2 rounded-lg bg-studio-panel2 border border-studio-border space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-emerald-400">Safe Zone</span>
+                <span id="w-sz-mode-badge" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">CIRCLE</span>
+              </div>
+              <input id="w-sz-name" type="text" value="Pasar Desa Valoria" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white outline-none" />
+              <div id="w-sz-circle-fields" class="grid grid-cols-3 gap-1">
+                <label class="block"><span class="text-[10px] text-studio-muted">X</span><input id="w-sz-x" type="number" step="1" value="0" class="w-full px-1.5 py-1 rounded bg-studio-bg border border-studio-border font-mono text-white" /></label>
+                <label class="block"><span class="text-[10px] text-studio-muted">Z</span><input id="w-sz-z" type="number" step="1" value="0" class="w-full px-1.5 py-1 rounded bg-studio-bg border border-studio-border font-mono text-white" /></label>
+                <label class="block"><span class="text-[10px] text-studio-muted">R</span><input id="w-sz-r" type="number" min="5" max="200" step="1" value="34" class="w-full px-1.5 py-1 rounded bg-studio-bg border border-studio-border font-mono text-white" /></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB CHUNK / F3 ANALYZER -->
+          <div id="insp-pane-chunk" class="hidden space-y-2.5">
+            <div class="p-2.5 rounded-lg bg-[#0d0e11] border border-studio-border space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-display font-bold text-xs tracking-wider text-amber-300">DEBUG CHUNK 8×8</span>
+                <span id="dbg-chunks" class="font-mono text-[11px] text-emerald-400">0 / 64</span>
+              </div>
+              <div class="flex justify-center">
+                <canvas id="chunk-minimap-canvas" width="160" height="160" class="w-36 h-36 rounded border border-studio-border bg-[#1a1815]"></canvas>
+              </div>
+            </div>
+            <div class="p-2 rounded-lg bg-studio-panel2 border border-studio-border font-mono text-[10px] space-y-1">
+              <div class="flex justify-between"><span class="text-studio-muted">Objek Rendered</span><span id="dbg-rendered" class="text-white">0</span></div>
+              <div class="flex justify-between"><span class="text-studio-muted">Total Collider 3D</span><span id="dbg-cols" class="text-amber-300">0</span></div>
+              <div class="flex justify-between"><span class="text-studio-muted">Walkable Decks</span><span id="dbg-decks" class="text-emerald-400">0</span></div>
+              <div class="flex justify-between"><span class="text-studio-muted">Objek Beranimasi</span><span id="dbg-anims" class="text-violet-300">0</span></div>
+              <div class="flex justify-between"><span class="text-studio-muted">Lobang Terrain</span><span id="dbg-holes" class="text-orange-300">0</span></div>
+              <div class="flex justify-between"><span class="text-studio-muted">Triangles</span><span id="dbg-tris" class="text-sky-300">0</span></div>
+            </div>
+            <div class="p-2 rounded-lg bg-studio-panel2 border border-studio-border space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-studio-muted">Validasi Peta</span>
+                <button id="btn-run-check" class="text-[10px] text-sky-400 hover:underline">Cek Ulang</button>
+              </div>
+              <div id="mini-validator-list" class="space-y-1 text-[10px]"></div>
+              <button id="btn-quick-autofix" class="w-full py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-[10px] font-medium">Auto-Fix Otomatis</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ===================== FOOTER STATUS BAR ===================== -->
+  <footer class="h-6 shrink-0 bg-[#0f1014] border-t border-studio-border px-2.5 flex items-center justify-between text-[10px] text-studio-muted z-30">
+    <div class="truncate" id="status-hint">Icon 3D • Drag Handle Collider 3D • Lubang/Terowongan Gunung • CSG Boolean Cut &amp; Animasi • Map Resize Realtime</div>
+    <div class="flex items-center gap-3 shrink-0 font-mono">
+      <span id="status-mode" class="text-sky-300">STUDIO</span>
+      <span id="status-objs">0 obj</span>
+      <span id="status-save" class="text-emerald-400">● Siap</span>
+    </div>
+  </footer>
+
+  <!-- ===================== MODAL FULLSCREEN TEST GAME HTML ===================== -->
+  <div id="modal-play-html" class="hidden fixed inset-0 z-[90] bg-black flex flex-col">
+    <iframe id="play-html-iframe" class="flex-1 w-full h-full border-0"></iframe>
+    <button id="btn-stop-play-html" class="fixed top-2 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-studio-accent hover:bg-studio-accentHover text-white font-semibold shadow-2xl border border-white/20 text-xs">
+      ✕ Kembali ke Studio
+    </button>
+  </div>
+
+  <!-- ===================== MODAL: EXPORT ===================== -->
+  <div id="modal-export" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+    <div class="w-full max-w-4xl max-h-[92vh] bg-studio-panel border border-studio-border rounded-xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-studio-border flex items-center justify-between bg-studio-panel2">
+        <div>
+          <h2 class="font-display font-bold text-lg tracking-wide text-white flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-studio-accent"></span>
+            EXPORT MAP &amp; GAME HTML
+          </h2>
+          <p class="text-[11px] text-studio-muted">Export lengkap termasuk CSG Boolean Cut, Animasi Pintu [E], Sub-Colliders, Sungai &amp; Lubang Terowongan!</p>
+        </div>
+        <button data-close="modal-export" class="p-1.5 rounded hover:bg-studio-hover text-studio-muted hover:text-white">✕</button>
+      </div>
+      <div class="px-4 pt-2 border-b border-studio-border flex items-center gap-1 bg-studio-bg/60 overflow-x-auto">
+        <button data-exptab="html" class="exp-tab px-3 py-2 font-medium text-white border-b-2 border-studio-accent whitespace-nowrap">Export Langsung HTML</button>
+        <button data-exptab="js" class="exp-tab px-3 py-2 font-medium text-studio-muted hover:text-white border-b-2 border-transparent whitespace-nowrap">Patch JS</button>
+        <button data-exptab="json" class="exp-tab px-3 py-2 font-medium text-studio-muted hover:text-white border-b-2 border-transparent whitespace-nowrap">Data JSON</button>
+        <button data-exptab="check" class="exp-tab px-3 py-2 font-medium text-studio-muted hover:text-white border-b-2 border-transparent whitespace-nowrap">Cek Validasi</button>
+      </div>
+      <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+        <div class="w-full md:w-64 shrink-0 border-b md:border-b-0 md:border-r border-studio-border p-3 space-y-3 overflow-y-auto studio-scroll bg-studio-panel">
+          <div class="p-2 rounded bg-emerald-500/10 border border-emerald-500/30 text-[10px] text-emerald-200 leading-snug" id="exp-source-info">
+            Export HTML membuat <b>Game Standalone</b> lengkap dengan mesin CSG Boolean, animasi buka pintu [E], lubang gunung &amp; collider 3D!
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer"><input id="exp-opt-minify" type="checkbox" class="accent-studio-accent" /><span>Minify JSON</span></label>
+          <button id="btn-exp-refresh" class="w-full py-1.5 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border font-medium">Generate Ulang</button>
+        </div>
+        <div class="flex-1 min-w-0 flex flex-col bg-[#0d0f13] overflow-hidden">
+          <div id="exp-pane-code" class="flex-1 min-h-0 flex flex-col p-3 gap-2">
+            <div class="flex items-center justify-between text-[11px]">
+              <span id="exp-stats-badge" class="font-mono text-emerald-400">Ukuran: — KB</span>
+            </div>
+            <textarea id="exp-output" readonly class="code-area flex-1 w-full bg-[#090b0e] border border-studio-border rounded-lg p-3 font-mono text-[11px] text-emerald-200/95 resize-none outline-none studio-scroll"></textarea>
+          </div>
+          <div id="exp-pane-check" class="hidden flex-1 overflow-y-auto studio-scroll p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-display font-bold text-sm text-white">Hasil Validasi Peta</h3>
+              <button id="btn-exp-autofix" class="px-2.5 py-1 rounded bg-emerald-600/25 border border-emerald-500/40 text-emerald-300 text-[11px]">Auto-Fix Semua</button>
+            </div>
+            <div id="exp-validator-body" class="space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+      </div>
+      <div class="px-4 py-2.5 border-t border-studio-border bg-studio-panel2 flex flex-wrap items-center justify-between gap-2">
+        <button id="btn-exp-download-vmap" class="px-3 py-1.5 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-white">Simpan Proyek (.json)</button>
+        <div class="flex items-center gap-2">
+          <button id="btn-exp-copy" class="px-3.5 py-1.5 rounded bg-studio-hover hover:bg-studio-border text-white font-medium">Copy</button>
+          <button id="btn-exp-download" class="px-4 py-1.5 rounded bg-studio-accent hover:bg-studio-accentHover text-white font-semibold">Download File</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: BUAT PRIMITIF / IMPORT GLB ===================== -->
+  <div id="modal-custom-asset" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+    <div class="w-full max-w-md bg-studio-panel border border-studio-border rounded-xl shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-studio-border bg-studio-panel2 flex justify-between items-center">
+        <h3 class="font-display font-bold text-base">Tambah Aset Custom / Import GLB</h3>
+        <button data-close="modal-custom-asset" class="p-1 text-studio-muted hover:text-white">✕</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div class="space-y-2">
+          <div class="text-[11px] font-semibold text-white">1. Buat Primitif 3D</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button data-prim="box" class="prim-btn py-2 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Kubus</button>
+            <button data-prim="cyl" class="prim-btn py-2 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Silinder</button>
+            <button data-prim="cone" class="prim-btn py-2 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Kerucut</button>
+            <button data-prim="sphere" class="prim-btn py-2 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Bola</button>
+            <button data-prim="arch" class="prim-btn py-2 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Cincin</button>
+            <button data-prim="floor" class="prim-btn py-2 rounded bg-studio-panel2 hover:bg-studio-hover border border-studio-border">Lantai Deck</button>
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <input id="cust-name" type="text" value="Blok Custom" class="flex-1 px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-white" />
+            <input id="cust-color" type="color" value="#60a5fa" class="w-9 h-8 rounded bg-transparent border border-studio-border cursor-pointer" />
+          </div>
+        </div>
+        <div class="pt-3 border-t border-studio-border space-y-2">
+          <div class="text-[11px] font-semibold text-white">2. Import Model Lokal (.GLB / .GLTF)</div>
+          <input id="inp-glb-file" type="file" accept=".glb,.gltf" class="w-full text-[11px] text-studio-muted file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-studio-accent file:text-white file:cursor-pointer" />
+        </div>
+        <button id="btn-launch-code-editor" class="w-full py-2 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold">&lt;/&gt; Buka Editor Kode, CSG Cut &amp; Animasi</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-texture" class="hidden" style="position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.65);overflow:auto">
+    <div class="mx-auto mt-12 w-80 max-w-[94vw] p-3 space-y-2 rounded-lg bg-studio-panel border border-studio-border">
+      <div class="font-semibold text-white">Upload Tekstur Kuas</div>
+      <p class="text-[10px] text-studio-muted">Rekomendasi: rasio 1:1 (kotak), seamless/tileable, 256×256 px (hemat HP) atau 512×512 px (tajam), format WebP/JPG (PNG jika transparan).</p>
+      <input id="tex-file" type="file" accept="image/png,image/jpeg,image/webp" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white" />
+      <input id="tex-name" maxlength="24" placeholder="Nama tampilan" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white" />
+      <div class="text-[10px] font-mono text-studio-muted">ID: <span id="tex-slug">custom_tekstur</span></div>
+      <select id="tex-cat" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white"><option value="alam">Alam / Bioma</option><option value="jalan">Jalan</option><option value="struktur">Struktur / Lantai</option></select>
+      <select id="tex-size" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white"><option value="256">256×256</option><option value="512">512×512</option></select>
+      <label class="block text-[10px]">Skala tile default (m)<input id="tex-tile" type="number" min="1" max="32" step="0.5" value="4" class="w-full px-2 py-1 rounded bg-studio-bg border border-studio-border text-white" /></label>
+      <div class="flex gap-2 justify-end"><button id="tex-cancel" class="px-3 py-1 rounded border border-studio-border">Batal</button><button id="tex-save" class="px-3 py-1 rounded bg-studio-accent text-white">Simpan</button></div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: IMPORT PROYEK ===================== -->
+  <div id="modal-import" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+    <div class="w-full max-w-lg bg-studio-panel border border-studio-border rounded-xl shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-studio-border bg-studio-panel2 flex justify-between items-center">
+        <h3 class="font-display font-bold text-base">Import Proyek (.json / .vmap.json)</h3>
+        <button data-close="modal-import" class="p-1 text-studio-muted hover:text-white">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <input id="inp-import-file" type="file" accept=".json,.vmap" class="w-full text-xs text-studio-muted file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-sky-600 file:text-white file:cursor-pointer" />
+        <textarea id="inp-import-text" rows="8" placeholder="Atau paste isi JSON di sini..." class="w-full bg-studio-bg border border-studio-border rounded-lg p-2.5 font-mono text-[11px] text-white outline-none studio-scroll"></textarea>
+        <div class="flex justify-end gap-2">
+          <button data-close="modal-import" class="px-3 py-1.5 rounded bg-studio-panel2 border border-studio-border">Batal</button>
+          <button id="btn-do-import" class="px-4 py-1.5 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold">Muat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: PINTASAN ===================== -->
+  <div id="modal-shortcuts" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+    <div class="w-full max-w-md bg-studio-panel border border-studio-border rounded-xl shadow-2xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-studio-border bg-studio-panel2 flex justify-between items-center">
+        <h3 class="font-display font-bold text-base">Pintasan Studio</h3>
+        <button data-close="modal-shortcuts" class="p-1 text-studio-muted hover:text-white">✕</button>
+      </div>
+      <div class="p-4 grid grid-cols-2 gap-y-2 gap-x-4 text-xs">
+        <div class="text-studio-muted">Orbit / Pan / Zoom</div><div class="font-mono text-white">LMB / RMB / Scroll</div>
+        <div class="text-studio-muted">Box Select</div><div class="font-mono text-amber-300">Ctrl+Drag / B</div>
+        <div class="text-studio-muted">Duplikat</div><div class="font-mono text-amber-300">Ctrl+D</div>
+        <div class="text-studio-muted">Geser / Putar / Skala</div><div class="font-mono text-studio-accent">G / R / S</div>
+        <div class="text-studio-muted">Test Walk Lompat</div><div class="font-mono text-emerald-300">WASD + Spasi + Shift</div>
+        <div class="text-studio-muted">Buka / Tutup Pintu</div><div class="font-mono text-violet-300">E (Saat dekat pintu)</div>
+        <div class="text-studio-muted">Tempel Tanah / Fokus</div><div class="font-mono text-white">End / F</div>
+        <div class="text-studio-muted">Top-Down Ortho</div><div class="font-mono text-sky-300">5</div>
+        <div class="text-studio-muted">Undo / Redo</div><div class="font-mono text-white">Ctrl+Z / Ctrl+Y</div>
+        <div class="text-studio-muted">Export Cepat</div><div class="font-mono text-white">Ctrl+E</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL KONFIRMASI (NO confirm()!) ===================== -->
+  <div id="modal-confirm" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-[95] flex items-center justify-center p-3">
+    <div class="w-full max-w-sm bg-studio-panel border border-studio-border rounded-xl shadow-2xl p-4 space-y-3">
+      <h3 id="confirm-title" class="font-display font-bold text-base text-white">Konfirmasi</h3>
+      <p id="confirm-msg" class="text-xs text-studio-muted leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="confirm-cancel" class="px-3 py-1.5 rounded bg-studio-panel2 border border-studio-border text-white">Batal</button>
+        <button id="confirm-ok" class="px-4 py-1.5 rounded bg-studio-accent text-white font-semibold">Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-8 right-3 z-[98] flex flex-col gap-1.5 pointer-events-none"></div>
+
+  <!-- ===================== SCRIPT UTAMA STUDIO ===================== -->

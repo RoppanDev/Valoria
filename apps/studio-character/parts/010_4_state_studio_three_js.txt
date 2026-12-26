@@ -1,0 +1,148 @@
+    // =========================================================================
+    // 4. STATE STUDIO & THREE.JS VIEWPORT
+    // =========================================================================
+    // Kunci baru: simpanan karakter kotak lama tidak dipakai dan tidak ditimpa
+    const STORE_KEY = 'valoria_char_studio_lite_chmp01';
+    let d, bp, build, model;
+    let anim = 'idle', animT = 0, elapsed = 0, playing = false, scrubbing = false;
+    let simState = {};
+    let part = 'weapon';
+    let activeSlot = 'weapon';
+    let leftTab = 'assets';
+    let rightTab = 'Objek';
+    let studioMode = 'layout';
+    let filterSlot = 'all';
+    let searchQuery = '';
+    let activeLayerIdx = 0;
+    let autoApplyCode = true;
+    let wireframeOn = false;
+    let floorOn = true;
+    let outlinerFolded = false;
+    let focusTargetSlot = 'model';
+    let focusModeKind = 'model';
+    let hist = [], redoStack = [];
+    let isDirty = false;
+    const thumbs = new Map();
+
+    // Scene setup
+    const vpWrap = $('#viewport-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    vpWrap.prepend(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(38, 1, 0.05, 80);
+
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95);
+    const sunLight = new THREE.DirectionalLight(0xfff4e0, 0.95);
+    sunLight.position.set(2.5, 4.8, 3.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 0.5;
+    sunLight.shadow.camera.far = 16;
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.42);
+    rimLight.position.set(-2.6, 2.4, -3.0);
+    scene.add(hemiLight, sunLight, rimLight);
+
+    // Lantai Blueprint radial + Grid
+    const floorGeo = new THREE.CircleGeometry(4.2, 64);
+    const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.05 });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
+
+    const gridHelper = new THREE.GridHelper(10, 20, 0x2a4564, 0x172436);
+    gridHelper.position.y = -0.004;
+    scene.add(gridHelper);
+
+    // Dummy musuh
+    const foe = new THREE.Group();
+    const foeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.38, 10), new THREE.MeshStandardMaterial({ color: 0x8a5a44, roughness: 0.85, flatShading: true }));
+    foeBody.position.y = 0.69; foeBody.castShadow = true;
+    const foeHead = new THREE.Mesh(new THREE.DodecahedronGeometry(0.18, 0), new THREE.MeshStandardMaterial({ color: 0xa47152, roughness: 0.85, flatShading: true }));
+    foeHead.position.y = 1.56; foeHead.castShadow = true;
+    const foeRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.38, 24), new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+    foeRing.rotation.x = -Math.PI / 2; foeRing.position.y = 0.015;
+    foe.add(foeBody, foeHead, foeRing);
+    foe.position.set(0, 0, 1.48);
+    foe.visible = false;
+    scene.add(foe);
+    let foeShake = 0;
+
+    // Gizmo TransformControls
+    const gz = new THREE.TransformControls(cam, renderer.domElement);
+    gz.setSpace('local');
+    gz.setSize(0.78);
+    scene.add(gz);
+
+    let orbit = { a: 0.42, b: 0.16, r: 3.85, ty: 0.94 };
+    let dragState = null, isGizmoDrag = false, activeTool = 'translate';
+
+    // Buat texture lantai Blueprint secara lokal untuk tema viewport
+    function makeViewportFloorTex(theme) {
+      const c = document.createElement('canvas');
+      c.width = 1024; c.height = 1024;
+      const ctx = c.getContext('2d');
+      const cx = 512, cy = 512;
+      const dark = theme === 'blueprint' || theme === 'studio';
+      ctx.fillStyle = theme === 'blueprint' ? '#0b1828' : (theme === 'studio' ? '#141923' : (theme === 'sunset' ? '#2c1f24' : '#cbd5e1'));
+      ctx.fillRect(0, 0, 1024, 1024);
+      const lineC = theme === 'blueprint' ? '56, 189, 248' : (theme === 'sunset' ? '251, 191, 36' : (dark ? '148, 163, 184' : '51, 65, 85'));
+      ctx.strokeStyle = `rgba(${lineC}, ${dark ? 0.14 : 0.16})`;
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i <= 1024; i += 32) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+      }
+      [180, 320, 440, 492].forEach((r, idx) => {
+        ctx.strokeStyle = `rgba(${lineC}, ${idx === 3 ? 0.65 : 0.3})`;
+        ctx.lineWidth = idx === 3 ? 4 : 2;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+      });
+      for (let dg = 0; dg < 360; dg += 15) {
+        const rad = dg * Math.PI / 180;
+        const r1 = dg % 45 === 0 ? 454 : 474;
+        ctx.strokeStyle = `rgba(${lineC}, ${dg % 90 === 0 ? 0.78 : 0.32})`;
+        ctx.lineWidth = dg % 90 === 0 ? 3 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(rad) * r1, cy + Math.sin(rad) * r1);
+        ctx.lineTo(cx + Math.cos(rad) * 492, cy + Math.sin(rad) * 492);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(${lineC}, 0.8)`;
+      ctx.font = 'bold 26px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('FRONT (+Z)', cx, cy + 432);
+      ctx.fillText('BACK (-Z)', cx, cy - 410);
+      const tex = new THREE.CanvasTexture(c);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    function applyViewportTheme(name) {
+      const themes = {
+        blueprint: { bg: 0x0a1322, hemiTop: 0xdbeafe, hemiBot: 0x172554, hemiI: 0.92, sun: 0xfff7ed, sunI: 0.95, rim: 0x38bdf8, rimI: 0.5 },
+        studio: { bg: 0x181c24, hemiTop: 0xf1f5f9, hemiBot: 0x1e293b, hemiI: 1.05, sun: 0xffffff, sunI: 0.95, rim: 0x94a3b8, rimI: 0.4 },
+        sunset: { bg: 0x20141c, hemiTop: 0xfde68a, hemiBot: 0x3b1d2e, hemiI: 0.82, sun: 0xfdba74, sunI: 1.25, rim: 0xf472b6, rimI: 0.55 },
+        bright: { bg: 0xdbe3ee, hemiTop: 0xffffff, hemiBot: 0x94a3b8, hemiI: 1.15, sun: 0xfff8eb, sunI: 1.0, rim: 0x60a5fa, rimI: 0.25 }
+      };
+      const t = themes[name] || themes.blueprint;
+      scene.background = new THREE.Color(t.bg);
+      scene.fog = new THREE.FogExp2(t.bg, name === 'bright' ? 0.025 : 0.042);
+      hemiLight.color.setHex(t.hemiTop);
+      hemiLight.groundColor.setHex(t.hemiBot);
+      hemiLight.intensity = t.hemiI;
+      sunLight.color.setHex(t.sun);
+      sunLight.intensity = t.sunI;
+      rimLight.color.setHex(t.rim);
+      rimLight.intensity = t.rimI;
+      if (floorMat.map) floorMat.map.dispose();
+      floorMat.map = makeViewportFloorTex(name);
+      floorMat.needsUpdate = true;
+      gridHelper.visible = floorOn;
+      floorMesh.visible = floorOn;
+    }
+

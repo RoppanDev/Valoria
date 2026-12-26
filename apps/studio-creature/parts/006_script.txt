@@ -1,0 +1,202 @@
+<script>
+// ===== Sumber model & animasi hewan bawaan (dijalankan lewat ctx) =====
+const ANIMALS = {};
+ANIMALS.horse = { name: 'Kuda', cat: 'tunggangan', zoom: 5.2, lookY: 1.15, ride: { can: true, x: 0, y: 0.30, z: -0.02 }, model:
+`// Kuda. ctx.part(nama, induk, x,y,z) = sendi. ctx.box/ball/cone/cyl(induk, ukuran..., warna, x,y,z, rx,ry,rz)
+const coat = '#8a5a34', dark = '#2e1d12', light = '#d9c3a0';
+const body = ctx.part('body', model, 0, 1.15, 0);
+ctx.ball(body, 0.34, coat, 0, 0, 0.02).scale.set(0.95, 0.95, 1.85);
+ctx.ball(body, 0.33, coat, 0, 0.02, 0.38);
+ctx.ball(body, 0.34, coat, 0, 0.03, -0.36);
+// pelana
+ctx.box(body, 0.46, 0.07, 0.5, '#7a2f22', 0, 0.31, -0.02);
+ctx.box(body, 0.66, 0.34, 0.3, '#5a2218', 0, 0.12, -0.02);
+ctx.box(body, 0.3, 0.12, 0.08, '#4a1c14', 0, 0.37, 0.24);
+const neck = ctx.part('neck', body, 0, 0.14, 0.55);
+ctx.cyl(neck, 0.13, 0.22, 0.66, coat, 0, 0.26, 0.14, 0.55);
+ctx.box(neck, 0.07, 0.62, 0.14, dark, 0, 0.34, -0.01, 0.55);
+const head = ctx.part('head', neck, 0, 0.55, 0.33);
+ctx.box(head, 0.24, 0.26, 0.3, coat, 0, 0.02, 0.04);
+ctx.box(head, 0.17, 0.18, 0.3, coat, 0, -0.04, 0.3, 0.15);
+ctx.box(head, 0.18, 0.15, 0.1, light, 0, -0.07, 0.44, 0.15);
+[-1, 1].forEach(s => {
+  ctx.cone(head, 0.05, 0.17, coat, s * 0.08, 0.22, -0.04);
+  ctx.ball(head, 0.028, '#110c08', s * 0.125, 0.06, 0.12);
+});
+ctx.box(head, 0.1, 0.06, 0.22, dark, 0, 0.17, 0.05);
+const tail = ctx.part('tail', body, 0, 0.16, -0.66);
+ctx.cone(tail, 0.13, 0.72, dark, 0, -0.3, -0.12, Math.PI + 0.35);
+[['FL', -1, 0.42], ['FR', 1, 0.42], ['BL', -1, -0.42], ['BR', 1, -0.42]].forEach(([n, s, z]) => {
+  const leg = ctx.part('leg' + n, model, s * 0.2, 1.05, z);
+  ctx.cyl(leg, 0.11, 0.075, 0.52, coat, 0, -0.22, 0);
+  const shin = ctx.part('shin' + n, leg, 0, -0.48, 0);
+  ctx.ball(shin, 0.075, coat, 0, 0, 0);
+  ctx.cyl(shin, 0.06, 0.055, 0.46, coat, 0, -0.23, 0);
+  ctx.cyl(shin, 0.072, 0.095, 0.11, dark, 0, -0.515, 0.01);
+});` };
+ANIMALS.sheep = { name: 'Domba', cat: 'hewan', zoom: 3.6, lookY: 0.7, ride: { can: false, x: 0, y: 0.36, z: 0 }, model:
+`// Domba
+const wool = '#f1ece0', skin = '#4a3c36';
+const body = ctx.part('body', model, 0, 0.68, 0);
+ctx.ball(body, 0.32, wool, 0, 0, 0).scale.set(1, 0.95, 1.35);
+[[0.18,0.18,0.2],[-0.18,0.18,0.18],[0.2,0.14,-0.2],[-0.19,0.17,-0.22],[0,0.24,0],[0,0.08,0.34],[0,0.1,-0.37],[0.24,-0.04,0],[-0.24,-0.04,0]]
+  .forEach(([x,y,z]) => ctx.ball(body, 0.17, wool, x, y, z));
+const neck = ctx.part('neck', body, 0, 0.12, 0.38);
+const head = ctx.part('head', neck, 0, 0.1, 0.12);
+ctx.box(head, 0.22, 0.24, 0.26, skin, 0, 0, 0.06);
+ctx.box(head, 0.14, 0.11, 0.1, '#6b5850', 0, -0.07, 0.21);
+ctx.ball(head, 0.12, wool, 0, 0.14, 0);
+[-1, 1].forEach(s => {
+  ctx.box(head, 0.14, 0.05, 0.08, skin, s * 0.17, 0.04, 0, 0, 0, -s * 0.45);
+  ctx.ball(head, 0.028, '#ffffff', s * 0.085, 0.04, 0.185);
+  ctx.ball(head, 0.015, '#111111', s * 0.085, 0.04, 0.208);
+});
+const tail = ctx.part('tail', body, 0, 0.06, -0.46);
+ctx.ball(tail, 0.1, wool, 0, 0, -0.03);
+[['FL', -1, 0.24], ['FR', 1, 0.24], ['BL', -1, -0.24], ['BR', 1, -0.24]].forEach(([n, s, z]) => {
+  const leg = ctx.part('leg' + n, model, s * 0.18, 0.48, z);
+  ctx.cyl(leg, 0.06, 0.05, 0.3, skin, 0, -0.13, 0);
+  const shin = ctx.part('shin' + n, leg, 0, -0.27, 0);
+  ctx.cyl(shin, 0.048, 0.042, 0.17, skin, 0, -0.08, 0);
+  ctx.box(shin, 0.1, 0.07, 0.12, '#231b17', 0, -0.175, 0.01);
+});` };
+ANIMALS.chicken = { name: 'Ayam', cat: 'hewan', zoom: 2.2, lookY: 0.38, ride: { can: false, x: 0, y: 0.2, z: 0 }, model:
+`// Ayam
+const white = '#f6f3ea', red = '#c92d2d', gold = '#e7a327';
+const body = ctx.part('body', model, 0, 0.36, 0);
+ctx.ball(body, 0.17, white, 0, 0, 0).scale.set(1, 0.95, 1.25);
+const neck = ctx.part('neck', body, 0, 0.08, 0.13);
+ctx.cyl(neck, 0.065, 0.085, 0.16, white, 0, 0.05, 0.02, 0.3);
+const head = ctx.part('head', neck, 0, 0.14, 0.06);
+ctx.ball(head, 0.085, white, 0, 0, 0);
+ctx.cone(head, 0.035, 0.09, gold, 0, -0.005, 0.11, Math.PI / 2);
+[0, 1, 2].forEach(i => ctx.box(head, 0.025, 0.05 - i * 0.008, 0.035, red, 0, 0.095 - i * 0.012, 0.03 - i * 0.035));
+ctx.ball(head, 0.025, red, 0, -0.065, 0.065);
+[-1, 1].forEach(s => ctx.ball(head, 0.014, '#111111', s * 0.068, 0.02, 0.045));
+[['L', -1], ['R', 1]].forEach(([n, s]) => {
+  const wing = ctx.part('wing' + n, body, s * 0.155, 0.04, 0);
+  ctx.ball(wing, 0.11, '#e9e2d0', s * 0.015, -0.03, -0.01).scale.set(0.3, 0.75, 1.15);
+});
+const tail = ctx.part('tail', body, 0, 0.08, -0.2);
+[-0.35, 0, 0.35].forEach(a => ctx.box(tail, 0.035, 0.17, 0.08, white, a * 0.1, 0.05, -0.02, -0.55, 0, -a));
+[['L', -1], ['R', 1]].forEach(([n, s]) => {
+  const leg = ctx.part('leg' + n, model, s * 0.075, 0.22, 0);
+  ctx.cyl(leg, 0.018, 0.016, 0.2, gold, 0, -0.1, 0);
+  ctx.box(leg, 0.09, 0.022, 0.12, gold, 0, -0.205, 0.035);
+});` };
+
+// Animasi: (p, model, t, elapsed, state, ctx). Pose sudah direset tiap frame.
+const quad = {
+  idle: `const b = Math.sin(elapsed * 1.8);
+p.body.position.y += b * 0.008;
+p.neck.rotation.x += b * 0.03;
+p.head.rotation.y += Math.sin(elapsed * 0.7) * 0.18;
+p.tail.rotation.z += Math.sin(elapsed * 2.6) * 0.18;`,
+  walk: `const w = elapsed * 5.2;
+[['FL', 0], ['BR', 0.25], ['FR', Math.PI], ['BL', Math.PI + 0.25]].forEach(([n, o]) => {
+  p['leg' + n].rotation.x += Math.sin(w + o) * 0.42;
+  p['shin' + n].rotation.x += Math.max(0, -Math.cos(w + o)) * 0.6;
+});
+p.body.position.y += Math.abs(Math.sin(w)) * 0.025;
+p.neck.rotation.x += Math.sin(w * 2) * 0.06;
+p.tail.rotation.z += Math.sin(w) * 0.2;`,
+  run: `const w = elapsed * 9.5;
+[['FL', 0], ['FR', 0.6], ['BL', Math.PI], ['BR', Math.PI + 0.6]].forEach(([n, o]) => {
+  p['leg' + n].rotation.x += Math.sin(w + o) * 0.75;
+  p['shin' + n].rotation.x += Math.max(0, -Math.cos(w + o)) * 1.1;
+});
+p.body.position.y += Math.sin(w) * 0.07;
+p.body.rotation.x += Math.cos(w) * 0.07;
+p.neck.rotation.x += 0.25 - Math.cos(w) * 0.12;
+p.tail.rotation.x += 0.7 + Math.sin(w * 2) * 0.15;`,
+  attack: `// seruduk / hentak
+const u = (t % 1) / 1, k = Math.sin(Math.min(1, u / 0.7) * Math.PI);
+p.body.rotation.x += -0.22 * k;
+p.body.position.y += 0.08 * k;
+p.neck.rotation.x += u < 0.35 ? -0.4 * k : 0.55 * k;
+p.legFL.rotation.x += -1.1 * k; p.legFR.rotation.x += -0.9 * k;
+p.shinFL.rotation.x += 1.4 * k; p.shinFR.rotation.x += 1.2 * k;`,
+  hit: `const e = Math.max(0, 1 - t / 0.5), w = Math.sin(t * 28) * e;
+model.position.z = -0.12 * e;
+p.body.rotation.z += w * 0.12;
+p.head.rotation.x += -0.35 * e;`,
+  death: `const k = Math.min(1, t / 1.1), e = k * k * (3 - 2 * k);
+model.rotation.z = e * Math.PI / 2;
+model.position.y = e * p.body.position.y * 0.35;
+p.neck.rotation.x += 0.4 * e;`,
+  eat: `const k = Math.min(1, t / 0.5);
+p.neck.rotation.x += 1.25 * k;
+p.head.rotation.x += -0.15 * k + Math.sin(elapsed * 9) * 0.08 * k;
+p.tail.rotation.z += Math.sin(elapsed * 3) * 0.2;`,
+  happy: `p.neck.rotation.x += -0.18 + Math.sin(elapsed * 5) * 0.1;
+p.head.rotation.z += Math.sin(elapsed * 3) * 0.22;
+p.tail.rotation.z += Math.sin(elapsed * 11) * 0.45;`
+};
+const bird = {
+  idle: `const peck = Math.max(0, Math.sin(elapsed * 1.3) - 0.7) * 3;
+p.neck.rotation.x += peck * 0.9;
+p.head.rotation.y += Math.sin(elapsed * 2.3) * 0.3 * (1 - peck);
+p.tail.rotation.x += Math.sin(elapsed * 3) * 0.06;`,
+  walk: `const w = elapsed * 9;
+p.legL.rotation.x += Math.sin(w) * 0.6; p.legR.rotation.x += -Math.sin(w) * 0.6;
+p.neck.position.z += Math.sin(w * 2) * 0.03;
+p.body.position.y += Math.abs(Math.sin(w)) * 0.018;`,
+  run: `const w = elapsed * 17;
+p.legL.rotation.x += Math.sin(w) * 0.95; p.legR.rotation.x += -Math.sin(w) * 0.95;
+p.body.rotation.x += 0.22;
+p.wingL.rotation.z += -0.5 - Math.sin(w) * 0.5; p.wingR.rotation.z += 0.5 + Math.sin(w) * 0.5;`,
+  attack: `const u = (t % 0.6) / 0.6, k = Math.sin(u * Math.PI);
+model.position.z = 0.14 * k;
+p.neck.rotation.x += 1.2 * k;
+p.wingL.rotation.z += -1.1 * k; p.wingR.rotation.z += 1.1 * k;`,
+  hit: `const e = Math.max(0, 1 - t / 0.5);
+model.position.y = Math.sin(e * Math.PI) * 0.16;
+p.wingL.rotation.z += -Math.abs(Math.sin(t * 30)) * e * 1.6; p.wingR.rotation.z += Math.abs(Math.sin(t * 30)) * e * 1.6;`,
+  death: `const k = Math.min(1, t / 0.7);
+model.rotation.z = k * Math.PI / 2;
+model.position.y = k * 0.16;`,
+  eat: `p.neck.rotation.x += 1.25 + Math.max(0, Math.sin(elapsed * 10)) * 0.35;
+p.body.rotation.x += 0.2;`,
+  happy: `const w = elapsed * 12;
+model.position.y = Math.abs(Math.sin(elapsed * 6)) * 0.08;
+p.wingL.rotation.z += -0.6 - Math.sin(w) * 0.6; p.wingR.rotation.z += 0.6 + Math.sin(w) * 0.6;`
+};
+ANIMALS.horse.anims = quad; ANIMALS.sheep.anims = quad; ANIMALS.chicken.anims = bird;
+
+// Klip penunggang / interaksi (variabel sama dengan Studio Karakter, jadi bisa diedit di sana juga)
+const SEAT = (lean, bob, freq, arm) => `// duduk di pelana: kaki mengangkang, tangan pegang kekang
+const w = elapsed * ${freq};
+model.position.y = Math.abs(Math.sin(w)) * ${bob};
+p.torso.position.y = 0.89;
+p.torso.rotation.set(${lean} + Math.sin(w * 2) * ${bob * 0.8}, 0, 0);
+p.head.rotation.set(-(${lean}) * 0.7, 0, 0);
+p.legR.rotation.set(-1.2, 0, -0.62); p.legL.rotation.set(-1.2, 0, 0.62);
+p.shinR.rotation.set(1.25, 0, 0.28); p.shinL.rotation.set(1.25, 0, -0.28);
+p.armR.rotation.set(${arm} + Math.sin(w) * ${bob}, 0, 0.06);
+p.armL.rotation.set(${arm} + Math.sin(w) * ${bob}, 0, -0.06);
+p.forearmR.rotation.set(-0.75, 0, 0); p.forearmL.rotation.set(-0.75, 0, 0);
+model.userData._chMp01AnimState = { wristR: [0, 0, 0], wristL: [0, 0, 0], curlR: 0.9, curlL: 0.9 };`;
+const RIDER_CLIPS = {
+  ride_idle: SEAT(0.03, 0.006, 1.8, -0.42),
+  ride_walk: SEAT(0.08, 0.025, 5.2, -0.5),
+  ride_run: SEAT(0.42, 0.085, 9.5, -0.85),
+  pet: `// mengelus
+const w = Math.sin(elapsed * 4);
+p.torso.rotation.set(0.14, 0, 0);
+p.head.rotation.set(0.1, 0, 0);
+p.armR.rotation.set(-1.15 + w * 0.12, w * 0.22, -0.08);
+p.forearmR.rotation.set(-0.35 - w * 0.18, 0, 0);
+p.armL.rotation.set(0, 0, 0.16);
+model.userData._chMp01AnimState = { wristR: [0.2 * w, 0, 0], wristL: [0, 0, 0], curlR: 0.1, curlL: 0.3 };`,
+  feed: `// memberi makan
+const w = Math.sin(elapsed * 2);
+p.torso.rotation.set(0.28, 0, 0);
+p.head.rotation.set(0.12, 0, 0);
+p.armR.rotation.set(-0.85 + w * 0.05, 0, -0.1);
+p.armL.rotation.set(-0.8 + w * 0.05, 0, 0.1);
+p.forearmR.rotation.set(-0.55, 0, 0); p.forearmL.rotation.set(-0.55, 0, 0);
+p.legR.rotation.set(-0.12, 0, 0); p.shinR.rotation.set(0.2, 0, 0);
+model.userData._chMp01AnimState = { wristR: [-0.4, 0, 0], wristL: [-0.4, 0, 0], curlR: 0.2, curlL: 0.2 };`
+};
+
+'use strict';

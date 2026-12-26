@@ -1,0 +1,402 @@
+        /* =====================================================================
+           KIT TUBUH — karakter "Survivor" (GLB) yang sudah dikecilkan & di-embed.
+           Skeleton Mixamo (79 tulang) di-drive oleh pivot rig lama (bahu, siku, pinggul, lutut, kepala),
+           sehingga seluruh animasi gameplay, perisai, senjata & armor tetap kompatibel.
+           ===================================================================== */
+        _kit() {
+          if (this._kitData) return this._kitData;
+          const D = window.__VB, M = D.meta;
+          const dec = (s) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; };
+          const raw = dec(D.bin); let o = 0;
+          const take = (n) => { const r = raw.slice(o, o + n); o += n; return r; };
+          const V = M.V, S = M.sizes;
+          const pos = new Float32Array(take(S.pos));
+          const n8 = new Int8Array(take(S.nor));
+          const uv16 = new Uint16Array(take(S.uv));
+          const jt8 = new Uint8Array(take(S.jt));
+          const wt8 = new Uint8Array(take(S.wt));
+          const bi = new Uint16Array(take(S.bi)).subarray(0, M.nb);
+          const li = new Uint16Array(take(S.li)).subarray(0, M.nl);
+          const nor = new Float32Array(V * 3), uv = new Float32Array(V * 2), wt = new Float32Array(V * 4), ji = new Uint16Array(V * 4);
+          for (let i = 0; i < V * 3; i++) nor[i] = n8[i] / 127;
+          for (let i = 0; i < V * 2; i++) uv[i] = uv16[i] / 65535;
+          for (let i = 0; i < V * 4; i++) { wt[i] = wt8[i] / 255; ji[i] = jt8[i]; }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+          geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+          geo.setAttribute('skinIndex', new THREE.BufferAttribute(ji, 4));
+          geo.setAttribute('skinWeight', new THREE.BufferAttribute(wt, 4));
+          geo.setIndex(new THREE.BufferAttribute(bi, 1));
+
+          const img = new Image();
+          const tex = new THREE.Texture(img);
+          tex.flipY = false; tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+          img.onload = () => { tex.needsUpdate = true; };
+          img.src = 'data:image/jpeg;base64,' + D.tex;
+          const skinMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, metalness: 0 });
+          skinMat.skinning = true;
+
+          const bones = M.bones, idx = {};
+          bones.forEach((b, i) => { idx[b.n] = i; });
+          const bw = (n) => new THREE.Vector3(...bones[idx[n]].x);
+
+          // Bobot per-grup tulang untuk setiap vertex (dipakai membentuk "cangkang" pakaian/armor)
+          const mkSet = (pred) => { const s = new Uint8Array(bones.length); bones.forEach((b, i) => { if (pred(b.n)) s[i] = 1; }); return s; };
+          const gsum = (set) => { const out = new Float32Array(V); for (let v = 0; v < V; v++) { let a = 0; for (let k = 0; k < 4; k++) if (set[ji[v * 4 + k]]) a += wt[v * 4 + k]; out[v] = a; } return out; };
+          const G = {
+            torso: gsum(mkSet((n) => /^(Spine|Hips|Neck|LeftShoulder|RightShoulder)/.test(n))),
+            armL: gsum(mkSet((n) => n === 'LeftArm')), armR: gsum(mkSet((n) => n === 'RightArm')),
+            legs: gsum(mkSet((n) => /^(Hips|LeftUpLeg|RightUpLeg|LeftLeg|RightLeg)$/.test(n))),
+            low: gsum(mkSet((n) => /^(LeftUpLeg|RightUpLeg|LeftLeg|RightLeg|LeftFoot|RightFoot|LeftToe|RightToe)/.test(n)))
+          };
+          const armAxis = (side) => { const a = bw(side + 'Arm'), e = bw(side + 'ForeArm'); return { o: a, d: e.clone().sub(a).normalize() }; };
+          const AX = { L: armAxis('Left'), R: armAxis('Right') };
+          const kit = { M, geo, tex, skinMat, idx, bones, bw, G, li, V, pos, nor, wt, ji, AX, _shells: new Map() };
+
+          /** Cangkang pakaian dari mesh badan: pilih segitiga per grup bobot, potong bersih dengan bidang, gembungkan sepanjang normal. */
+          kit.shell = (key, region, k) => {
+            const ck = key + '|' + k;
+            if (kit._shells.has(ck)) return kit._shells.get(ck);
+            const P = [], N = [], W = [], J = [], remap = new Map(), edge = new Map();
+            const vtx = (v) => {
+              if (remap.has(v)) return remap.get(v);
+              const id = P.length / 3; remap.set(v, id);
+              P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); N.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]);
+              for (let c = 0; c < 4; c++) { W.push(wt[v * 4 + c]); J.push(ji[v * 4 + c]); }
+              return id;
+            };
+            const dist = (id, pl) => P[id * 3] * pl[0] + P[id * 3 + 1] * pl[1] + P[id * 3 + 2] * pl[2] - pl[3];
+            const mid = (ia, ib, da, db, pi) => {
+              const lo = Math.min(ia, ib), hi = Math.max(ia, ib), ek = pi + ':' + lo + ':' + hi;
+              if (edge.has(ek)) return edge.get(ek);
+              const dl = lo === ia ? da : db, dh = lo === ia ? db : da, t = dl / (dl - dh), id = P.length / 3;
+              for (let c = 0; c < 3; c++) { P.push(P[lo * 3 + c] + (P[hi * 3 + c] - P[lo * 3 + c]) * t); N.push(N[lo * 3 + c] + (N[hi * 3 + c] - N[lo * 3 + c]) * t); }
+              const src = t < 0.5 ? lo : hi;
+              for (let c = 0; c < 4; c++) { W.push(W[src * 4 + c]); J.push(J[src * 4 + c]); }
+              edge.set(ek, id); return id;
+            };
+            let tris = [];
+            for (let t = 0; t < bi.length; t += 3) {
+              const a = bi[t], b = bi[t + 1], c = bi[t + 2];
+              if (region.test(a, b, c)) tris.push(vtx(a), vtx(b), vtx(c));
+            }
+            (region.planes || []).forEach((pl, pi) => {
+              const out = [];
+              for (let t = 0; t < tris.length; t += 3) {
+                const ids = [tris[t], tris[t + 1], tris[t + 2]], d = ids.map((i) => dist(i, pl));
+                const poly = [];
+                for (let e = 0; e < 3; e++) {
+                  const i0 = ids[e], i1 = ids[(e + 1) % 3], d0 = d[e], d1 = d[(e + 1) % 3];
+                  if (d0 <= 0) poly.push(i0);
+                  if ((d0 < 0 && d1 > 0) || (d0 > 0 && d1 < 0)) poly.push(mid(i0, i1, d0, d1, pi));
+                }
+                for (let q = 1; q + 1 < poly.length; q++) out.push(poly[0], poly[q], poly[q + 1]);
+              }
+              tris = out;
+            });
+            const n = P.length / 3, PP = new Float32Array(n * 3);
+            for (let i = 0; i < n * 3; i++) PP[i] = P[i] + N[i] * k;
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.BufferAttribute(PP, 3));
+            g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
+            g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(J), 4));
+            g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(W), 4));
+            g.setIndex(tris);
+            kit._shells.set(ck, g);
+            return g;
+          };
+          const avg = (arr) => (a, b, c) => (arr[a] + arr[b] + arr[c]) / 3;
+          // grup tanpa leher agar leher tetap terbuka
+          G.trunk = gsum(mkSet((n) => /^(Spine|Hips|LeftShoulder|RightShoulder)/.test(n)));
+          const Y0 = (y) => [0, -1, 0, -y], Y1 = (y) => [0, 1, 0, y];
+          // Daerah pakaian: { test, planes[nx,ny,nz,d] (bagian dengan n·p <= d dipertahankan) }
+          kit.R = {
+            torso: (y0) => ({ test: (a, b, c) => avg(G.trunk)(a, b, c) > 0.45, planes: [Y0(y0), [0, 1, 0.55, 1.53]] }),
+            sleeve: (side, len) => { const g = side === 'L' ? G.armL : G.armR, ax = AX[side]; return { test: (a, b, c) => avg(g)(a, b, c) > 0.35, planes: [[ax.d.x, ax.d.y, ax.d.z, ax.d.dot(ax.o) + len]] }; },
+            legs: (y0, y1) => ({ test: (a, b, c) => avg(G.legs)(a, b, c) > 0.45, planes: [Y0(y0), Y1(y1)] }),
+            low: (y0, y1) => ({ test: (a, b, c) => avg(G.low)(a, b, c) > 0.45, planes: [Y0(y0), Y1(y1)] })
+          };
+
+          // Profil penampang badan (y, setengah-lebar, z depan, z belakang) — dasar bentuk armor
+          kit.prof = (y) => {
+            const T = [[0.90, 0.205, 0.115, -0.150], [1.0, 0.19, 0.11, -0.135], [1.04, 0.172, 0.108, -0.126], [1.12, 0.160, 0.112, -0.119], [1.2, 0.158, 0.111, -0.125],
+              [1.28, 0.170, 0.107, -0.145], [1.36, 0.180, 0.103, -0.168], [1.44, 0.190, 0.095, -0.176], [1.50, 0.205, 0.075, -0.170], [1.56, 0.19, 0.03, -0.15]];
+            if (y <= T[0][0]) return { hw: T[0][1], zf: T[0][2], zb: T[0][3] };
+            for (let i = 1; i < T.length; i++) if (y <= T[i][0]) {
+              const t = (y - T[i - 1][0]) / (T[i][0] - T[i - 1][0]);
+              return { hw: T[i - 1][1] + (T[i][1] - T[i - 1][1]) * t, zf: T[i - 1][2] + (T[i][2] - T[i - 1][2]) * t, zb: T[i - 1][3] + (T[i][3] - T[i - 1][3]) * t };
+            }
+            const L = T[T.length - 1]; return { hw: L[1], zf: L[2], zb: L[3] };
+          };
+          this._kitData = kit;
+          return kit;
+        },
+
+        /** Loft elips mengikuti profil badan: ys = daftar tinggi, pad = tebal, flare = pelebaran per ring. */
+        _loft(ys, pad, mat, opt = {}) {
+          const kit = this._kit(), seg = opt.seg || 12, rows = ys.length;
+          const P = [], I = [];
+          for (let r = 0; r < rows; r++) {
+            const y = ys[r], pr = kit.prof(opt.profY ? opt.profY(y) : y);
+            const f = opt.flare ? opt.flare(y) : 0, e = (opt.padFn ? opt.padFn(y) : pad) + f;
+            const hw = pr.hw + e, zc = (pr.zf + pr.zb) / 2, hd = (pr.zf - pr.zb) / 2 + e;
+            for (let s = 0; s < seg; s++) { const a = (s / seg) * Math.PI * 2; P.push(Math.sin(a) * hw, y, zc + Math.cos(a) * hd); }
+          }
+          for (let r = 0; r < rows - 1; r++) for (let s = 0; s < seg; s++) {
+            const a = r * seg + s, b = r * seg + (s + 1) % seg, c = (r + 1) * seg + s, d = (r + 1) * seg + (s + 1) % seg;
+            I.push(a, c, b, b, c, d);
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+          g.setIndex(I); g.computeVertexNormals();
+          return this.makeMesh(g, mat);
+        },
+
+        /** Mesh cangkang berkulit (skinned) yang berbagi skeleton dengan badan. */
+        _skinShell(rig, key, test, k, mat) {
+          const kit = this._kit();
+          const m = new THREE.SkinnedMesh(kit.shell(key, test, k), mat);
+          m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true;
+          m.bind(rig.skeleton, new THREE.Matrix4());
+          return m;
+        },
+
+        _skMat(color, o = {}) {
+          const k = 'sk' + color + '_' + (o.roughness ?? 0.86) + '_' + (o.metalness ?? 0.04);
+          if (this._matCache.has(k)) return this._matCache.get(k);
+          const m = new THREE.MeshStandardMaterial({ color, flatShading: false, roughness: o.roughness ?? 0.86, metalness: o.metalness ?? 0.04, side: THREE.FrontSide });
+          m.skinning = true;
+          this._matCache.set(k, m);
+          return m;
+        },
+
+        _collar(mat) {
+          const c = this.makeMesh(new THREE.CylinderGeometry(0.066, 0.094, 0.055, 10), mat);
+          c.scale.z = 1.15; c.position.set(0, 1.525, -0.038); return c;
+        },
+
+        _dsMat(m) {
+          this._dsCache = this._dsCache || new Map();
+          if (!this._dsCache.has(m.uuid)) { const c = m.clone(); c.side = THREE.DoubleSide; this._dsCache.set(m.uuid, c); }
+          return this._dsCache.get(m.uuid);
+        },
+
+        /** Panel kain menggantung (titik gantung di tengah-atas), melengkung mengikuti badan. dir: -1 = tepi ke belakang (panel depan), +1 = tepi ke depan (panel belakang). */
+        _cloth(w, h, mat, o = {}) {
+          const sx = 4, sy = 6, bot = o.bot ?? 1.1, bend = o.bend ?? 0.035, dir = o.dir ?? -1;
+          const P = [], I = [];
+          for (let r = 0; r <= sy; r++) { const t = r / sy, ww = w * (1 + (bot - 1) * t); for (let c = 0; c <= sx; c++) { const u = (c / sx) * 2 - 1; P.push(u * ww / 2, -h * t, dir * bend * u * u * (0.6 + 0.8 * t)); } }
+          for (let r = 0; r < sy; r++) for (let c = 0; c < sx; c++) { const a = r * (sx + 1) + c, b = a + 1, d = a + sx + 1, e = d + 1; I.push(a, d, b, b, d, e); }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+          return this.makeMesh(g, this._dsMat(mat));
+        },
+
+        /**
+         * Karakter pemain: badan GLB "Survivor" (tinggi ~1.88m, menghadap +Z) + pivot articulated
+         * (bahu, siku, pinggul, lutut, kepala) + slot modular (torso, headgear, cape, skirt).
+         */
+        createPlayerMesh() {
+          const kit = this._kit();
+          const root = new THREE.Group();
+          const bodyPivot = new THREE.Group();
+          root.add(bodyPivot);
+
+          // ---- Skeleton & mesh berkulit
+          const bs = kit.bones.map((b) => { const o = new THREE.Bone(); o.name = b.n; return o; });
+          kit.bones.forEach((b, i) => {
+            if (b.p >= 0) { const pp = kit.bones[b.p].x; bs[b.p].add(bs[i]); bs[i].position.set(b.x[0] - pp[0], b.x[1] - pp[1], b.x[2] - pp[2]); }
+            else bs[i].position.set(b.x[0], b.x[1], b.x[2]);
+          });
+          const inv = kit.bones.map((b) => new THREE.Matrix4().makeTranslation(-b.x[0], -b.x[1], -b.x[2]));
+          const skeleton = new THREE.Skeleton(bs, inv);
+          bodyPivot.add(bs[0]);
+          const body = new THREE.SkinnedMesh(kit.geo, kit.skinMat);
+          body.frustumCulled = false; body.castShadow = true; body.receiveShadow = true;
+          bodyPivot.add(body);
+          body.bind(skeleton, new THREE.Matrix4());
+
+          // ---- Mata (rigid di tulang kepala)
+          const headBone = bs[kit.idx.Head], hp = kit.bones[kit.idx.Head].x, er = kit.M.eyeR_r;
+          const eyeW = new THREE.MeshStandardMaterial({ color: 0xf1ede6, roughness: 0.3 });
+          const eyeI = new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 0.35 });
+          const eyeP = new THREE.MeshBasicMaterial({ color: 0x050403 });
+          [kit.M.eyeL, kit.M.eyeR].forEach((c) => {
+            const g = new THREE.Group();
+            g.position.set(c[0] - hp[0], c[1] - hp[1], c[2] - hp[2]);
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(er, 10, 8), eyeW);
+            const ir = new THREE.SphereGeometry(er * 1.03, 10, 5, 0, Math.PI * 2, 0, 0.78); ir.rotateX(Math.PI / 2);
+            const pu = new THREE.SphereGeometry(er * 1.05, 8, 4, 0, Math.PI * 2, 0, 0.36); pu.rotateX(Math.PI / 2);
+            g.add(ball, new THREE.Mesh(ir, eyeI), new THREE.Mesh(pu, eyeP));
+            headBone.add(g);
+          });
+
+          // ---- Pivot sendi (posisi diambil dari skeleton)
+          const P3 = (n) => kit.bw(n);
+          const spineP = P3('Spine');
+          const upper = new THREE.Group(); upper.position.copy(spineP); bodyPivot.add(upper);
+          const buildLeg = (side) => {
+            const s = side > 0 ? 'Left' : 'Right';
+            const up = P3(s + 'UpLeg'), kn = P3(s + 'Leg'), an = P3(s + 'Foot');
+            const top = new THREE.Group(); top.position.copy(up); top.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -0.07));
+            const hip = new THREE.Group(); top.add(hip);
+            const kw = new THREE.Group(); kw.position.set(0, -kn.distanceTo(up), 0); kw.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), 0.15));
+            const knee = new THREE.Group(); kw.add(knee); hip.add(kw);
+            const greaveMount = new THREE.Group();
+            knee.add(greaveMount);
+            return { top, hip, knee, greaveMount, shinLen: an.distanceTo(kn), restHip: top.quaternion, restKnee: kw.quaternion };
+          };
+          const buildArm = (side) => {
+            const s = side > 0 ? 'Left' : 'Right';
+            const a = P3(s + 'Arm'), e = P3(s + 'ForeArm'), h = P3(s + 'Hand');
+            const top = new THREE.Group(); top.position.copy(a).sub(spineP); top.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), side * 0.09)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -0.04));
+            const shoulder = new THREE.Group(); top.add(shoulder);
+            const ew = new THREE.Group(); ew.position.set(0, -e.distanceTo(a), 0); ew.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -0.12));
+            const elbow = new THREE.Group(); ew.add(elbow);
+            const pauldronMount = new THREE.Group(), bracerMount = new THREE.Group();
+            elbow.add(bracerMount); shoulder.add(ew, pauldronMount);
+            return { top, shoulder, elbow, pauldronMount, bracerMount, foreLen: h.distanceTo(e), upperLen: e.distanceTo(a), restArm: top.quaternion, restElbow: ew.quaternion };
+          };
+          const leftLeg = buildLeg(1), rightLeg = buildLeg(-1);
+          const leftArm = buildArm(1), rightArm = buildArm(-1);
+          const headTop = new THREE.Group(); headTop.position.copy(P3('Head')).sub(spineP); headTop.quaternion.copy(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), -0.03));
+          const headGroup = new THREE.Group(); headTop.add(headGroup);
+          bodyPivot.add(leftLeg.top, rightLeg.top);
+          upper.add(leftArm.top, rightArm.top, headTop);
+
+          // Perisai dipegang di telapak tangan kiri (lihat blok "Perisai" di _animateRig)
+          // titik tengah kepalan tangan (lubang genggam), relatif terhadap pivot siku
+          const fistL = new THREE.Vector3(-0.05, -(leftArm.foreLen + 0.135), 0), fistR = new THREE.Vector3(0.05, -(rightArm.foreLen + 0.135), 0);
+          const shieldGroup = new THREE.Group();
+          shieldGroup.position.copy(fistL);
+          const shieldPlate = new THREE.Group();
+          shieldPlate.position.set(0.13, 0.10, 0);
+          const shieldBody = this.makeMesh(new THREE.BoxGeometry(0.07, 0.58, 0.44), this.mat(0x6e4727));
+          const shieldRim = this.makeMesh(new THREE.BoxGeometry(0.055, 0.64, 0.50), this.mat(CONFIG.palette.gold, { roughness: 0.35, metalness: 0.65 }));
+          const shieldBoss = this.makeMesh(new THREE.OctahedronGeometry(0.09, 0), this.mat(CONFIG.palette.gold, { roughness: 0.35, metalness: 0.65 }));
+          shieldBoss.position.x = 0.045;
+          const shieldAura = this.createShieldAuraMesh();
+          shieldPlate.add(shieldRim, shieldBody, shieldBoss, shieldAura);
+          const gripLeather = this.mat(0x3b2616);
+          const gripPost = this.makeMesh(new THREE.BoxGeometry(0.075, 0.04, 0.05), gripLeather);
+          gripPost.position.set(0.045, 0, 0);
+          const gripBar = this.makeMesh(new THREE.BoxGeometry(0.03, 0.04, 0.17), gripLeather);
+          gripBar.position.set(0, 0, 0);
+          shieldGroup.add(shieldPlate, gripPost, gripBar);
+          leftArm.elbow.add(shieldGroup);
+
+          const weaponMount = new THREE.Group();
+          weaponMount.position.set(fistR.x, fistR.y - 0.0185, -0.047);
+          weaponMount.rotation.x = Math.PI * 0.38;
+          rightArm.elbow.add(weaponMount);
+
+          // Slot modular baju/armor
+          const modularSlots = { torso: new THREE.Group(), headgear: new THREE.Group(), cape: new THREE.Group(), skirt: new THREE.Group(), base: new THREE.Group() };
+          modularSlots.torso.position.copy(spineP).negate();
+          bodyPivot.add(modularSlots.base, modularSlots.skirt);
+          upper.add(modularSlots.torso);
+          const capePivot = new THREE.Group();
+          capePivot.position.set(0, 1.50, -0.178).sub(spineP);
+          capePivot.add(modularSlots.cape);
+          upper.add(capePivot);
+          modularSlots.headgear.position.set(0, 0.078, 0.004);
+          headGroup.add(modularSlots.headgear);
+
+          // Efek visual tambahan
+          const slashArc = this.createSlashArcMesh();
+          root.add(slashArc);
+          const contactShadow = this.createContactShadow(0.66);
+          root.add(contactShadow);
+          const buffRing = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.84, 16), new THREE.MeshBasicMaterial({ color: 0xffa638, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false }));
+          buffRing.rotation.x = -Math.PI * 0.5;
+          buffRing.position.y = 0.08;
+          buffRing.visible = false;
+          root.add(buffRing);
+
+          // Rotasi istirahat tulang: lengan & kaki dilurusbawahkan agar sejajar pivot (rotasi 0 = tergantung lurus)
+          const down = new THREE.Vector3(0, -1, 0);
+          const rest = (a, b) => new THREE.Quaternion().setFromUnitVectors(P3(b).sub(P3(a)).normalize(), down);
+          const neckB = bs[kit.idx.Neck], footL = bs[kit.idx.LeftFoot], footR = bs[kit.idx.RightFoot];
+          const drv = {
+            lUp: { b: bs[kit.idx.LeftUpLeg], pv: leftLeg.hip, par: null, up: false, rest: leftLeg.restHip, D: rest('LeftUpLeg', 'LeftLeg') },
+            lKn: { b: bs[kit.idx.LeftLeg], pv: leftLeg.knee, par: 'lUp', rest: leftLeg.restKnee, D: rest('LeftLeg', 'LeftFoot') },
+            rUp: { b: bs[kit.idx.RightUpLeg], pv: rightLeg.hip, par: null, up: false, rest: rightLeg.restHip, D: rest('RightUpLeg', 'RightLeg') },
+            rKn: { b: bs[kit.idx.RightLeg], pv: rightLeg.knee, par: 'rUp', rest: rightLeg.restKnee, D: rest('RightLeg', 'RightFoot') },
+            lAr: { b: bs[kit.idx.LeftArm], pv: leftArm.shoulder, par: null, up: true, rest: leftArm.restArm, D: rest('LeftArm', 'LeftForeArm') },
+            lEl: { b: bs[kit.idx.LeftForeArm], pv: leftArm.elbow, par: 'lAr', rest: leftArm.restElbow, D: rest('LeftForeArm', 'LeftHand') },
+            rAr: { b: bs[kit.idx.RightArm], pv: rightArm.shoulder, par: null, up: true, rest: rightArm.restArm, D: rest('RightArm', 'RightForeArm') },
+            rEl: { b: bs[kit.idx.RightForeArm], pv: rightArm.elbow, par: 'rAr', rest: rightArm.restElbow, D: rest('RightForeArm', 'RightHand') },
+            hd: { b: headBone, pv: headGroup, par: null, up: true, neck: true, rest: headTop.quaternion, D: new THREE.Quaternion() }
+          };
+          const posture = { upper, spine: bs[kit.idx.Spine], neck: neckB, neckQ: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.05), footL, footR, lean: 0.10, phase: Math.random() * 6 };
+          // Jari menggenggam (statis)
+          const fingers = [];
+          bs.forEach((b, i) => {
+            const m = /^(Left|Right)Hand(Index|Middle|Ring|Pinky|Thumb)([1-3])$/.exec(b.name);
+            if (!m) return;
+            const sg = m[1] === 'Left' ? -1 : 1, th = m[2] === 'Thumb';
+            const ang = th ? [0.25, 0.45, 0.5][m[3] - 1] : [0.95, 1.2, 0.85][m[3] - 1];
+            b.quaternion.setFromAxisAngle(new THREE.Vector3(0, 0, 1), sg * ang * (th ? 0.7 : 1));
+            fingers.push(b);
+          });
+
+          const modules = { torso: modularSlots.torso };
+          const rig = {
+            root, bodyPivot, headGroup, skeleton, body, drv, fingers, posture, upper,
+            armRestL: leftArm.restArm, armRestR: rightArm.restArm, elbowRestL: leftArm.restElbow,
+            leftLeg: leftLeg.hip, rightLeg: rightLeg.hip,
+            leftKnee: leftLeg.knee, rightKnee: rightLeg.knee,
+            leftArm: leftArm.shoulder, rightArm: rightArm.shoulder,
+            leftElbow: leftArm.elbow, rightElbow: rightArm.elbow,
+            weaponMount, slashArc, buffRing, shieldGroup, shieldPlate, shieldAura, contactShadow, capePivot,
+            baseParts: { leftLeg, rightLeg, leftArm, rightArm }, modularSlots, modules
+          };
+          this.syncRig(rig);
+          this.applyModularArmor(rig, 'valoria_knight');
+          return rig;
+        },
+
+        /** Samakan pose skeleton dengan pivot rig (panggil setelah rotasi pivot diubah, sebelum render). */
+        syncRig(rig) {
+          if (!rig || !rig.drv) return;
+          const d = rig.drv, ps = rig.posture;
+          const T = this._syncTmp || (this._syncTmp = { lean: new THREE.Quaternion(), id: new THREE.Quaternion(), ax: new THREE.Vector3(1, 0, 0) });
+          // Postur santai: badan sedikit membungkuk + napas halus (seluruh bagian atas ikut berputar di pinggang)
+          const t = performance.now() * 0.001 + ps.phase;
+          T.lean.setFromAxisAngle(T.ax, ps.lean + Math.sin(t * 1.7) * 0.007);
+          ps.upper.quaternion.copy(T.lean);
+          ps.spine.quaternion.copy(T.lean);
+          ps.neck.quaternion.copy(ps.neckQ);
+          const order = ['lUp', 'lKn', 'rUp', 'rKn', 'lAr', 'lEl', 'rAr', 'rEl', 'hd'];
+          const W = {};
+          order.forEach((k) => {
+            const e = d[k];
+            const base = e.par ? W[e.par].pq : (e.up ? T.lean : T.id);
+            const Rp = base.clone().multiply(e.rest).multiply(e.pv.quaternion);
+            const Rw = Rp.clone().multiply(e.D);
+            let pw = e.par ? W[e.par].rw : (e.up ? T.lean : T.id);
+            if (e.neck) pw = pw.clone().multiply(ps.neckQ);
+            e.b.quaternion.copy(pw.clone().conjugate().multiply(Rw));
+            W[k] = { pq: Rp, rw: Rw };
+          });
+          // Telapak kaki tetap hampir datar saat kaki bergerak
+          [['lKn', ps.footL], ['rKn', ps.footR]].forEach(([k, fb]) => {
+            fb.quaternion.copy(W[k].rw).conjugate().slerp(T.id, 0.4);
+          });
+          // Kain menggantung (tabard) berayun mengikuti kaki
+          const tp = rig.modularSlots.torso.children;
+          for (let i = 0; i < tp.length; i++) {
+            const c = tp[i];
+            if (c.userData.sway) {
+              const fwd = Math.max(-rig.leftLeg.rotation.x, -rig.rightLeg.rotation.x, 0), back = Math.max(rig.leftLeg.rotation.x, rig.rightLeg.rotation.x, 0);
+              c.rotation.x = -Math.min(fwd * 0.5, 0.55) + Math.min(back * 0.12, 0.1) - 0.04;
+            }
+          }
+        },
+
+        /** Rotasi gabungan rantai (badan atas → lengan kiri → siku) di ruang badan; dipakai orientasi perisai. */
+        armChainQ(rig, out) {
+          return out.copy(rig.upper.quaternion).multiply(rig.armRestL).multiply(rig.leftArm.quaternion).multiply(rig.elbowRestL).multiply(rig.leftElbow.quaternion);
+        },
+

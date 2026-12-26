@@ -1,0 +1,711 @@
+      /* =======================================================================
+         8. GameLoop, Input Handling, Wardrobe & State Machine
+         ======================================================================= */
+      class ValoriaGame {
+        constructor() {
+          this.canvas = document.getElementById('game-canvas');
+          this.worldOverlay = document.getElementById('world-overlay');
+
+          this.world = new WorldRenderer(this.canvas);
+          this.player = new PlayerController(this.world.scene, this.world.camera, this.world.obstacles);
+          this.enemyMgr = new EnemyManager(this.world.scene, this.worldOverlay);
+          this.enemyMgr.obstacles = this.world.obstacles;
+
+          this.state = 'title';
+          this.debugOpen = false;
+          this.lastFrameMs = performance.now();
+          this.elapsedTime = 0;
+          this.fpsSmooth = 60;
+          this.fpsUpdateAccum = 0;
+          this.rafId = 0;
+
+          this.input = { moveX: 0, moveZ: 0, sprint: false, block: false, keys: new Set(), dragging: false, lastX: 0, lastY: 0, dragMoved: 0 };
+          this.touchState = { joyId: null, joyStartX: 0, joyStartY: 0, joyX: 0, joyY: 0, camId: null, camLastX: 0, camLastY: 0 };
+          this.activeShop = null;
+          this.pendingAttack = null; this.hitStopTimer = 0; this.cameraShake = 0; this._saveTimer = 0;
+          window.__valoriaGame = this;
+          this._loadProgress();
+
+          this._bindEvents();
+          UI.renderWeaponBar(this.player, (slot) => this._selectWeaponSlot(slot));
+          UI.updateHUD(this.player, this.enemyMgr);
+
+          [['ico-hp','heart'],['ico-st','bolt'],['ico-hu','bread'],['ico-th','drop']].forEach((x) => { document.getElementById(x[0]).innerHTML = IC[x[1]]; });
+          this.rafId = requestAnimationFrame((now) => this._loop(now));
+        }
+
+        _saveProgress() {
+          try { localStorage.setItem('valoria_progress_v1', JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp })); } catch (err) { /* storage may be disabled */ }
+        }
+
+        _loadProgress() {
+          try {
+            const raw = localStorage.getItem('valoria_progress_v1'); if (!raw) return;
+            const data = JSON.parse(raw); if (!data || typeof data !== 'object') return;
+            const p = this.player;
+            if (Number.isFinite(data.gold)) p.gold = Math.max(0, data.gold);
+            if (Array.isArray(data.ownedWeapons)) data.ownedWeapons.forEach((id) => { if (CONFIG.weapons.some((w) => w.id === id)) p.ownedWeapons.add(id); });
+            if (data.inv && typeof data.inv === 'object') Object.keys(p.inv).forEach((k) => { if (Number.isFinite(data.inv[k])) p.inv[k] = Math.max(0, data.inv[k]); });
+            if (data.armor && typeof data.armor === 'object') Object.assign(p.armor, data.armor);
+            if (data.studioParts && typeof data.studioParts === 'object') p.studioParts = Object.assign({}, data.studioParts);
+            if (Number.isFinite(data.shieldPurchases)) p.shieldPurchases = clamp(data.shieldPurchases, 0, 3);
+            if (Number.isFinite(data.kills)) p.kills = Math.max(0, data.kills);
+            if (data.weaponLevels) Object.assign(p.weaponLevels, data.weaponLevels);
+            if (Number.isFinite(data.maxHp)) p.maxHp = Math.max(CONFIG.player.initialHp, data.maxHp);
+            if (Number.isFinite(data.hp)) p.hp = clamp(data.hp, 1, p.maxHp);
+            LowPolyFactory.applyModularArmor(p.rig, p.armor);
+            if (data.equippedWeaponId && p.ownedWeapons.has(data.equippedWeaponId)) p.equipWeapon(data.equippedWeaponId, true);
+          } catch (err) { console.warn('Progress Valoria gagal dimuat:', err); }
+        }
+
+        _isTouchDevice() { return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900; }
+
+        _bindEvents() {
+          window.addEventListener('resize', () => this.world.resize());
+          document.getElementById('btn-start').addEventListener('click', () => this.startGame());
+          document.getElementById('btn-close-shop').addEventListener('click', () => this.closeShop());
+          document.getElementById('btn-close-shop-top').addEventListener('click', () => this.closeShop());
+          document.getElementById('btn-help').addEventListener('click', () => this.openHelp());
+          document.getElementById('btn-inventory').addEventListener('click', () => { if (this.state === 'playing') this.openInventory(); });
+          document.getElementById('inventory-screen').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-act]'); if (!b) return;
+            const a = b.dataset.act, v = b.dataset.v, p = this.player;
+            if (a === 'close') { this.closeInventory(); return; }
+            if (a === 'tab') this.invFilter = v;
+            else if (a === 'sel') this.invSel = v;
+            else if (a === 'use') {
+              const it = this._invItems().find((i) => i.id === this.invSel); if (!it) return;
+              if (it.type === 'weapon') p.equipWeapon(it.id); else if (it.type === 'armor') p.equipArmor(it.id); else this.useItem(it.id);
+            } else if (a === 'cycle') { this.wdOpen = true; this.wdTab = v; }
+            else if (a === 'wd') this.wdOpen = !this.wdOpen;
+            else if (a === 'wdtab') this.wdTab = v;
+            else if (a === 'wdset') { p.studioParts={}; p.equipArmor(v); }
+            else if (a === 'wdpiece') { if(window.CharImport&&window.CharImport.setPart)window.CharImport.setPart(p,b.dataset.s,v); else p.equipArmorPiece(b.dataset.s,v); }
+            else if (a === 'cyclew') { const ow = CONFIG.weapons.filter((w) => p.ownedWeapons.has(w.id)); p.equipWeapon(ow[(ow.findIndex((w) => w.id === p.equippedWeaponId) + 1) % ow.length].id); }
+            else if (a === 'qs') this._selectWeaponSlot(Number(v));
+            this._renderInventory(); this._saveProgress();
+          });
+          document.getElementById('btn-close-help').addEventListener('click', () => this.closeHelp());
+          document.getElementById('btn-respawn').addEventListener('click', () => this.respawnPlayer());
+          document.getElementById('btn-f3').addEventListener('click', () => this.toggleDebug());
+
+          const audioBtn = document.getElementById('btn-audio');
+          audioBtn.addEventListener('click', () => {
+            SoundEngine.unlock(); SoundEngine.muted = !SoundEngine.muted;
+            audioBtn.textContent = SoundEngine.muted ? 'MUTE' : 'AUDIO';
+            UI.showToast(SoundEngine.muted ? 'Audio disenyapkan' : 'Audio diaktifkan');
+          });
+
+
+          // Settings menu: replaces the visible utility buttons; keyboard shortcuts remain active.
+          const settingsOverlay = document.getElementById('settings-overlay');
+          const openSettings = () => {
+            if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+            if (this.state === 'playing') this.state = 'settings';
+            settingsOverlay.classList.add('open');
+          };
+          const closeSettings = () => {
+            settingsOverlay.classList.remove('open');
+            if (this.state === 'settings') this.state = 'playing';
+            document.body.classList.remove('ui-layout-edit');
+            const lm = document.getElementById('setting-layout-mode'); if (lm) lm.checked = false;
+          };
+          this.openSettings = openSettings;
+          let wasLocked = false;
+          document.addEventListener('pointerlockchange', () => {
+            const now = document.pointerLockElement === this.canvas;
+            if (wasLocked && !now && this.state === 'playing') openSettings();
+            wasLocked = now;
+          });
+          window.addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat && this.state === 'playing' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) openSettings(); });
+          if (!MOBILE) { const st = document.createElement('style'); st.textContent = '#touch-controls,#ci-tas,#ci-set{display:none!important}'; document.head.appendChild(st); }
+          document.getElementById('settings-close').addEventListener('click', closeSettings);
+          document.getElementById('settings-resume').addEventListener('click', closeSettings);
+          document.querySelectorAll('.settings-tabs button').forEach((b) => b.addEventListener('click', () => {
+            document.querySelectorAll('.settings-tabs button').forEach(x => x.classList.toggle('selected', x === b));
+            document.querySelectorAll('.settings-panel').forEach(x => x.hidden = x.dataset.panel !== b.dataset.tab);
+          }));
+          document.getElementById('setting-audio-toggle').addEventListener('change', e => {
+            SoundEngine.unlock(); SoundEngine.muted = !e.target.checked;
+          });
+          document.getElementById('setting-volume').addEventListener('input', e => {
+            SoundEngine.masterVolume = Number(e.target.value) / 100;
+          });
+          document.getElementById('setting-quality').addEventListener('change', e => {
+            const ratio = e.target.value === 'low' ? 0.8 : e.target.value === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.35);
+            if (this.renderer) this.renderer.setPixelRatio(ratio);
+            if (this.renderer && this.camera) { this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false); this.camera.aspect = this.canvas.clientWidth / Math.max(1,this.canvas.clientHeight); this.camera.updateProjectionMatrix(); }
+          });
+          document.getElementById('setting-shadows').addEventListener('change', e => { if (this.renderer) this.renderer.shadowMap.enabled = e.target.checked; });
+          document.getElementById('setting-effects').addEventListener('change', e => { document.body.classList.toggle('reduced-effects', !e.target.checked); });
+          document.getElementById('setting-sensitivity').addEventListener('input', e => { this.cameraSensitivity = Number(e.target.value) / 100; });
+          document.getElementById('setting-invert').addEventListener('change', e => { this.invertCameraY = e.target.checked; });
+          document.getElementById('settings-reset').addEventListener('click', () => {
+            document.getElementById('setting-volume').value = 70; SoundEngine.masterVolume = .7;
+            document.getElementById('setting-audio-toggle').checked = true; SoundEngine.muted = false;
+            document.getElementById('setting-quality').value = 'medium';
+            document.getElementById('setting-shadows').checked = true; if (this.renderer) this.renderer.shadowMap.enabled = true;
+            document.getElementById('setting-effects').checked = true; document.body.classList.remove('reduced-effects');
+            document.getElementById('setting-sensitivity').value = 100; this.cameraSensitivity = 1;
+            document.getElementById('setting-invert').checked = false; this.invertCameraY = false;
+          });
+          const layoutNodes = ['minimap-wrap','vitals','compass-wrap','weapon-bar','money-hud'].map(id => document.getElementById(id)).filter(Boolean);
+          document.getElementById('setting-layout-mode').addEventListener('change', e => {
+            document.body.classList.toggle('ui-layout-edit', e.target.checked);
+            if (e.target.checked) UI.showToast('Geser elemen HUD untuk mengatur posisi');
+          });
+          layoutNodes.forEach(node => {
+            node.addEventListener('pointerdown', e => {
+              if (!document.body.classList.contains('ui-layout-edit') || e.target.closest('button')) return;
+              const rect = node.getBoundingClientRect(); node.setPointerCapture(e.pointerId);
+              node._dragOffset = {x:e.clientX-rect.left,y:e.clientY-rect.top};
+              node.style.position='fixed'; node.style.left=rect.left+'px'; node.style.top=rect.top+'px'; node.style.right='auto'; node.style.bottom='auto'; e.preventDefault();
+            });
+            node.addEventListener('pointermove', e => {
+              if (!node.hasPointerCapture(e.pointerId) || !node._dragOffset) return;
+              const x=Math.max(0,Math.min(innerWidth-node.offsetWidth,e.clientX-node._dragOffset.x));
+              const y=Math.max(0,Math.min(innerHeight-node.offsetHeight,e.clientY-node._dragOffset.y));
+              node.style.left=x+'px'; node.style.top=y+'px';
+            });
+            node.addEventListener('pointerup', e => { if(node.hasPointerCapture(e.pointerId)) node.releasePointerCapture(e.pointerId); node._dragOffset=null; });
+          });
+          document.getElementById('layout-reset').addEventListener('click', () => {
+            layoutNodes.forEach(n => { n.style.position='';n.style.left='';n.style.top='';n.style.right='';n.style.bottom=''; });
+          });
+          window.addEventListener('keydown', (e) => {
+            const code = e.code;
+            if (code === 'F3') { e.preventDefault(); this.toggleDebug(); return; }
+            if (code === 'Slash' || code === 'Question') { if (this.state === 'playing') { e.preventDefault(); this.openHelp(); return; } }
+            if ((code === 'KeyI' || code === 'Tab') && (this.state === 'playing' || this.state === 'inventory')) { e.preventDefault(); if (this.state === 'inventory') this.closeInventory(); else this.openInventory(); return; }
+            if (code === 'KeyC' && this.state === 'playing') { e.preventDefault(); this.openInventory(true); return; }
+            if (code === 'Escape') {
+              e.preventDefault();
+              if (this.state === 'settings') closeSettings();
+              else if (this.state === 'shop') this.closeShop();
+              else if (this.state === 'help') this.closeHelp();
+              else if (this.state === 'inventory') this.closeInventory();
+              else if (this.state === 'playing') openSettings();
+              return;
+            }
+            if (code === 'KeyE') {
+              if (this.state === 'shop') this.closeShop();
+              else if (this.state === 'playing') {
+                if (!this._toggleNearbyHouse() && this.activeShop) this.openShop();
+              }
+              return;
+            }
+            if (this.state !== 'playing') return;
+            if (code === 'Space') { e.preventDefault(); SoundEngine.unlock(); this.player.triggerJump(); }
+            if (code === 'KeyF') { SoundEngine.unlock(); this._performAttack(); }
+            if (code === 'KeyQ') { SoundEngine.unlock(); this.input.block = true; }
+            if (code === 'Digit1') this._selectWeaponSlot(1);
+            if (code === 'Digit2') this._selectWeaponSlot(2);
+            if (code === 'Digit3') this._selectWeaponSlot(3);
+            if (code === 'Digit4') this._selectWeaponSlot(4);
+            this.input.keys.add(code);
+          });
+
+          window.addEventListener('keyup', (e) => {
+            this.input.keys.delete(e.code);
+            if (e.code === 'KeyQ') this.input.block = false;
+          });
+
+          this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+          this.canvas.addEventListener('mousedown', (e) => {
+            if (this.state !== 'playing') return;
+            SoundEngine.unlock();
+            if (e.button === 2) { this.input.block = true; return; }
+            if (e.button !== 0) return;
+            if (document.pointerLockElement === this.canvas) { this._performAttack(); return; }
+            this.input.dragging = true; this.input.lastX = e.clientX; this.input.lastY = e.clientY; this.input.dragMoved = 0;
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (this.state !== 'playing') return;
+            const sens = 0.0046 * (this.cameraSensitivity || 1);
+            const invertY = this.invertCameraY ? -1 : 1;
+            if (document.pointerLockElement === this.canvas) {
+              this.player.camYaw -= e.movementX * sens;
+              this.player.camPitch = clamp(this.player.camPitch + e.movementY * sens * invertY, 0.14, 1.05);
+            } else if (this.input.dragging) {
+              const dx = e.clientX - this.input.lastX, dy = e.clientY - this.input.lastY;
+              this.input.lastX = e.clientX; this.input.lastY = e.clientY;
+              this.input.dragMoved += Math.abs(dx) + Math.abs(dy);
+              this.player.camYaw -= dx * sens * 1.15;
+              this.player.camPitch = clamp(this.player.camPitch + dy * sens * invertY, 0.14, 1.05);
+            }
+          });
+
+          window.addEventListener('mouseup', (e) => {
+            if (e.button === 2) { this.input.block = false; return; }
+            if (!this.input.dragging) return;
+            this.input.dragging = false;
+            if (this.state === 'playing' && this.input.dragMoved < 6) this._performAttack();
+          });
+
+          this.canvas.addEventListener('dblclick', () => {
+            if (this.state === 'playing' && this.canvas.requestPointerLock) {
+              try { this.canvas.requestPointerLock(); } catch (err) {}
+            }
+          });
+
+          document.addEventListener('pointerlockchange', () => {
+            const locked = document.pointerLockElement === this.canvas;
+            this.canvas.classList.toggle('pointer-locked', locked);
+            document.getElementById('crosshair').classList.toggle('visible', locked && this.state === 'playing');
+          });
+
+          this.canvas.addEventListener('wheel', (e) => {
+            if (this.state !== 'playing') return;
+            this.player.camTargetDistance = clamp(this.player.camTargetDistance + e.deltaY * 0.006, 4.8, 15.5);
+          }, { passive: true });
+
+          this._bindTouchControls();
+        }
+
+        _bindTouchControls() {
+          const joyZone = document.getElementById('joystick-zone');
+          const joyKnob = document.getElementById('joystick-knob');
+          joyZone.addEventListener('touchstart', (e) => {
+            e.preventDefault(); SoundEngine.unlock();
+            const t = e.changedTouches[0];
+            this.touchState.joyId = t.identifier;
+            const rect = joyZone.getBoundingClientRect();
+            this.touchState.joyStartX = rect.left + rect.width * 0.5;
+            this.touchState.joyStartY = rect.top + rect.height * 0.5;
+          }, { passive: false });
+          joyZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+              if (t.identifier !== this.touchState.joyId) continue;
+              const maxR = 36;
+              let dx = t.clientX - this.touchState.joyStartX, dy = t.clientY - this.touchState.joyStartY;
+              const len = Math.hypot(dx, dy);
+              if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
+              joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+              this.touchState.joyX = dx / maxR; this.touchState.joyY = dy / maxR;
+            }
+          }, { passive: false });
+          const endJoy = (e) => {
+            for (const t of e.changedTouches) {
+              if (t.identifier !== this.touchState.joyId) continue;
+              this.touchState.joyId = null; this.touchState.joyX = 0; this.touchState.joyY = 0;
+              joyKnob.style.transform = 'translate(0px, 0px)';
+            }
+          };
+          joyZone.addEventListener('touchend', endJoy);
+          joyZone.addEventListener('touchcancel', endJoy);
+
+          this.canvas.addEventListener('touchstart', (e) => {
+            if (this.state !== 'playing' || this.touchState.camId !== null) return;
+            const t = e.changedTouches[0];
+            this.touchState.camId = t.identifier; this.touchState.camLastX = t.clientX; this.touchState.camLastY = t.clientY;
+          }, { passive: true });
+          this.canvas.addEventListener('touchmove', (e) => {
+            if (this.state !== 'playing') return;
+            for (const t of e.changedTouches) {
+              if (t.identifier !== this.touchState.camId) continue;
+              const dx = t.clientX - this.touchState.camLastX, dy = t.clientY - this.touchState.camLastY;
+              this.touchState.camLastX = t.clientX; this.touchState.camLastY = t.clientY;
+              const sens = this.cameraSensitivity || 1;
+              const invertY = this.invertCameraY ? -1 : 1;
+              this.player.camYaw -= dx * 0.0068 * sens;
+              this.player.camPitch = clamp(this.player.camPitch + dy * 0.0055 * sens * invertY, 0.14, 1.05);
+            }
+          }, { passive: true });
+          const endCam = (e) => { for (const t of e.changedTouches) if (t.identifier === this.touchState.camId) this.touchState.camId = null; };
+          this.canvas.addEventListener('touchend', endCam);
+          this.canvas.addEventListener('touchcancel', endCam);
+
+          document.getElementById('btn-touch-attack').addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this._performAttack(); }, { passive: false });
+          document.getElementById('btn-touch-jump').addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this.player.triggerJump(); }, { passive: false });
+          const btnTouchBlock = document.getElementById('btn-touch-block');
+          const stopTouchBlock = () => { this.input.block = false; };
+          btnTouchBlock.addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this.input.block = true; }, { passive: false });
+          btnTouchBlock.addEventListener('touchend', stopTouchBlock);
+          btnTouchBlock.addEventListener('touchcancel', stopTouchBlock);
+          document.getElementById('btn-touch-sprint').addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this.player.sprintToggle = !this.player.sprintToggle; }, { passive: false });
+          document.getElementById('btn-touch-shop').addEventListener('click', () => { if (this.activeShop) this.openShop(); });
+        }
+
+        _toggleNearbyHouse() {
+          const playerPos = this.player.position;
+          let nearest = null, nearestDist = 3.0;
+          for (const house of this.world.houses) {
+            const d = Math.hypot(playerPos.x - house.doorWorldPosition.x, playerPos.z - house.doorWorldPosition.z);
+            if (d < nearestDist) { nearest = house; nearestDist = d; }
+          }
+          if (!nearest) return false;
+
+          nearest.doorOpen = !nearest.doorOpen;
+          nearest.doorPivot.rotation.y = nearest.doorOpen ? -Math.PI * 0.48 : 0;
+          const idx = this.world.obstacles.indexOf(nearest.doorObstacle);
+          if (nearest.doorOpen && idx >= 0) this.world.obstacles.splice(idx, 1);
+          else if (!nearest.doorOpen && idx < 0) this.world.obstacles.push(nearest.doorObstacle);
+          UI.showToast(nearest.doorOpen ? 'Pintu dibuka' : 'Pintu ditutup');
+          return true;
+        }
+
+        _updateHouseInteriors() {
+          const p = this.player.position;
+          for (const house of this.world.houses) {
+            const local = house.root.worldToLocal(new THREE.Vector3(p.x, p.y, p.z));
+            const inside = Math.abs(local.x) < house.width * 0.5 - 0.34 &&
+              Math.abs(local.z) < house.depth * 0.5 - 0.34 &&
+              local.y > -0.2 && local.y < house.wallH + 0.4;
+            // Atap disembunyikan saat pemain berada di dalam agar interior terlihat.
+            house.roofGroup.visible = !inside;
+            if (inside) this.player.insideHouse = house;
+            else if (this.player.insideHouse === house) this.player.insideHouse = null;
+          }
+        }
+
+        startGame() {
+          SoundEngine.unlock();
+          this.state = 'playing';
+          document.getElementById('start-screen').classList.add('hidden');
+          document.getElementById('hud').classList.add('active');
+          if (this._isTouchDevice()) document.getElementById('touch-controls').classList.add('enabled');
+          UI.showToast('Selamat datang di Desa Valoria!');
+        }
+
+        toggleDebug() {
+          this.debugOpen = !this.debugOpen;
+          document.getElementById('debug-panel').classList.toggle('visible', this.debugOpen);
+          document.getElementById('btn-f3').classList.toggle('active', this.debugOpen);
+        }
+
+        openShop() {
+          if (!this.activeShop) return;
+          if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+          this.state = 'shop';
+          this.input.keys.clear();
+          this.input.block = false;
+          UI.renderShop(this.player, (w) => this._handleShopWeapon(w), (r) => this._handleShopResource(r), this.activeShop);
+          document.getElementById('shop-modal').classList.add('open');
+        }
+
+        closeShop() {
+          document.getElementById('shop-modal').classList.remove('open');
+          this.state = 'playing';
+          UI.renderWeaponBar(this.player, (slot) => this._selectWeaponSlot(slot));
+          UI.updateHUD(this.player, this.enemyMgr);
+        }
+
+        openInventory(wd) {
+          this.wdOpen = !!wd;
+          if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+          this.state = 'inventory'; this.input.keys.clear(); this.input.block = false;
+          this.invFilter = this.invFilter || 'all';
+          document.getElementById('inventory-screen').classList.add('open');
+          this._initPreview();
+          this._renderInventory();
+        }
+
+        closeInventory() {
+          document.getElementById('inventory-screen').classList.remove('open');
+          this.state = 'playing';
+          UI.renderWeaponBar(this.player, (slot) => this._selectWeaponSlot(slot));
+        }
+
+        _invItems() {
+          const p = this.player, out = [];
+          const emo = ITEM_IC;
+          CONFIG.weapons.forEach((w) => { if (p.ownedWeapons.has(w.id)) out.push({ id: w.id, type: 'weapon', name: w.name, desc: `${w.desc} DMG ${w.damage} · Jangkauan ${w.range}m`, icon: UI.getWeaponIconSvg(w.id), on: p.equippedWeaponId === w.id }); });
+          CONFIG.resources.forEach((r) => { if (emo[r.id] && p.inv[r.id] > 0) out.push({ id: r.id, type: 'item', name: r.name, desc: r.desc, icon: `<span class="inv-emo">${emo[r.id]}</span>`, n: p.inv[r.id] }); });
+          return out;
+        }
+
+        useItem(id) {
+          const p = this.player, r = CONFIG.resources.find((x) => x.id === id);
+          if (!r || !(p.inv[id] > 0)) return;
+          if (id === 'red_potion') { if (p.hp >= p.maxHp) { UI.showToast('HP sudah penuh', 'error'); return; } p.hp = Math.min(p.maxHp, p.hp + r.healAmount); SoundEngine.heal(); }
+          else if (id === 'bread' || id === 'water') { const k = id === 'bread' ? 'hunger' : 'thirst'; if ((p[k] === undefined ? 100 : p[k]) >= 99) { UI.showToast('Sudah kenyang', 'error'); return; } p[k] = Math.min(100, (p[k] === undefined ? 100 : p[k]) + r.restore); SoundEngine.heal(); }
+          else if (id === 'whetstone') { p.whetstoneTimer = r.duration; SoundEngine.buy(); }
+          p.inv[id]--;
+        }
+
+        _renderInventory() {
+          const p = this.player, f = this.invFilter;
+          const list = this._invItems().filter((i) => f === 'all' || i.type === f);
+          if (!list.some((i) => i.id === this.invSel)) this.invSel = list[0] ? list[0].id : null;
+          const sel = list.find((i) => i.id === this.invSel);
+          const tabs = [['all', 'Semua'], ['weapon', 'Senjata'], ['item', 'Konsumsi']].map((t) => `<button class="inv-tab${f === t[0] ? ' on' : ''}" data-act="tab" data-v="${t[0]}">${t[1]}</button>`).join('');
+          const grid = list.map((i) => `<button class="inv-cell${i.id === this.invSel ? ' sel' : ''}${i.on ? ' eq' : ''}" data-act="sel" data-v="${i.id}">${i.icon}${i.n ? `<b>${i.n}</b>` : ''}</button>`).join('') || '<p class="inv-empty">Kosong</p>';
+          const label = !sel ? '' : sel.type === 'armor' ? 'Pasang' : sel.type === 'weapon' && sel.on ? 'Dipakai' : 'Pakai';
+          const detail = sel ? `<h4>${sel.name}</h4><p>${sel.desc}</p><button class="shop-btn" data-act="use" ${sel.on ? 'disabled' : ''}>${label}</button>` : '<p class="inv-empty">Pilih item</p>';
+          const slots = CONFIG.armorSlots.map((s) => `<button class="inv-slot" data-act="cycle" data-v="${s.id}"><span>${s.icon} ${s.label}</span><em>${CONFIG.armorPartNames[s.id][p.armor[s.id]]}</em></button>`).join('');
+          const quick = CONFIG.weapons.map((w) => `<button class="inv-q${p.equippedWeaponId === w.id ? ' eq' : ''}${p.ownedWeapons.has(w.id) ? '' : ' lock'}" data-act="qs" data-v="${w.slot}">${w.slot}</button>`).join('');
+          const pc = (v) => Math.round(clamp(v === undefined ? 100 : v, 0, 100)) + '%';
+          const slot = (act, v, ico, lab, val, sw) => `<button class="inv-ps" data-act="${act}" data-v="${v}"><i>${ico}</i>${lab}<b>${val}</b><s style="background:${sw || 'transparent'}"></s></button>`;
+          const studioLoad = window.CharImport && window.CharImport.getLoadout ? window.CharImport.getLoadout(p) : {};
+          const studioCat = window.CharImport && window.CharImport.getCatalog ? window.CharImport.getCatalog() : {};
+          const studioSlot = { helm:'head', chest:'torso', legs:'legs', boots:'boots', cape:'cape' };
+          const partLabel = (slot) => studioCat&&studioCat[slot]&&studioCat[slot][studioLoad[slot]] ? studioCat[slot][studioLoad[slot]].label : '—';
+          const sh = (id) => id==='chest' ? [partLabel('torso'),partLabel('shoulders'),partLabel('arms')].join(' · ') : partLabel(studioSlot[id]||id);
+          const colorHex = (v) => '#'+((v||0x888888)>>>0).toString(16).padStart(6,'0').slice(-6);
+          const partColor = (id) => {
+            const slot=studioSlot[id]||id, item=studioCat&&studioCat[slot]&&studioCat[slot][studioLoad[slot]];
+            return item ? colorHex(item.color) : '#8a7868';
+          };
+          const pc2 = (id) => `<span style="color:${partColor(id)}">${IC[id]}</span>`;
+          const swc = (id) => `linear-gradient(135deg, ${partColor(id)} 50%, #343b48 50%)`;
+          const set = (id, h) => { document.getElementById(id).innerHTML = h; };
+          const cw = CONFIG.weapons.find((w) => w.id === p.equippedWeaponId);
+          set('inv-tabs', tabs); set('inv-grid', grid); set('inv-detail', detail); set('inv-quick', quick);
+          set('inv-sl', CONFIG.armorSlots.slice(0, 4).map((x) => slot('cycle', x.id, pc2(x.id), x.label.toUpperCase(), sh(x.id), swc(x.id))).join(''));
+          set('inv-sr', slot('cycle', 'cape', pc2('cape'), 'JUBAH', sh('cape'), swc('cape')) + slot('cyclew', '', UI.getWeaponIconSvg(cw.id), 'SENJATA', cw.shortName, '') + `<div class="inv-ps"><i style="color:${p.shieldPurchases ? '#e8be5a' : '#6a6a72'}">${IC.shield}</i>PERISAI<b>${p.shieldPurchases}/3</b></div>`);
+          const bar = (l, v, t, c) => `<div class="sb"><div class="sbl"><span>${l}</span><b>${t}</b></div><div class="sbt"><i style="width:${clamp(v, 0, 100)}%;background:${c}"></i></div></div>`;
+          const aset = CONFIG.armors.find((x) => x.id === p.equippedArmorId);
+          const armorDef = window.CharImport && window.CharImport.getDefense ? window.CharImport.getDefense(p) : 0;
+          const armorMitigation = Math.round(Math.min(0.40, armorDef * 0.004) * 100);
+          const red = Math.round(Math.min(0.88, CONFIG.player.blockDamageReduction + p.shieldPurchases * CONFIG.player.blockShieldBonusPerTier) * 100);
+          const hv = p.hunger === undefined ? 100 : p.hunger, tv = p.thirst === undefined ? 100 : p.thirst;
+          set('inv-sum', `<div class="sn"><h4>Valoria Survivor</h4><small>${cw.name} · ${(p.studioParts&&Object.keys(p.studioParts).length)?'Studio Kustom':(aset?aset.name:'Equipment kustom')} · ${armorDef} DEF</small></div>` +
+            `<div class="sbx">${bar('HP', p.hp / p.maxHp * 100, Math.ceil(p.hp) + ' / ' + p.maxHp, 'linear-gradient(90deg,#b52a3e,#ff4d6a)')}${bar('Stamina', p.stamina, Math.round(p.stamina) + '%', 'linear-gradient(90deg,#c9a233,#f6d65a)')}${bar('Lapar', hv, Math.round(hv) + '%', 'linear-gradient(90deg,#c9701c,#f2a14a)')}${bar('Haus', tv, Math.round(tv) + '%', 'linear-gradient(90deg,#2a8fc4,#5cc8f2)')}</div>` +
+            `<div class="scg"><div class="sc"><small>Gold</small><b style="color:#ff4d6a">${p.gold} G</b></div><div class="sc"><small>Monster gugur</small><b>${p.kills}</b></div><div class="sc"><small>DMG efektif</small><b style="color:#5be37d">${p.getEffectiveDamage()}</b></div><div class="sc"><small>Pertahanan</small><b>${armorDef} DEF · ${armorMitigation}%</b></div><div class="sc"><small>Reduksi tangkis</small><b>${red}%</b></div></div>` +
+            `<div class="sbf"><small>BUFF AKTIF</small>${p.whetstoneTimer > 0 ? '+20% DMG · ' + Math.ceil(p.whetstoneTimer) + ' dtk' : 'Tidak ada buff aktif.'}</div>`);
+          const wdo = !!this.wdOpen;
+          document.getElementById('inv-lv').style.display = wdo ? 'none' : '';
+          document.getElementById('inv-wd').style.display = wdo ? 'flex' : 'none';
+          document.getElementById('inv-lh').textContent = wdo ? 'WARDROBE' : 'INVENTORY';
+          const wb = document.getElementById('btn-wd'); wb.classList.toggle('active', wdo); wb.textContent = wdo ? 'TUTUP WARDROBE' : 'WARDROBE';
+          if (wdo) this._renderWd();
+          if (this._pv) this._syncPreview();
+        }
+
+        _renderWd() {
+          const p = this.player, tab = this.wdTab || 'set';
+          const studioSlots = [
+            ['head','Helm','⛑'],['torso','Torso','🛡'],['shoulders','Bahu','🦾'],
+            ['arms','Lengan','🥊'],['cape','Jubah','🧣'],['legs','Celana','👖'],['boots','Boots','🥾']
+          ];
+          const tabs = [['set','Set'], ...studioSlots.map(x=>[x[0],x[1]])]
+            .map(t=>`<button class="inv-tab${tab===t[0]?' on':''}" data-act="wdtab" data-v="${t[0]}">${t[1]}</button>`).join('');
+          let cells='';
+          if(tab==='set'){
+            cells=CONFIG.armors.filter(a=>['no_armor','valoria_knight','ranger_tunic','royal_paladin','northern_viking'].includes(a.id)).map(a=>`<button class="wd-c${p.equippedArmorId===a.id?' on':''}" data-act="wdset" data-v="${a.id}">
+              <span class="wd-i" style="color:${a.id==='no_armor'?'#c58f65':'#d4af5c'}">${a.id==='no_armor'?'◌':IC.chest}</span>
+              <b>${a.name}</b><small>${a.desc}</small><s style="background:${a.swatch}"></s></button>`).join('');
+          }else{
+            const cat=window.CharImport&&window.CharImport.getCatalog?window.CharImport.getCatalog():null;
+            const load=window.CharImport&&window.CharImport.getLoadout?window.CharImport.getLoadout(p):{};
+            const slotMeta=studioSlots.find(x=>x[0]===tab);
+            const options=cat&&cat[tab]?Object.values(cat[tab]):[];
+            cells=options.map(item=>{
+              const col='#'+((item.color||0x777777)>>>0).toString(16).padStart(6,'0').slice(-6);
+              const def=item.defense||0;
+              const extra=def>0?`+${def} DEF`:tab==='cape'?'Kosmetik':'Tanpa bonus DEF';
+              return `<button class="wd-c${load[tab]===item.id?' on':''}" data-act="wdpiece" data-s="${tab}" data-v="${item.id}">
+                <span class="wd-i" style="color:${col}">${slotMeta?slotMeta[2]:'◆'}</span>
+                <b>${item.label||item.id}</b><small>${extra}</small><s style="background:${col}"></s></button>`;
+            }).join('')||'<p class="inv-empty">Data slot belum tersedia.</p>';
+          }
+          document.getElementById('inv-wd').innerHTML = `<div class="inv-tabs">${tabs}</div><div class="wd-grid">${cells}</div>`;
+        }
+
+        _initPreview() {
+          if (this._pv) return;
+          const cv = document.getElementById('inv-cv');
+          const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+          r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          r.outputEncoding = THREE.sRGBEncoding; r.setClearColor(0x000000, 0);
+          const sc = new THREE.Scene();
+          sc.add(new THREE.HemisphereLight(0xdfe8ff, 0x554433, 0.95));
+          const d = new THREE.DirectionalLight(0xffffff, 1.15); d.position.set(3, 5, 4); sc.add(d);
+          const rig = LowPolyFactory.createPlayerMesh();
+          rig.shieldGroup.rotation.y = 0.873 - Math.PI / 2;
+          rig.leftElbow.rotation.x = -0.18; rig.rightElbow.rotation.x = -0.22; rig.rightArm.rotation.x = 0.08;
+          rig.contactShadow.visible = false;
+          sc.add(rig.root);
+          const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+          cam.position.set(0, 1.15, 6.2); cam.lookAt(0, 0.98, 0);
+          this._pv = { r, sc, rig, cam, yaw: 0.35, wm: null };
+          this._pvX = null;
+          document.getElementById('inv-pv').addEventListener('pointerdown', (e) => { this._pvX = e.clientX; });
+          window.addEventListener('pointermove', (e) => { if (this._pvX !== null && this._pv) { this._pv.yaw += (e.clientX - this._pvX) * 0.012; this._pvX = e.clientX; } });
+          window.addEventListener('pointerup', () => { this._pvX = null; });
+        }
+
+        _syncPreview() {
+          const pv = this._pv, p = this.player;
+          LowPolyFactory.applyModularArmor(pv.rig, p.armor);
+          if (pv.wm) LowPolyFactory.disposeWeaponInstance(pv.wm);
+          pv.wm = LowPolyFactory.createWeaponMesh(p.equippedWeaponId);
+          pv.rig.weaponMount.add(pv.wm);
+        }
+
+        _renderPreview(dt) {
+          const pv = this._pv, cv = document.getElementById('inv-cv');
+          if (!pv || !cv || cv.clientWidth < 10) return;
+          pv.rig.root.rotation.y = pv.yaw;
+          LowPolyFactory.syncRig(pv.rig);
+          const w = cv.clientWidth, h = cv.clientHeight;
+          if (pv.w !== w || pv.h !== h) { pv.w = w; pv.h = h; pv.r.setSize(w, h, false); pv.cam.aspect = w / h; pv.cam.updateProjectionMatrix(); }
+          pv.r.render(pv.sc, pv.cam);
+        }
+
+        openHelp() { if (document.pointerLockElement === this.canvas) document.exitPointerLock(); this.state = 'help'; document.getElementById('help-modal').classList.add('open'); }
+        closeHelp() { document.getElementById('help-modal').classList.remove('open'); this.state = 'playing'; }
+
+        _selectWeaponSlot(slotNumber) {
+          const weapon = CONFIG.weapons.find((w) => w.slot === slotNumber);
+          if (!weapon) return;
+          if (!this.player.ownedWeapons.has(weapon.id)) { SoundEngine.error(); UI.showToast(`${weapon.name} belum dimiliki (${weapon.price} Gold)`, 'error'); return; }
+          if (this.player.equippedWeaponId !== weapon.id) {
+            this.player.equipWeapon(weapon.id);
+            UI.renderWeaponBar(this.player, (s) => this._selectWeaponSlot(s));
+            UI.showToast(`Senjata diganti: ${weapon.name}`);
+          }
+        }
+
+        _handleShopWeapon(weapon) {
+          if (this.player.ownedWeapons.has(weapon.id)) {
+            this.player.equipWeapon(weapon.id);
+            UI.showToast(`Memakai ${weapon.name}`, 'success');
+          } else {
+            if (this.player.gold < weapon.price) { SoundEngine.error(); UI.showToast('Gold tidak cukup!', 'error'); return; }
+            this.player.gold -= weapon.price;
+            this.player.ownedWeapons.add(weapon.id);
+            this.player.equipWeapon(weapon.id, true);
+            SoundEngine.buy();
+            UI.showToast(`Berhasil membeli ${weapon.name}!`, 'success');
+          }
+          this._saveProgress();
+          UI.renderShop(this.player, (w) => this._handleShopWeapon(w), (r) => this._handleShopResource(r), this.activeShop);
+          UI.renderWeaponBar(this.player, (s) => this._selectWeaponSlot(s));
+          UI.updateHUD(this.player, this.enemyMgr);
+        }
+
+        _handleShopResource(res) {
+          if (!res) return;
+          if (res.id === 'leather_shield' && this.player.shieldPurchases >= res.maxPurchases) return;
+          if (this.player.gold < res.price) { SoundEngine.error(); UI.showToast('Gold tidak cukup!', 'error'); return; }
+          if (['red_potion', 'bread', 'water', 'whetstone'].includes(res.id)) {
+            this.player.gold -= res.price;
+            this.player.inv[res.id] = (this.player.inv[res.id] || 0) + 1;
+            SoundEngine.buy(); UI.showToast(res.name + ' masuk tas', 'success');
+          } else if (res.id === 'leather_shield') {
+            this.player.gold -= res.price; this.player.shieldPurchases++; this.player.maxHp += res.maxHpBonus;
+            this.player.hp = Math.min(this.player.maxHp, this.player.hp + res.maxHpBonus);
+            SoundEngine.buy(); UI.showToast(`Perisai Kulit +${res.maxHpBonus} Max HP (${this.player.shieldPurchases}/3)`, 'success');
+          } else return;
+          this._saveProgress();
+          UI.renderShop(this.player, (w) => this._handleShopWeapon(w), (r) => this._handleShopResource(r), this.activeShop);
+          UI.updateHUD(this.player, this.enemyMgr);
+        }
+
+        _performAttack() {
+          const attack = this.player.triggerAttack();
+          if (!attack) return;
+          this.pendingAttack = attack;
+        }
+
+        _applyPendingAttack() {
+          if (!this.pendingAttack) return;
+          const attack = this.pendingAttack; this.pendingAttack = null;
+          this.enemyMgr.applyPlayerAttack(attack,
+            (enemy, dmg, isBuffed, crit) => { UI.spawnFloatingText(`${crit ? 'CRIT ' : ''}-${dmg}`, new THREE.Vector3(enemy.x, enemy.y + 1.8, enemy.z), this.world.camera, crit ? 'parry' : (isBuffed ? 'buff-dmg' : 'dmg')); },
+            (enemy, goldReward) => { this.player.kills++; this.player.gold += goldReward; this.player.totalGoldEarned += goldReward; SoundEngine.coin(); UI.spawnFloatingText(`+${goldReward} G`, new THREE.Vector3(enemy.x, enemy.y + 2.25, enemy.z), this.world.camera, 'gold'); }
+          );
+          this._saveProgress();
+        }
+
+        _checkDeath() {
+          if (this.player.hp > 0 || this.state === 'dead') return;
+          this.state = 'dead'; this._saveProgress();
+          if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+          document.getElementById('death-kills').textContent = String(this.player.kills);
+          document.getElementById('death-gold').textContent = String(this.player.totalGoldEarned);
+          document.getElementById('death-weapons').textContent = `${this.player.ownedWeapons.size} / ${CONFIG.weapons.length}`;
+          document.getElementById('death-modal').classList.add('open');
+        }
+
+        respawnPlayer() {
+          document.getElementById('death-modal').classList.remove('open');
+          this.player.resetToVillageSpawn();
+          this.player.hunger = 100; this.player.thirst = 100;
+          this.state = 'playing';
+          UI.updateHUD(this.player, this.enemyMgr);
+          UI.showToast('Anda bangkit kembali di Desa Valoria.', 'success');
+        }
+
+        _readMovementInput() {
+          let mx = this.touchState.joyX, mz = this.touchState.joyY;
+          if (this.input.keys.has('KeyA') || this.input.keys.has('ArrowLeft')) mx -= 1;
+          if (this.input.keys.has('KeyD') || this.input.keys.has('ArrowRight')) mx += 1;
+          if (this.input.keys.has('KeyW') || this.input.keys.has('ArrowUp')) mz -= 1;
+          if (this.input.keys.has('KeyS') || this.input.keys.has('ArrowDown')) mz += 1;
+          this.input.moveX = mx; this.input.moveZ = mz;
+          this.input.sprint = this.input.keys.has('ShiftLeft') || this.input.keys.has('ShiftRight');
+        }
+
+        _checkShopProximity() {
+          let nearestShop = null, bestDist = CONFIG.player.shopInteractRadius;
+          CONFIG.shops.forEach((shop) => {
+            const offset = shop.interactOffsetZ || 0;
+            const ix = shop.x + Math.sin(shop.rotY || 0) * offset;
+            const iz = shop.z + Math.cos(shop.rotY || 0) * offset;
+            const d = distXZ(this.player.position.x, this.player.position.z, ix, iz);
+            if (d <= bestDist) { bestDist = d; nearestShop = shop; }
+          });
+          this.activeShop = nearestShop;
+          const prompt = document.getElementById('interact-prompt');
+          const touchShopBtn = document.getElementById('btn-touch-shop');
+          if (nearestShop && this.state === 'playing') {
+            document.getElementById('interact-text').textContent = `Tukar Gold — ${nearestShop.name} (${nearestShop.npcName})`;
+            prompt.classList.add('visible'); touchShopBtn.classList.add('visible');
+          } else { prompt.classList.remove('visible'); touchShopBtn.classList.remove('visible'); }
+        }
+
+        _loop(nowMs) {
+          this.rafId = requestAnimationFrame((t) => this._loop(t));
+          const rawDt = Math.max(0.0001, (nowMs - this.lastFrameMs) / 1000);
+          this.lastFrameMs = nowMs;
+          let dt = Math.min(rawDt, CONFIG.render.maxDeltaTime);
+          if (this.hitStopTimer > 0) dt *= 0.06;
+          this.elapsedTime += dt;
+          SHADER_UNIFORMS.uTime.value = this.elapsedTime;
+          this.fpsSmooth = this.fpsSmooth * 0.9 + (1 / rawDt) * 0.1;
+
+          if (this.state === 'title') {
+            const a = this.elapsedTime * 0.12;
+            const camX = Math.sin(a) * 16.5, camZ = 18.5 + Math.cos(a) * 7.5;
+            this.world.camera.position.set(camX, 7.6 + getTerrainHeight(camX, camZ), camZ);
+            this.world.camera.lookAt(0, 3.2, -14);
+          } else {
+            if (this.state === 'playing') {
+              this._readMovementInput();
+              this.player.update(dt, this.input, this.elapsedTime);
+              this._updateHouseInteriors();
+              if (this.pendingAttack && this.player.swingAnimTimer > 0) { const swingP = 1 - this.player.swingAnimTimer / this.player.swingDuration; if (swingP >= 0.28 && swingP <= 0.50) this._applyPendingAttack(); }
+          if (this.hitStopTimer > 0) this.hitStopTimer = Math.max(0, this.hitStopTimer - rawDt);
+              if (this.cameraShake > 0) { this.world.camera.position.y += Math.sin(this.elapsedTime * 95) * this.cameraShake * 0.08; this.cameraShake = Math.max(0, this.cameraShake - rawDt * 0.9); }
+          this._saveTimer += dt; if (this._saveTimer >= 2) { this._saveTimer = 0; this._saveProgress(); }
+              UI.tickSurvival(this.player, dt);
+              this.enemyMgr.update(dt, this.player, this.elapsedTime, (result) => {
+                const textPos = this.player.position.clone().add(new THREE.Vector3(0, 2.15, 0));
+                if (result.type === 'parry') UI.spawnFloatingText('PARRY!', textPos, this.world.camera, 'parry');
+                else if (result.type === 'block') UI.spawnFloatingText(`TANGKIS -${result.amount}`, textPos, this.world.camera, 'block');
+                else if (result.type === 'guard_break') { UI.spawnFloatingText(`HANCUR -${result.amount}`, textPos, this.world.camera, 'player-hurt'); UI.showToast('Perisai jebol! Tunggu stamina pulih.', 'error'); }
+                else UI.spawnFloatingText(`-${result.amount}`, textPos, this.world.camera, 'player-hurt');
+              });
+              this._checkShopProximity();
+              this._checkDeath();
+            }
+            document.getElementById('damage-vignette').style.opacity = this.player.hurtFlashTimer > 0 ? String(clamp(this.player.hurtFlashTimer * 3.8, 0, 0.9)) : '0';
+            this.enemyMgr.updateOverlayBars(this.world.camera);
+            UI.updateHUD(this.player, this.enemyMgr);
+          }
+
+          updateGolemEffects(this.world.scene,dt);
+          updateEffects(dt);
+          this.world.updateCullingAndRender(this.player.position, this.elapsedTime);
+          if (this.state === 'inventory') this._renderPreview(dt);
+          if (this.debugOpen) {
+            this.fpsUpdateAccum += dt;
+            if (this.fpsUpdateAccum > 0.12) { this.fpsUpdateAccum = 0; UI.updateDebugPanel(this.fpsSmooth, this.world, this.player, this.enemyMgr); }
+          }
+        }
+      }
+

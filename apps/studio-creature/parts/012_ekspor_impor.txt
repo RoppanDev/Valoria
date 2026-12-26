@@ -1,0 +1,111 @@
+// ================= ekspor / impor =================
+function exportToCharacter() {
+  if (!charPkg) return toast('Karakter belum termuat');
+  const out = clone(charPkg);
+  out.studio = out.studio || {}; out.anims = out.anims || {};
+  out.studio.clips = (out.studio.clips || []).filter(k => !(k.id in S.rider));
+  Object.entries(S.rider).forEach(([id, src]) => { out.studio.clips.push({ id, dur: 4, loop: true, type: 'normal' }); out.anims[id] = src; });
+  download('valoria_character.json', JSON.stringify(out), 'application/json');
+  toast('Import file ini di Studio Karakter untuk mengedit klip tunggang di sana');
+}
+$('#f-char').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const pkg = JSON.parse(await f.text());
+    loadRider(pkg);
+    Object.keys(S.rider).forEach(n => { if (pkg.anims && pkg.anims[n]) S.rider[n] = pkg.anims[n]; });
+    try { localStorage.setItem(CHAR_KEY, JSON.stringify(pkg)); } catch (x) { toast('Terlalu besar untuk disimpan, muat ulang lagi nanti'); }
+    commit(); rebuild(); refresh(); toast('Karakter termuat');
+  } catch (err) { toast('Gagal: ' + err.message); }
+};
+$('#f-import').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!confirm('File berisi kode yang akan dijalankan. Lanjut hanya kalau kamu percaya sumbernya.')) return;
+    if (data.monsters) {   // backup studio monster lama
+      Object.entries(data.monsters).forEach(([id, m]) => { if (m && m.modelCode) S.creatures[id] = blank({ id, name: m.name || id, cat: 'monster', legacy: true, model: m.modelCode, anim: m.animCode || '', zoom: +m.defaultZoom || 4.5, lookY: +m.defaultLookY || 1, over: m.overrides || { transforms: {}, materials: {} } }); });
+    } else S = normalize(data);
+    commit(); choose(S.cur); toast('Berhasil diimpor');
+  } catch (err) { toast('Gagal impor: ' + err.message); }
+};
+function exportGameJs() {
+  const c = C(), fn = 'create_' + c.id.replace(/\W/g, '_');
+  const code = `// ${c.name} — dibuat di Valoria Creature Studio (butuh THREE r128)\n// pakai: const hewan = ${fn}(THREE, scene); scene.add(hewan.group); hewan.update('walk', t, elapsed, dt);\nfunction ${fn}(THREE, scene) {\n` +
+    `const DATA = ${JSON.stringify(c)};\nconst matCache = ${matCache.toString()};\n${makeCtx.toString()}\n${buildCreature.toString().replace(/const b = builtin[\s\S]*?fromCtx\(b\.model\);/, 'throw e;')}\n` +
+    `const built = buildCreature(DATA), m = built.model;\n` +
+    (c.legacy ? `const effects = [];\n${LEGACY_FX.source}\nconst currentType = DATA.id;\n${c.anim.replace(/(?:const|let|var)\s+effects\s*=\s*\[\s*\]\s*;?/, '')}\nconst state = {};\n` +
+      `const run = ${[...c.anim.matchAll(/function\s+(update\w+)\s*\(/g)].map(x => x[1]).filter(n => n !== 'updateEffects').pop() || 'null'};\n` : `const state = {};\n`) +
+    `return { group: built.holder, update(name, t, elapsed, dt) {\n  m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);\n  built.rest.forEach(([n, p, r, s]) => { n.position.copy(p); n.rotation.copy(r); n.scale.copy(s); });\n` +
+    (c.legacy ? `  if (run) run(m, name, t, elapsed, state);\n  updateEffects(dt || 0.016);\n` : `  const src = DATA.anims[name];\n  if (src) new Function('p', 'model', 'animTime', 'elapsed', 'state', 'ctx', 'const t = animTime;\\n' + src)(m.userData.parts, m, t, elapsed, state, {});\n`) +
+    `  built.updates.forEach(f => f(dt || 0.016, elapsed));\n} };\n}\n`;
+  download(c.id + '.js', code, 'text/javascript');
+}
+
+// ================= bar bawah & header =================
+function renderBars() {
+  const c = C(), modes = $('#modes'), clips = $('#clips'); modes.textContent = ''; clips.textContent = '';
+  modes.append(btn('Sendiri', () => setMode('solo'), mode === 'solo' ? 'on' : ''), btn('Dampingi', () => setMode('near'), mode === 'near' ? 'on' : ''), btn('🏇 Tunggangi', () => setMode('ride'), mode === 'ride' ? 'on' : ''));
+  if (mode === 'near') modes.append(btn('✋ Elus', () => { interact('pet'); frame(); }, action === 'pet' ? 'on' : ''), btn('🌾 Beri makan', () => { interact('feed'); frame(); }, action === 'feed' ? 'on' : ''));
+  clipNames(c).forEach(n => clips.append(btn(n, () => { clip = n; t = 0; playing = true; if (c.legacy && n === 'hit') LEGACY_FX.spawnHitEffect(); if (n === 'hit') fire('hurt'); renderBars(); if (tab === 'Anim') renderInspector(); }, clip === n ? 'on' : '')));
+  $('#b-play').textContent = playing ? '⏸ Jeda' : '▶ Putar';
+}
+function refresh() { $('#cname').value = C().name; renderBars(); renderLeft(); renderInspector(); }
+$('#cname').onchange = e => { C().name = e.target.value.trim() || C().name; commit(); refresh(); };
+$('#b-undo').onclick = () => travel(hist);
+$('#b-redo').onclick = () => travel(redo);
+$('#b-export').onclick = () => download('valoria_creatures.json', JSON.stringify(S), 'application/json');
+$('#b-import').onclick = () => $('#f-import').click();
+$('#b-js').onclick = exportGameJs;
+$('#b-grid').onclick = () => { grid.visible = !grid.visible; };
+$('#b-spin').onclick = e => { spin = !spin; e.currentTarget.classList.toggle('on', spin); };
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { yaw = { front: 0, side: Math.PI / 2, back: Math.PI, iso: 0.7 }[b.dataset.cam]; pitch = b.dataset.cam === 'iso' ? 0.3 : 0.08; frame(); });
+$('#b-play').onclick = () => { playing = !playing; renderBars(); };
+$('#b-stop').onclick = () => { playing = false; t = 0; renderBars(); };
+$('#time').oninput = e => { playing = false; t = +e.target.value; renderBars(); };
+$('#speed').oninput = e => { speed = +e.target.value; };
+addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); travel(e.shiftKey ? redo : hist); }
+  else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); travel(redo); }
+  else if (k === ' ') { e.preventDefault(); $('#b-play').click(); }
+  else if ({ q: 1, w: 1, e: 1, r: 1 }[k]) setTool({ q: 'select', w: 'translate', e: 'rotate', r: 'scale' }[k]);
+});
+
+// ================= loop =================
+let last = performance.now(), prevU = 0, prevStep = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const raw = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = playing ? raw * speed : 0;
+  elapsed += dt; t += dt;
+  const c = C();
+  if (spin) yaw += raw * 0.5;
+  poseCreature();
+  cur.updates.forEach(f => { try { f(raw, now / 1000); } catch (e) { } });
+  poseRider(dt);
+  if (playing) {
+    const u = clip === 'attack' ? t % 1 : 0;
+    if (clip === 'attack') { if (prevU > u || (prevU < 0.3 && u >= 0.3)) { if (u >= 0.3) fire('attack'); } if (prevU < 0.5 && u >= 0.5) fire('hit'); }
+    prevU = u;
+    const st = clip === 'walk' || clip === 'run' ? Math.floor(elapsed * (clip === 'run' ? 3.2 : 1.7)) : 0;
+    if (st && st !== prevStep) fire('step');
+    prevStep = st;
+  }
+  stepParticles(dt); LEGACY_FX.updateEffects(dt);
+  if (helper) helper.update();
+  $('#time').value = t % 4; $('#tlabel').textContent = `t ${(t % 4).toFixed(2)}s`;
+  const err = buildErrors.join(' | ') || (animError && 'Animasi: ' + animError) || (mode !== 'solo' && riderError && 'Karakter: ' + riderError);
+  $('#hud').textContent = err ? '✕ ' + err : `${c.name} › ${clip}${mode === 'solo' ? '' : ' + ' + riderClip()}`;
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, lookY + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+  camera.lookAt(0, lookY, 0);
+  renderer.render(scene, camera);
+}
+new ResizeObserver(() => { const w = wrap.clientWidth, h = wrap.clientHeight; if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } }).observe(wrap);
+rebuild(); frame(); setTool('select'); refresh();
+requestAnimationFrame(loop);
+
+</script>
+</body></html>

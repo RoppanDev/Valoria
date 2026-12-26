@@ -1,0 +1,214 @@
+    // =========================================================================
+    // BAGIAN E: MATERIAL CACHE, HELPER BUILDER (CSG + ANIMASI!) & 3D THUMBNAIL!
+    // =========================================================================
+    function getMat(hex, opts = {}) {
+      const key = `${hex}_${opts.rough ?? 0.85}_${opts.metal ?? 0.05}_${opts.flat ? 1 : 0}_${opts.emissive || ''}_${opts.emInt ?? 0}_${opts.op ?? 1}_${opts.double ? 1 : 0}_${state.wireframe ? 1 : 0}`;
+      if (materialCache.has(key)) return materialCache.get(key);
+      const m = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(hex), roughness: opts.rough ?? 0.85, metalness: opts.metal ?? 0.05,
+        flatShading: !!opts.flat, wireframe: state.wireframe,
+        transparent: (opts.op ?? 1) < 1, opacity: opts.op ?? 1,
+        side: opts.double ? THREE.DoubleSide : THREE.FrontSide
+      });
+      if (opts.emissive) { m.emissive = new THREE.Color(opts.emissive); m.emissiveIntensity = opts.emInt ?? 0.6; }
+      materialCache.set(key, m); return m;
+    }
+    function addPart(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true) {
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz);
+      mesh.castShadow = cast; mesh.receiveShadow = true;
+      parent.add(mesh); return mesh;
+    }
+    function createGableRoof(width, height, depth, mat) {
+      const shape = new THREE.Shape();
+      shape.moveTo(-width * 0.5, 0); shape.lineTo(0, height); shape.lineTo(width * 0.5, 0); shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+      geo.translate(0, 0, -depth * 0.5);
+      const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.receiveShadow = true; return mesh;
+    }
+    // x,y,z = titik TENGAH kotak, w,h,d = ukuran penuh (sama seperti BoxGeometry)
+    function colliderFromBox(x, y, z, w, h, d, type, extra = {}) {
+      if (![x, y, z, w, h, d].every(Number.isFinite) || w <= 0 || h <= 0 || d <= 0) {
+        console.warn('Collider diabaikan (angka tidak valid):', { x, y, z, w, h, d }); return null;
+      }
+      return normalizeCollider(Object.assign({}, extra, { type, ox: x, oy: y - h / 2, oz: z, hw: w / 2, hd: d / 2, h }));
+    }
+    // Ubah ke format standar subColliders (dipakai Inspector & fisika)
+    function normalizeCollider(c) {
+      if (!c || typeof c !== 'object') return null;
+      if (c.hw === undefined && c.w !== undefined) {
+        return colliderFromBox(+(c.x || 0), +(c.y || 0), +(c.z || 0), +c.w, +(c.h ?? 2), +(c.d ?? c.w), c.type || c.mode || c.tag, c);
+      }
+      const modes = { solid: 'solid_walkable', wall: 'solid_wall', deck: 'walkable_deck', floor: 'walkable_deck', solid_walkable: 'solid_walkable', solid_wall: 'solid_wall', walkable_deck: 'walkable_deck', none: 'none', door: 'solid_wall' };
+      const mode = modes[c.mode] || modes[c.type] || modes[c.tag] || 'solid_walkable';
+      const isDoor = c.when === 'closed' || [c.mode, c.type, c.tag].includes('door');
+      const out = {
+        label: c.label || c.name || 'Collider Kode',
+        mode,
+        type: c.shape === 'circle' || c.type === 'circle' ? 'circle' : 'aabb',
+        ox: +(c.ox ?? c.x ?? 0), oy: +(c.oy ?? c.y ?? 0), oz: +(c.oz ?? c.z ?? 0),
+        hw: +(c.hw ?? 0.5), hd: +(c.hd ?? c.hw ?? 0.5), h: +(c.h ?? 2), step: +(c.step ?? (mode === 'solid_wall' ? 0 : 0.35)),
+        ramp: !!c.ramp, rail: !!c.rail
+      };
+      if (isDoor) out.when = 'closed';
+      if (Number(c.ry)) out.ry = Number(c.ry);
+      return [out.ox, out.oy, out.oz, out.hw, out.hd, out.h, out.step].every(Number.isFinite) ? out : null;
+    }
+    function collectColliders(raw, ctx) {
+      const fromRaw = raw ? [].concat(raw.subColliders || raw.colliders || []) : [];
+      return fromRaw.map(normalizeCollider).concat(ctx._colliders).filter(Boolean);
+    }
+    function makeBuilderCtx(tint, meta, animList) {
+      const colliders = [];
+      return {
+        _colliders: colliders,
+        addCollider: (x, y, z, w, h, d, type = 'solid', ry = 0) => {
+          const c = colliderFromBox(+x, +y, +z, +w, +h, +d, type, { ry });
+          if (c) colliders.push(c);
+          return c;
+        },
+        getMat, addPart, createGableRoof,
+        subtract: ValoriaCSG.subtract,
+        union: ValoriaCSG.union,
+        cutOpening: ValoriaCSG.cutOpening,
+        makeCutter: ValoriaCSG.makeCutterMesh,
+        onAnim: (fn, name) => { if (animList && typeof fn === 'function') { if (name) fn.animName = name; animList.push(fn); } },
+        tint: tint || null, c1: tint || null, meta: meta || {}
+      };
+    }
+    function nameParts(code) {
+      return code.replace(/((?:const|let)\s+(\w+)\s*=\s*(?:new THREE\.(?:Group|Mesh)|ctx\.addPart)\(.*\);)/g, "$1 $2.name = $2.name || '$2';");
+    }
+    // Penggerak per bagian: tiap kecepatan punya salinan bayangan sendiri, lalu pose-nya disalin ke model asli
+    function makeAnimDriver(factory, real, cfg) {
+      const list = (g) => { const a = []; g.traverse((n) => a.push(n)); return a; };
+      const pose = (n) => [n.position.x, n.position.y, n.position.z, n.rotation.x, n.rotation.y, n.rotation.z, n.scale.x, n.scale.y, n.scale.z, n.visible ? 1 : 0];
+      const probe = factory(), pn = list(probe.group), p0 = pn.map(pose), moved = new Set();
+      if (probe.animate) [false, true, false].forEach((open, round) => {
+        for (let f = 0; f < 45; f++) {
+          probe.animate(0.033, (round * 45 + f) * 0.033, { open });
+          pn.forEach((n, i) => { if (i && pose(n).some((v, k) => Math.abs(v - p0[i][k]) > 1e-4)) moved.add(i); });
+        }
+      });
+      const nodes = list(real), rest = nodes.map(pose), shadows = new Map();
+      const keyOf = (i) => nodes[i].name || 'bagian_' + i;
+      const ids = [...moved].filter((i) => nodes[i]);
+      const drive = (dt, t, st, only) => {
+        const stepped = new Set();
+        ids.forEach((i) => {
+          const key = keyOf(i), c = cfg[key] || {}, n = nodes[i], r = rest[i];
+          if (c.on === false || (only && only !== '*' && only !== key)) return;
+          const speed = c.speed === undefined ? 1 : c.speed, amp = (c.amp === undefined ? 1 : c.amp) * (c.reverse ? -1 : 1);
+          let sh = shadows.get(speed);
+          if (!sh) { const b = factory(); sh = { nodes: list(b.group), fn: b.animate, t: 0 }; shadows.set(speed, sh); }
+          if (!stepped.has(speed)) { sh.t += dt * speed; sh.fn(dt * speed, sh.t, st); stepped.add(speed); }
+          const v = pose(sh.nodes[i]).map((x, k) => r[k] + (x - r[k]) * amp);
+          n.position.set(v[0], v[1], v[2]); n.rotation.set(v[3], v[4], v[5]); n.scale.set(v[6], v[7], v[8]); n.visible = sh.nodes[i].visible;
+        });
+      };
+      drive.parts = [...new Set(ids.map(keyOf))];
+      return drive;
+    }
+
+    function compileCodeFactory(code) {
+      const body = (code || '').trim();
+      if (!body) throw new Error('Kode tidak boleh kosong.');
+      return new Function('THREE', 'ctx', 'c1', 'c2', nameParts(body));
+    }
+
+    function buildAssetResult(ent) {
+      const id = ent.assetId, def = getAssetDef(id);
+      const c1 = ent.tint || (def && def.col) || '#888888', c2 = '#5a5650';
+      const animList = [];
+      const ctx = makeBuilderCtx(c1, ent.meta, animList);
+
+      const wrapOut = (raw) => {
+        let group = raw, animate = null;
+        if (raw && raw.group && raw.group.isObject3D) { group = raw.group; animate = raw.animate || null; }
+        else if (!raw || !raw.isObject3D) { group = new THREE.Group(); addPart(group, new THREE.BoxGeometry(2, 2, 2), getMat(c1), 0, 1, 0); }
+        const anims = animate ? [animate] : animList.slice();
+        if (!animate && animList.length) animate = (dt, t, st) => animList.forEach((f) => f(dt, t, st));
+        return { group, animate, anims, subColliders: collectColliders(raw, ctx) };
+      };
+      // buang collider sisa bila kode sebelumnya gagal
+      const reset = () => { ctx._colliders.length = 0; animList.length = 0; };
+
+      if (gltfBlobMap.has(id)) {
+        const clone = gltfBlobMap.get(id).clone(true);
+        clone.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        return { group: clone, animate: null };
+      }
+      if (ent.customCode) {
+        try { return wrapOut(compileCodeFactory(ent.customCode)(THREE, ctx, c1, c2)); } catch (err) { console.warn('customCode err:', err); reset(); }
+      }
+      if (assetCodeOverrides[id]) {
+        try { return wrapOut(compileCodeFactory(assetCodeOverrides[id])(THREE, ctx, c1, c2)); } catch (err) { console.warn('override err:', err); reset(); }
+      }
+      const ca = customCodeAssets.find((x) => x.id === id);
+      if (ca && ca.code) {
+        try {
+          let fn = compiledFactoryCache.get(id);
+          if (!fn) { fn = compileCodeFactory(ca.code); compiledFactoryCache.set(id, fn); }
+          return wrapOut(fn(THREE, ctx, c1, c2));
+        } catch (err) { console.warn('custom asset err:', err); reset(); }
+      }
+      if (def && def.primitive) {
+        const g = new THREE.Group(), m = getMat(c1, { flat: def.primitive !== 'sphere' });
+        if (def.primitive === 'box') addPart(g, new THREE.BoxGeometry(2, 2, 2), m, 0, 1, 0);
+        else if (def.primitive === 'cyl') addPart(g, new THREE.CylinderGeometry(1, 1, 2.4, 14), m, 0, 1.2, 0);
+        else if (def.primitive === 'cone') addPart(g, new THREE.ConeGeometry(1.2, 2.8, 12), m, 0, 1.4, 0);
+        else if (def.primitive === 'sphere') addPart(g, new THREE.SphereGeometry(1.1, 16, 12), m, 0, 1.1, 0);
+        else if (def.primitive === 'arch') addPart(g, new THREE.TorusGeometry(1.5, 0.35, 10, 22), m, 0, 1.8, 0);
+        else if (def.primitive === 'floor') addPart(g, new THREE.BoxGeometry(5, 0.25, 5), m, 0, 0.125, 0);
+        return { group: g, animate: null };
+      }
+      if (BUILTIN_BUILDERS[id]) return wrapOut(BUILTIN_BUILDERS[id](THREE, ctx, c1, c2));
+      const g = new THREE.Group(); addPart(g, new THREE.BoxGeometry(2, 2, 2), getMat(c1), 0, 1, 0);
+      return { group: g, animate: null };
+    }
+
+    function getEditableCodeForEntity(ent) {
+      if (ent.customCode) return ent.customCode;
+      if (assetCodeOverrides[ent.assetId]) return assetCodeOverrides[ent.assetId];
+      const ca = customCodeAssets.find((x) => x.id === ent.assetId);
+      if (ca && ca.code) return ca.code;
+      if (BUILTIN_BUILDERS[ent.assetId]) return getFnBodyString(BUILTIN_BUILDERS[ent.assetId]);
+      return `const g = new THREE.Group();\nctx.addPart(g, new THREE.BoxGeometry(2, 2, 2), ctx.getMat(c1 || '#60a5fa'), 0, 1, 0);\nreturn g;`;
+    }
+
+    // ---- RENDERER ICON THUMBNAIL 3D ASLI (ASSET LIBRARY) ----
+    function renderAsset3DThumbnail(assetId) {
+      if (assetThumbCache.has(assetId)) return assetThumbCache.get(assetId);
+      try {
+        if (!thumbRenderer) {
+          thumbRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+          thumbRenderer.setSize(128, 128);
+          thumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+          thumbRenderer.toneMappingExposure = 0.96;
+          thumbScene = new THREE.Scene();
+          thumbScene.add(new THREE.HemisphereLight(0xd4e6fa, 0x3b4436, 0.95));
+          const dl = new THREE.DirectionalLight(0xfff1d6, 1.05); dl.position.set(8, 12, 10); thumbScene.add(dl);
+          thumbCam = new THREE.PerspectiveCamera(36, 1, 0.1, 150);
+        }
+        while (thumbScene.children.length > 2) thumbScene.remove(thumbScene.children[2]);
+        const res = buildAssetResult({ assetId, tint: null, meta: {} });
+        const obj = res.group;
+        thumbScene.add(obj);
+        obj.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(obj);
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z, 1);
+        const dist = maxDim * 1.95;
+        thumbCam.position.set(center.x + dist * 0.72, center.y + dist * 0.56, center.z + dist * 0.85);
+        thumbCam.lookAt(center);
+        thumbRenderer.render(thumbScene, thumbCam);
+        const url = thumbRenderer.domElement.toDataURL('image/png');
+        thumbScene.remove(obj);
+        assetThumbCache.set(assetId, url);
+        return url;
+      } catch (err) {
+        return null;
+      }
+    }
+

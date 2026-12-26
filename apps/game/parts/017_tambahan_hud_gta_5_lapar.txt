@@ -1,0 +1,83 @@
+        /* ===== Tambahan HUD GTA 5: lapar/haus + minimap ===== */
+        tickSurvival(p, dt) {
+          if (p.hunger === undefined) { p.hunger = 100; p.thirst = 100; }
+          if (p.hp <= 0) return;
+          const run = p.isSprinting ? 2.2 : 1;
+          p.hunger = Math.max(0, p.hunger - 0.22 * dt * run);
+          p.thirst = Math.max(0, p.thirst - 0.30 * dt * run);
+          if ((p.hunger <= 0 || p.thirst <= 0) && p.hp > 1) p.hp = Math.max(1, p.hp - 1.5 * dt);
+        },
+
+        updateGta(player, enemyMgr) {
+          if (player.hunger === undefined) { player.hunger = 100; player.thirst = 100; }
+          ['hunger', 'thirst'].forEach((k) => {
+            const v = clamp(player[k], 0, 100), f = document.getElementById(k + '-fill');
+            f.style.setProperty('--progress', v);
+            f.style.setProperty('--progress-angle', `${v * 3.6}deg`);
+            f.classList.toggle('low', v < 20);
+            document.getElementById(k + '-text').textContent = Math.round(v) + '%';
+          });
+          const d = distXZ(player.position.x, player.position.z, 0, 0);
+          const edge = Math.max(Math.abs(player.position.x), Math.abs(player.position.z));
+          const zoneName = d < 16 ? 'Pelataran Kastil' : edge >= 49 && edge <= 59 ? 'Parit & Gerbang Valoria' : d < CONFIG.world.safeVillageRadius ? 'Desa Valoria' : d < 62 ? 'Padang Rumput' : 'Perbatasan Liar';
+          const zoneEl = document.getElementById('minimap-zone');
+          if (zoneEl && zoneEl.dataset.zone !== zoneName) {
+            zoneEl.dataset.zone = zoneName;
+            zoneEl.textContent = zoneName;
+            zoneEl.classList.add('show');
+            if (zoneEl._hideTimer) clearTimeout(zoneEl._hideTimer);
+            zoneEl._hideTimer = setTimeout(() => zoneEl.classList.remove('show'), 3200);
+          }
+          UI.drawMinimap(player, enemyMgr);
+        },
+
+        drawMinimap(player, enemyMgr) {
+          const cv=document.getElementById('minimap'); if(!cv)return;
+          const ctx=cv.getContext('2d'),W=cv.width,c=W/2,k=W/96,yaw=player.camYaw,cs=Math.cos(yaw),sn=Math.sin(yaw),px=player.position.x,pz=player.position.z;
+          const T=(x,z)=>{const dx=x-px,dz=z-pz;return [c+(dx*cs-dz*sn)*k,c+(dx*sn+dz*cs)*k];};
+          const poly=(pts,col)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=T(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.closePath();ctx.fillStyle=col;ctx.fill();};
+          const line=(pts,w,col)=>{ctx.beginPath();pts.forEach((p,i)=>{const q=T(p[0],p[1]);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);});ctx.lineWidth=w*k;ctx.strokeStyle=col;ctx.lineCap='round';ctx.stroke();};
+          const box=(x,z,hw,hd,col)=>poly([[x-hw,z-hd],[x+hw,z-hd],[x+hw,z+hd],[x-hw,z+hd]],col);
+          const B=CONFIG.world.playBoundary;ctx.fillStyle='#26332a';ctx.fillRect(0,0,W,W);poly([[-B,-B],[B,-B],[B,B],[-B,B]],'#5f8a4e');
+          box(0,-53.5,57,3.5,'#367d9b');box(-53.5,0,3.5,50,'#367d9b');box(53.5,0,3.5,50,'#367d9b');box(-29.5,53.5,24.5,3.5,'#367d9b');box(29.5,53.5,24.5,3.5,'#367d9b');
+          line([[-48,-48],[48,-48],[48,48],[4,48]],2,'#c9c2b4');line([[-4,48],[-48,48],[-48,-48]],2,'#c9c2b4');box(0,53.5,4.2,5.5,'#b7a78b');
+          box(0,0,13,11,'#8e8981');box(0,0,8,6,'#b9b3a8');
+          line([[0,64],[0,48],[0,35],[0,27]],5.2,'#c9b48c');[[[-25,25],[25,25]],[[-23,-23],[23,-23]],[[-23,-23],[-23,25]],[[23,-23],[23,25]]].forEach(p=>line(p,3.2,'#c9b48c'));
+          const q=T(0,27);ctx.beginPath();ctx.arc(q[0],q[1],8.5*k,0,Math.PI*2);ctx.fillStyle='#d8d2c6';ctx.fill();
+          MAP_CONFIG.village.houses.forEach(h=>box(h.x,h.z,3.8,3.3,'#8a5a44'));CONFIG.shops.forEach(sh=>box(sh.x,sh.z,3,2.6,'#e8be5a'));
+          ctx.beginPath();const sc=T(0,0);ctx.arc(sc[0],sc[1],CONFIG.world.safeVillageRadius*k,0,Math.PI*2);ctx.setLineDash([6,6]);ctx.strokeStyle='rgba(120,230,150,.7)';ctx.stroke();ctx.setLineDash([]);
+          enemyMgr.enemies.forEach(e=>{if(!e.alive)return;const q=T(e.x,e.z);if(Math.hypot(q[0]-c,q[1]-c)>c-6)return;ctx.beginPath();ctx.arc(q[0],q[1],5,0,Math.PI*2);ctx.fillStyle='#e8453a';ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#000';ctx.stroke();});
+          ctx.save();ctx.translate(c,c);ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(8,9);ctx.lineTo(0,4);ctx.lineTo(-8,9);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#000';ctx.stroke();ctx.restore();
+          ctx.font='800 20px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ff5a4a';ctx.strokeStyle='#000';ctx.lineWidth=4;const nx=c+sn*(c-16),ny=c-cs*(c-16);ctx.strokeText('N',nx,ny);ctx.fillText('N',nx,ny);
+        },
+
+        updateDebugPanel(fps, world, player, enemyMgr) {
+          const fpsEl = document.getElementById('dbg-fps');
+          fpsEl.textContent = `${Math.round(fps)} FPS`;
+          fpsEl.className = `debug-val ${fps >= 45 ? 'good' : 'warn'}`;
+          document.getElementById('dbg-rendered').textContent = String(world.stats.rendered);
+          document.getElementById('dbg-culled').textContent = String(world.stats.culled);
+          document.getElementById('dbg-chunks').textContent = `${world.stats.activeChunks} / ${world.stats.totalChunks}`;
+          document.getElementById('dbg-draws').textContent = String(world.stats.drawCalls);
+          document.getElementById('dbg-tris').textContent = world.stats.triangles.toLocaleString('id-ID');
+          document.getElementById('dbg-pos').textContent = `${player.position.x.toFixed(0)}, ${player.position.z.toFixed(0)}`;
+          document.getElementById('dbg-enemies').textContent = String(enemyMgr.getAliveCount());
+
+          const canvas = document.getElementById('chunk-minimap');
+          if (!canvas) return;
+          const ctx = canvas.getContext('2d');
+          const n = CONFIG.world.chunksPerSide, cell = canvas.width / n;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (let cz = 0; cz < n; cz++) {
+            for (let cx = 0; cx < n; cx++) {
+              const st = world.stats.chunkStates[cz * n + cx];
+              ctx.fillStyle = st === 2 ? '#46c968' : st === 1 ? '#c99636' : '#2d251f';
+              ctx.fillRect(cx * cell + 1, cz * cell + 1, cell - 2, cell - 2);
+            }
+          }
+          const px = ((player.position.x + CONFIG.world.halfSize) / CONFIG.world.size) * canvas.width;
+          const pz = ((player.position.z + CONFIG.world.halfSize) / CONFIG.world.size) * canvas.height;
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, pz, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+

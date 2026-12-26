@@ -1,0 +1,191 @@
+      const CharImport = (() => {
+        const KEY='valoria_import_v2';
+        const STYLE={helm:{knight:'iron_helm',ranger:'leather_cap',paladin:'champion_helm',rogue:'leather_cap',viking:'iron_helm',mage:'leather_cap'},
+          tier:{knight:'iron',ranger:'scout',paladin:'champion',rogue:'scout',viking:'warrior',mage:'scout'}};
+        const WEAPON={wooden_sword:'wooden',iron_dagger:'iron',knight_sword:'excalibur',war_axe:'heavy'};
+        let data=null,BP=null,build=null,base=null,cur=null;
+        function compile(d){
+          if(!d||d.valoria!==1||!d.core||!d.build||!d.anims)throw new Error('Ini bukan kode karakter dari studio');
+          const bp=new Function(d.core+'\nreturn BP;')(),fn=new Function('return ('+d.build+')')();
+          Object.keys(d.anims).forEach(n=>bp.compiledAnims()[n]=new Function('p','model','animTime','elapsed','state','ctx',d.anims[n]));
+          fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
+        }
+        const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});
+        function loadoutFor(p){
+          const l=Object.assign({},data.loadout),a=p.armor||{},b=base.armor||{};
+          const set=(slot,pairs)=>{if(a[slot]===b[slot])return;pairs.forEach(([k,v])=>{if(v)l[k]=v;});};
+          const t=s=>STYLE.tier[a[s]];
+          set('helm',[['head',a.helm==='none'?'none':STYLE.helm[a.helm]]]);
+          if(t('chest'))set('chest',[['torso',t('chest')==='scout'?'scout_vest':t('chest')==='warrior'?'warrior_cuirass':t('chest')+'_plate'],['shoulders',t('chest')+'_pads'],['arms',t('chest')==='iron'||t('chest')==='champion'?t('chest')+'_gauntlets':t('chest')+'_bracers']]);
+          if(t('legs'))set('legs',[['legs',t('legs')+(t('legs')==='scout'||t('legs')==='warrior'?'_pants':'_greaves')]]);
+          if(t('boots'))set('boots',[['boots',t('boots')+(t('boots')==='scout'||t('boots')==='warrior'?'_boots':'_sabatons')]]);
+          set('cape',[['cape',a.cape==='none'?'none':t('cape')&&t('cape')+'_cloak']]);
+          if(p.equippedWeaponId!==base.weapon)l.weapon=WEAPON[p.equippedWeaponId]||l.weapon;
+          if(p.shieldPurchases!==base.shield&&l.shield==='none')l.shield='knight_heater';
+          Object.assign(l,p.studioParts||{});
+          return l;
+        }
+        function getLoadout(p){return data?loadoutFor(p):{};}
+        function getCatalog(){return data&&BP?BP.BLUEPRINT_CATALOG:null;}
+        function setPart(p,slot,id){
+          const cat=getCatalog();
+          if(!cat||!cat[slot]||!cat[slot][id])return false;
+          p.studioParts=p.studioParts||{};
+          p.studioParts[slot]=id;
+          try{localStorage.setItem(KEY,JSON.stringify({d:data,base}));}catch(e){}
+          return true;
+        }
+        function getDefense(p){
+          if(!data||!BP||!p)return 0;
+          const lo=loadoutFor(p),cat=BP.BLUEPRINT_CATALOG;
+          return ['head','torso','shoulders','arms','legs','boots'].reduce((sum,slot)=>{
+            const item=cat[slot]&&cat[slot][lo[slot]];
+            return sum+(item&&Number.isFinite(item.defense)?item.defense:0);
+          },0);
+        }
+        function make(p,rig){
+          const m=build(BP,loadoutFor(p),data.body,data.transforms);
+          const pp=m.userData.parts,skip=new Set([pp.weaponMesh,pp.shieldMesh]);Object.values(m.userData.editMeta).forEach(x=>x&&skip.add(x.node));
+          mergeStatic(m,skip);
+          m.scale.multiplyScalar(rig.__h/1.75);
+          return m;
+        }
+        function measure(rig){ if(!rig.__h){const b=new THREE.Box3().setFromObject(rig.headGroup||rig.bodyPivot);rig.__h=Number.isFinite(b.max.y)&&b.max.y>1&&b.max.y<3?b.max.y:1.75;} }
+        function pose(m,anim,t,el,st){
+          const p=m.userData.parts,meta=m.userData.editMeta;
+          Object.values(meta).forEach(x=>{if(x&&x.mode==='additive'){x.node.position.fromArray(x.basePos);x.node.scale.fromArray(x.baseScale);}});
+          p.capeLowerPivot&&(p.capeLowerPivot.rotation.x=0.04);
+          BP.updateCharacterAnimation(m,anim,t,el,st);
+          m.rotation.y=0; if(anim==='jump')m.position.y=0;
+          const L=(data.body||{}).legLength||1;
+          if(p.torso.position.y<0.89&&anim!=='idle')p.legR.position.y=p.legL.position.y=p.torso.position.y*L;
+          p.torso.position.y+=(L-1)*0.89;
+          const cl=p.capePivot&&p.capePivot.getObjectByName('capeCloth');
+          if(cl)cl.userData.flex(el,p.capeLowerPivot.rotation.x,data.cloth||{});
+          const hs=p.head.getObjectByName('hairSway');
+          if(hs)hs.rotation.x=Math.sin(el*2.6)*0.045+(anim==='run'?0.45:anim==='walk'?0.15:0);
+          const D=Math.PI/180;
+          Object.keys(meta).forEach(id=>{const x=meta[id],f=(data.transforms||{})[id];if(!x||!f)return;const n=x.node,abs=x.mode!=='additive';
+            ['x','y','z'].forEach((ax,i)=>{const sc=f.scale[i]===undefined?1:f.scale[i];
+              n.position[ax]=(abs?x.basePos[i]:n.position[ax])+(f.pos[i]||0);n.rotation[ax]=(abs?x.baseRot[i]:n.rotation[ax])+(f.rot[i]||0)*D;n.scale[ax]=abs?x.baseScale[i]*sc:sc;});});
+        }
+        function remove(){ if(!cur)return; cur.model.parent&&cur.model.parent.remove(cur.model); cur.rig.bodyPivot.visible=true; BP&&BP.clearEffects(); BP&&BP.updateTrail(cur.model,false,1e9,cur.model,0); cur=null; }
+        function near(game,p){
+          const holder=Object.values(game).find(v=>v&&Array.isArray(v.enemies));
+          return !!holder&&holder.enemies.some(e=>{if(!(e.hp>0))return false;const dx=e.x-p.position.x,dz=e.z-p.position.z,d=Math.hypot(dx,dz)||1;
+            return d<=(p.equippedWeapon.range||2.4)+0.4&&(dx*Math.sin(p.facingYaw)+dz*Math.cos(p.facingYaw))/d>0.3;});
+        }
+        function frame(game,p,dt,moving,el){
+          if(!data)return;
+          const sig=JSON.stringify(snapshot(p));
+          if(!cur||cur.sig!==sig){const old=cur;remove();measure(p.rig);const m=make(p,p.rig);p.rig.root.add(m);
+            cur={model:m,rig:p.rig,sig,anim:'idle',t:0,hp:p.hp,hit:0,swing:0,combo:0,state:old?old.state:{}};}
+          const c=cur,st=c.state,m=c.model; p.rig.bodyPivot.visible=false; if(p.rig.slashArc)p.rig.slashArc.visible=false;
+          if(p.hp<c.hp&&!p.isBlocking)c.hit=0.5; c.hp=p.hp; c.hit=Math.max(0,c.hit-dt);
+          const anim=p.hp<=0?'death':p.swingAnimTimer>0?'attack':p.isBlocking?'block':c.hit>0?'hit':!p.isGrounded?'jump':moving?(p.isSprinting?'run':'walk'):'idle';
+          const fresh=anim!==c.anim||(anim==='attack'&&p.swingAnimTimer>c.swing);
+          if(fresh){c.t=0;if(anim==='attack')c.combo++;st.slashFired=st.parryShown=st.deathDust=st.jumpTakeoff=st.jumpLand=false;c.anim=anim;}else c.t+=dt;
+          c.swing=p.swingAnimTimer;
+          const wp=BP.BLUEPRINT_CATALOG.weapons[m.userData.loadout.weapon]||{},dur=(wp.cycle||1)*1.25;
+          let t=c.t,u=0;
+          if(anim==='attack'){u=Math.min(0.999,1-p.swingAnimTimer/p.swingDuration);t=(c.combo%3+u)*dur;}
+          else if(anim==='jump')t=p.velocityY>0?0.42:0.66;
+          else if(anim==='hit')t=0.5-c.hit;
+          st.scene=p.rig.root;
+          st.kontak=anim==='attack'?near(game,p):anim==='block'&&(p.blockImpactTimer>0||p.parryPulseTimer>0);
+          if(anim==='block'&&!st.kontak)st.parryShown=false;
+          pose(m,anim,t,el,st);
+          BP.updateTrail(m,anim==='attack'&&u>0.3&&u<0.72,el,game.scene||p.scene,wp.slashColor||0xffffff);
+          BP.updateEffects(dt);
+        }
+        function preview(){
+          const pv=window.valoriaGame._pv,p=window.valoriaGame.player;if(!pv)return;
+          if(pv.imp){pv.rig.root.remove(pv.imp);pv.imp=null;} pv.rig.bodyPivot.visible=!data;
+          if(data){measure(pv.rig);pv.imp=make(p,pv.rig);pose(pv.imp,'idle',0,0,{});pv.rig.root.add(pv.imp);}
+        }
+        function apply(text){ const d=JSON.parse(text),c=compile(d),g=window.valoriaGame,p=g.player; p.studioParts={}; remove(); data=d;BP=c.bp;build=c.fn; base=snapshot(p); try{localStorage.setItem(KEY,JSON.stringify({d,base}));if(g._saveProgress)g._saveProgress();return true;}catch(e){return false;} }
+        function reset(){ remove(); data=null; const g=window.valoriaGame,p=g&&g.player;if(p){p.studioParts={};if(g._saveProgress)g._saveProgress();} try{localStorage.removeItem(KEY);}catch(e){} preview(); }
+        function optimize(game){
+          const w=game.world,skip=new Set();
+          const keep=o=>{if(o&&o.isObject3D)o.traverse(c=>skip.add(c));};
+          [w.castleFlags,w.animatedObjects].forEach(a=>(a||[]).forEach(keep));
+          (w.smokePuffs||[]).forEach(x=>keep(x.mesh));
+          (w.shopNPCs||[]).forEach(e=>Object.values(e.rig||{}).forEach(o=>{if(o&&o.isMesh)skip.add(o);}));
+          const lights=[];w.scene.traverse(o=>{if(o.isPointLight)lights.push(o);});
+          w.scene.updateMatrixWorld(true);
+          const spots=lights.map(l=>({l,at:l.getWorldPosition(new THREE.Vector3())}));lights.forEach(l=>l.visible=false);
+          const lamp=new THREE.PointLight(0xffc878,0,14,2);w.scene.add(lamp);
+          setInterval(()=>{const pos=game.player.position;let best=null,d=Infinity;spots.forEach(x=>{const q=x.at.distanceToSquared(pos);if(q<d){d=q;best=x;}});
+            if(!best)return;lamp.position.copy(best.at);lamp.color.copy(best.l.color);lamp.distance=best.l.distance;lamp.intensity=d<196?best.l.intensity:0;},400);
+          mergeStatic(w.scene,skip);
+          game.renderer=w.renderer;
+          const q=document.getElementById('setting-quality'),sh=document.getElementById('setting-shadows');w.renderer.shadowMap.type=THREE.PCFShadowMap;w.renderer.shadowMap.autoUpdate=false;w.renderer.shadowMap.needsUpdate=true;
+          let fr=0,every=3;const draw=w.renderer.render.bind(w.renderer);w.renderer.render=(sc,cam)=>{if(fr++%every===0)w.renderer.shadowMap.needsUpdate=true;draw(sc,cam);};
+          if(sh)sh.addEventListener('change',e=>{w.renderer.shadowMap.enabled=e.target.checked;w.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});});
+          if(q)q.addEventListener('change',()=>{ratio=null;});
+          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'+
+            '#vitals{zoom:.68}#minimap-wrap{zoom:.6}#money-hud{zoom:.7}#compass-wrap{zoom:.6;opacity:.75}#weapon-bar{zoom:.62}'+
+            '#touch-buttons{zoom:.76;opacity:.78}#joystick-zone{opacity:.6}#interact-prompt{zoom:.75}#chunk-map-wrap{display:none!important}'+
+            '';document.head.appendChild(css);
+          const hud=document.createElement('div');hud.id='ci-fps';hud.className='setting-hint';
+          let ratio=Math.min(window.devicePixelRatio||1,1.25),n=0,last=performance.now();
+          const tick=now=>{n++;if(now-last>=2000){const fps=n*1000/(now-last);n=0;last=now;hud.textContent=Math.round(fps)+' FPS';
+              if(ratio!==null&&game.state==='playing'){every=fps<28?6:3;const next=fps<28?Math.max(1,ratio-0.1):fps>48?Math.min(window.devicePixelRatio||1,1.5,ratio+0.1):ratio;if(next!==ratio){ratio=next;w.renderer.setPixelRatio(ratio);}}}
+            requestAnimationFrame(tick);};requestAnimationFrame(tick);
+          let k=0;const upd=UI.updateHUD.bind(UI);UI.updateHUD=(...a)=>{if(k++%4===0)upd(...a);};
+        }
+        function init(){
+          if(MOBILE){try{optimize(window.valoriaGame);}catch(e){console.error(e);}}
+          const game=window.valoriaGame,p=game.player,orig=p._animateRig.bind(p);
+          p._animateRig=(dt,moving,el)=>{orig(dt,moving,el);try{frame(game,p,dt,moving,el);}catch(e){console.error(e);remove();data=null;}};
+          const sync=game._syncPreview.bind(game); game._syncPreview=()=>{sync();try{preview();}catch(e){console.error(e);}};
+          try{
+            const sv=JSON.parse(localStorage.getItem(KEY));
+            if(sv){const c=compile(sv.d);data=sv.d;BP=c.bp;build=c.fn;base=sv.base;}
+            else {
+              const d=DEFAULT_STUDIO_CHARACTER,c=compile(d);
+              data=d;BP=c.bp;build=c.fn;
+              base={armor:{helm:'none',chest:'none',legs:'none',boots:'none',cape:'none'},studioParts:{},weapon:'wooden_sword',shield:0};
+              try{localStorage.setItem(KEY,JSON.stringify({d,base}));}catch(saveErr){}
+            }
+          }catch(e){console.warn('Karakter Studio default gagal dimuat:',e);}
+          const box=document.createElement('div');
+          box.innerHTML='<button id="ci-open" style="position:fixed;left:8px;top:45%;z-index:9999;padding:8px 10px;border-radius:10px;border:1px solid #c9a44a;background:#1b2233;color:#ffe4a8;font-size:12px">Karakter</button>'+
+          '<div id="ci-panel" style="display:none;position:fixed;inset:12px;margin:auto;max-width:420px;height:300px;z-index:10000;background:#121826;color:#eee;border:1px solid #c9a44a;border-radius:14px;padding:12px;font:13px sans-serif">'+
+          '<b>Import Karakter</b><p style="margin:6px 0">Pilih file karakter_valoria.json atau tempel kodenya. Pakai kode dari studio sendiri saja.</p><input type="file" id="ci-file" accept=".json,.txt"><textarea id="ci-text" style="width:100%;box-sizing:border-box;height:110px;margin:8px 0;background:#0b0f19;color:#9fe" placeholder="Tempel kode di sini"></textarea>'+
+          '<button id="ci-ok">Pasang</button> <button id="ci-reset">Karakter Asli</button> <button id="ci-close">Tutup</button><div id="ci-msg" style="margin-top:6px"></div></div>';
+          document.body.appendChild(box);
+          ['keydown','keyup','pointerdown','mousedown','touchstart','click'].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
+          const $=id=>document.getElementById(id),msg=t=>$('ci-msg').textContent=t;
+          const run=text=>{try{const saved=apply(text);msg(saved?'Karakter terpasang.':'Terpasang, tapi tidak bisa disimpan.');$('ci-text').value='';}catch(e){msg('Gagal: '+e.message);}};
+          $('ci-open').onclick=()=>$('ci-panel').style.display='block';
+          $('ci-close').onclick=()=>$('ci-panel').style.display='none';
+          $('ci-ok').onclick=()=>run($('ci-text').value);
+          $('ci-file').onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>run(r.result);r.readAsText(f);}e.target.value='';};
+          $('ci-reset').onclick=()=>{reset();msg('Kembali ke karakter asli.');};
+          window.CharImport={apply,reset,state:()=>cur,getDefense,getLoadout,getCatalog,setPart};
+          const panel=document.querySelector('.settings-panel[data-panel="config"]');
+          const row=(label,el)=>{const l=document.createElement('label');l.className='setting-row';const t=document.createElement('span');t.textContent=label;l.append(t,el);panel.prepend(l);};
+          const chr=$('ci-open');chr.removeAttribute('style');chr.type='button';chr.className='settings-action';chr.textContent='Karakter Studio';panel.prepend(chr);
+          if(MOBILE){
+            const map=document.createElement('input');map.type='checkbox';map.id='ci-map';
+            try{map.checked=localStorage.getItem('valoria_map_hp')!=='0';}catch(e){map.checked=true;}
+            const setMap=()=>{const el=$('minimap-wrap');if(el)el.style.setProperty('display',map.checked?'':'none',map.checked?'':'important');};
+            map.onchange=()=>{try{localStorage.setItem('valoria_map_hp',map.checked?'1':'0');}catch(e){}setMap();};
+            row('Tampilkan map',map);setMap();
+            const fps=$('ci-fps');if(fps)panel.appendChild(fps);
+            const bar=document.createElement('div');bar.style.cssText='position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 72px);z-index:40;display:flex;gap:6px';
+            const make=(id,text,fn)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=text;
+              b.style.cssText='min-width:38px;height:34px;padding:0 9px;border-radius:9px;border:1px solid rgba(201,164,74,.7);background:rgba(16,20,30,.7);color:#ffe4a8;font-size:12px;touch-action:manipulation';
+              b.onclick=fn;bar.appendChild(b);};
+            make('ci-tas','🎒 Tas',()=>{if(game.state==='playing')game.openInventory();});
+            make('ci-set','⚙',()=>{if(game.state==='playing')game.openSettings();});
+            bar.querySelectorAll('button').forEach(b=>b.addEventListener('touchend',e=>{e.preventDefault();b.onclick();},{passive:false}));
+            document.body.appendChild(bar);
+            setInterval(()=>{bar.style.display=game.state==='playing'?'flex':'none';},300);
+          }
+        }
+        return {init};
+      })();
+      window.addEventListener('DOMContentLoaded', () => setTimeout(CharImport.init, 0));
+

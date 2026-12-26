@@ -1,0 +1,28 @@
+{
+  "output": "valoria_survivor.html",
+  "parts": [
+    "001_doctype_html.txt",
+    "002_hud_gaya_gta_5_minimap.txt",
+    "003_inventory_gaya_gta_referensi.txt",
+    "004_body.txt",
+    "005_DATA_jangan_dibuka.txt",
+    "006_section_id_settings_overlay_aria.txt",
+    "007_modul_audio_prosedural_ringan.txt",
+    "008_3_pabrik_geometri_prosedural_low.txt",
+    "009_model_animasi_efek_goblin_studio.txt",
+    "010_kit_tubuh_karakter_survivor_glb.txt",
+    "011_armor_modular_per_slot_helm.txt",
+    "012_3b_pabrik_pohon_realistis_prosedural.txt",
+    "013_4_worldrenderer_scene_lighting_chunk.txt",
+    "014_5_playercontroller_gerak_armor_modular.txt",
+    "015_6_enemyai_spawner.txt",
+    "016_7_shop_ekonomi_wardrobe_armor.txt",
+    "017_tambahan_hud_gta_5_lapar.txt",
+    "018_8_gameloop_input_handling_wardrobe.txt",
+    "019_import_karakter_dari_studio.txt",
+    "020_DATA_jangan_dibuka.txt",
+    "021_const_charimport.txt",
+    "022_sistem_pertanian.txt",
+    "023_pembuat_aset_dipakai_studio_game.txt"
+  ]
+}

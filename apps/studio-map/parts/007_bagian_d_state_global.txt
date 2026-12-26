@@ -1,0 +1,117 @@
+    // =========================================================================
+    // BAGIAN D: STATE GLOBAL
+    // =========================================================================
+    let assetCodeOverrides = {}, customCodeAssets = [], customPrefabs = [];
+    const compiledFactoryCache = new Map(), gltfBlobMap = new Map();
+    const assetThumbCache = new Map(); // Cache DataURL icon thumbnail 3D!
+    let thumbRenderer = null, thumbScene = null, thumbCam = null;
+
+    const state = {
+      appMode: 'studio',
+      mode: 'layout',
+      tool: 'select',
+      space: 'global',
+      activeAssetId: 'house_csg_door',
+      assetCat: 'all',
+      snapEnabled: false,
+      gridSnap: 1,
+      autoGround: true,
+      wireframe: false,
+      shadows: true,
+      isOrtho: false,
+      overlays: { chunks: true, colliders: false, safezone: true, cull: false, grid: true },
+      brush: {
+        type: 'raise', radius: 10, strength: 0.4, hardness: 0.35, color: '#8a7250', followObjs: true,
+        mountainProfile: 'smooth', mountainMax: 14, valleyDepth: -4.5, plateauHeight: 6,
+        terraceStep: 1.5, rampWidth: 8, roadWidth: 5.5, roadStyle: '#8a7250',
+        roadEdge: true, roadDash: false, tunnelMode: 'bore', tunnelHeight: 5.2
+      },
+      activeRiverId: null,
+      riverAddMode: false,
+      colEdit: { active: false, subIdx: -1 }, // Interactive 3D Collider Drag Editor!
+      world: {
+        name: 'Desa Valoria', width: 192, depth: 192, cullRadius: 95,
+        sky: 'day', fogDensity: 0.0042,
+        waterLevel: -4.5, waterEnabled: false, waterColor: '#2b7cb3', // DEFAULT FALSE -> tanah turun tidak banjir!
+        exposure: 0.82, sunIntensity: 0.72, hemiIntensity: 0.56,
+        safeZone: { name: 'Pasar Desa Valoria', x: 0, z: 0, radius: 34, mode: 'circle', vertices: [] },
+        rivers: [],
+        waterBasins: []
+      },
+      entities: [],
+      selectedIds: [],
+      nextId: 1,
+      history: [],
+      historyIdx: -1
+    };
+
+    const htmlMode = { source: '', fileName: 'valoria', data: { add: [], edit: {}, groups: [], terra: [], safe: [], spawns: [], codeOverrides: {}, colMeta: {} }, F: null, G: null, W: null, T: null, rt: null, sel: new Set(), cam: { x: 0, z: 0, yaw: 0, pitch: 0.9, d: 60 }, dirty: true, rafId: 0 };
+
+    // Referensi Three.js Studio
+    let scene, camera, orthoCam, renderer, sunLight, hemiLight, terrainMesh, waterMesh;
+    let terrainHeights = new Float32Array((TERRAIN_SEG + 1) * (TERRAIN_SEG + 1));
+    let terrainColors = new Float32Array((TERRAIN_SEG + 1) * (TERRAIN_SEG + 1) * 3);
+    let terrainHoles = new Uint8Array(TERRAIN_SEG * TERRAIN_SEG); // 1 = Lubang / Gua Terpotong!
+    let assetAnimCfg = {};
+    const entityMeshMap = new Map(), entityAnimMap = new Map(), colliderHelperMap = new Map(), materialCache = new Map();
+    let entityRoot, colliderRoot, chunkGridGroup, safeZoneMesh, cullRingMesh, fineGridHelper, brushRingMesh, selectionBoxesGroup, riverMeshesGroup, gizmoRoot, gizmoHandles = [], colEditHandlesRoot, colEditHandles = [];
+    let axisCanvas, axisCtx;
+    let animTime = 0, codeDebounceTimer = null, currentExportTab = 'html';
+
+    const camOrbit = { target: new THREE.Vector3(0, 1.5, 0), theta: Math.PI * 0.24, phi: Math.PI * 0.34, radius: 52, minRadius: 5, maxRadius: 420 };
+    const walkState = { pos: new THREE.Vector3(0, 0, 14), velY: 0, yaw: 0, pitch: 0.08, onGround: true, surface: 'Tanah', nearAnimEnt: null, keys: { w: false, a: false, s: false, d: false, shift: false, jump: false } };
+    const raycaster = new THREE.Raycaster(), pointerNDC = new THREE.Vector2();
+    const pointerState = {
+      down: false, button: 0, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false, ctrlAtDown: false,
+      mode: 'none', gizmoAxis: null, colHandleTag: null,
+      gizmoStartPlaneHit: new THREE.Vector3(), gizmoDragPlane: new THREE.Plane(), gizmoStartEntityStates: [],
+      flattenTargetY: 0, sculptDirty: false, rampPtA: null, roadPtA: null, tunnelPtA: null, colStartSnap: null
+    };
+
+    const $ = (s) => document.querySelector(s);
+    const $$ = (s) => Array.from(document.querySelectorAll(s));
+
+    function showToast(msg, type = 'info') {
+      const box = $('#toast-container');
+      const el = document.createElement('div');
+      const c = type === 'ok' ? 'border-emerald-500/60 bg-emerald-950/92 text-emerald-100' : type === 'warn' ? 'border-amber-500/60 bg-amber-950/92 text-amber-100' : type === 'err' ? 'border-red-500/60 bg-red-950/92 text-red-100' : 'border-studio-border bg-studio-panel/95 text-white';
+      el.className = `toast-anim px-3 py-1.5 rounded-lg border shadow-xl text-[11px] font-medium ${c}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.2s'; setTimeout(() => el.remove(), 220); }, 2800);
+    }
+    function showConfirm(title, msg, onOk, onCancel) {
+      $('#confirm-title').textContent = title; $('#confirm-msg').textContent = msg; $('#modal-confirm').classList.remove('hidden');
+      const close = () => $('#modal-confirm').classList.add('hidden');
+      $('#confirm-ok').onclick = () => { close(); if (onOk) onOk(); };
+      $('#confirm-cancel').onclick = () => { close(); if (onCancel) onCancel(); };
+    }
+    function copyToClipboard(text) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('Disalin ke clipboard!', 'ok'); } catch (e) { showToast('Pilih teks lalu Ctrl+C.', 'warn'); }
+      ta.remove();
+    }
+    function downloadFile(content, filename, mime = 'text/plain;charset=utf-8') {
+      const blob = new Blob([content], { type: mime }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    function getAssetDef(id) {
+      const cat = ASSET_CATALOG.find((a) => a.id === id), cus = customCodeAssets.find((a) => a.id === id);
+      if (cus && cus.defaultSubColliders) return Object.assign({}, cat, cus);
+      return cat || cus || customPrefabs.find((a) => a.id === id) || ASSET_CATALOG[0];
+    }
+    function getChunkIndex(x, z) {
+      const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+      const cw = state.world.width / CHUNK_GRID, cd = state.world.depth / CHUNK_GRID;
+      const cx = Math.max(0, Math.min(CHUNK_GRID - 1, Math.floor((x + hw) / cw)));
+      const cz = Math.max(0, Math.min(CHUNK_GRID - 1, Math.floor((z + hd) / cd)));
+      return { cx, cz, idx: cz * CHUNK_GRID + cx };
+    }
+    function snapVal(v, step) { return state.snapEnabled ? Math.round(v / step) * step : v; }
+    function setModalOpen(id, open) {
+      const el = document.getElementById(id); if (el) el.classList.toggle('hidden', !open);
+      
+    }
+

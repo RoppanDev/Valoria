@@ -1,0 +1,174 @@
+    // =========================================================================
+    // BAGIAN I: SCULPT ENGINE (LUBANG GUNUNG, TEROWONGAN, JALAN A→B, PLATEAU, DLL!)
+    // =========================================================================
+    function setSculptBrush(brushType) {
+      state.brush.type = brushType;
+      state.riverAddMode = false; state.waterFillMode = false; syncWaterButtons();
+      // FIX TAMPILAN TOMBOL AKTIF: hapus/tambah class .is-active agar kontras & jelas!
+      $$('.sculpt-btn').forEach((b) => {
+        const on = b.dataset.brush === brushType;
+        b.classList.toggle('is-active', on);
+      });
+      $('#sculpt-active-badge').textContent = BRUSH_LABELS[brushType] || brushType.toUpperCase();
+      ['mountain', 'valley', 'plateau', 'terrace', 'ramp', 'tunnel', 'road', 'river'].forEach((k) => {
+        const el = $('#sculpt-extra-' + k);
+        if (el) el.classList.toggle('hidden', brushType !== k);
+      });
+      if (brushRingMesh) {
+        brushRingMesh.material.color.setHex(
+          brushType === 'tunnel' ? 0xff9f43 : brushType === 'road' ? 0x38bdf8 : brushType === 'paint' ? 0x22e58b : brushType === 'lower' || brushType === 'valley' ? 0x818cf8 : 0x34d399
+        );
+      }
+      if (brushType === 'river') renderRiverListUI();
+    }
+
+    function applyTerrainBrush(pt, isFirst) {
+      const r = state.brush.radius, str = state.brush.strength, bt = state.brush.type, hard = state.brush.hardness;
+      const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+      if (isFirst) pointerState.flattenTargetY = getTerrainHeight(pt.x, pt.z);
+
+      // Mode BOR / TUTUP LUBANG GUNUNG (Triangle Skip nyata!)
+      if (bt === 'tunnel') {
+        if (state.brush.tunnelMode === 'bore' || state.brush.tunnelMode === 'fill') {
+          const val = state.brush.tunnelMode === 'bore' ? 1 : 0;
+          const cw = state.world.width / TERRAIN_SEG, cd = state.world.depth / TERRAIN_SEG;
+          let changed = false;
+          for (let iz = 0; iz < TERRAIN_SEG; iz++) {
+            const qz = -hd + (iz + 0.5) * cd;
+            for (let ix = 0; ix < TERRAIN_SEG; ix++) {
+              const qx = -hw + (ix + 0.5) * cw;
+              if (Math.hypot(qx - pt.x, qz - pt.z) <= r * 0.65) {
+                const i = iz * TERRAIN_SEG + ix;
+                if (terrainHoles[i] !== val) { terrainHoles[i] = val; changed = true; }
+              }
+            }
+          }
+          if (changed) { rebuildTerrainIndexBuffer(); pointerState.sculptDirty = true; }
+        }
+        return;
+      }
+
+      if (bt === 'paint') return paintTerrainAt(pt, isFirst);
+
+      const pc = new THREE.Color(state.brush.color);
+      for (let iz = 0; iz <= TERRAIN_SEG; iz++) {
+        const z = -hd + (iz / TERRAIN_SEG) * state.world.depth;
+        for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
+          const x = -hw + (ix / TERRAIN_SEG) * state.world.width;
+          const d = Math.hypot(x - pt.x, z - pt.z);
+          if (d >= r) continue;
+          const u = 1 - d / r;
+          const fall = Math.min(1, Math.pow(u, 1.8 - hard * 1.4));
+          const idx = iz * (TERRAIN_SEG + 1) + ix;
+          if (bt === 'raise') terrainHeights[idx] += str * fall * 0.72;
+          else if (bt === 'lower') terrainHeights[idx] -= str * fall * 0.72;
+          else if (bt === 'flatten') terrainHeights[idx] += (pointerState.flattenTargetY - terrainHeights[idx]) * fall * str * 0.45;
+          else if (bt === 'plateau') terrainHeights[idx] += (state.brush.plateauHeight - terrainHeights[idx]) * Math.min(1, fall * 1.4) * str * 0.35;
+          else if (bt === 'terrace') {
+            const step = Math.max(0.5, state.brush.terraceStep);
+            const target = Math.round(terrainHeights[idx] / step) * step;
+            terrainHeights[idx] += (target - terrainHeights[idx]) * fall * str * 0.45;
+          } else if (bt === 'noise') {
+            const n = (Math.sin(x * 0.55) * Math.cos(z * 0.51) + Math.sin((x - z) * 0.9) * 0.5) * 0.38;
+            terrainHeights[idx] += n * fall * str;
+          } else if (bt === 'mountain') {
+            const prof = state.brush.mountainProfile;
+            const sh = prof === 'sharp' ? Math.pow(u, 2.3) : prof === 'ridge' ? Math.abs(Math.sin(u * Math.PI * 0.5)) * (0.7 + 0.3 * Math.cos(x * 0.14)) : u * u * (3 - 2 * u);
+            terrainHeights[idx] += (state.brush.mountainMax - terrainHeights[idx]) * sh * str * 0.15;
+          } else if (bt === 'valley') {
+            terrainHeights[idx] += (state.brush.valleyDepth - terrainHeights[idx]) * fall * str * 0.18;
+          } else if (bt === 'smooth') {
+            const avg = (heightAtIndex(ix - 1, iz) + heightAtIndex(ix + 1, iz) + heightAtIndex(ix, iz - 1) + heightAtIndex(ix, iz + 1)) * 0.25;
+            terrainHeights[idx] += (avg - terrainHeights[idx]) * fall * str * 0.65;
+          }
+        }
+      }
+      updateTerrainGeometry(true);
+      if (state.brush.followObjs && bt !== 'paint') {
+        state.entities.forEach((e) => {
+          if (Math.hypot(e.pos[0] - pt.x, e.pos[2] - pt.z) < r + 4 && e.assetId !== 'bridge_wood' && e.assetId !== 'tunnel_arch') {
+            e.pos[1] = getTerrainHeight(e.pos[0], e.pos[2]);
+            const m = entityMeshMap.get(e.id); if (m) m.position.y = e.pos[1];
+            updateColliderHelper(e);
+          }
+        });
+      }
+      pointerState.sculptDirty = true;
+    }
+
+    function applyRoadSegment(A, B) {
+      const w = state.brush.roadWidth, halfW = w * 0.5, shoulder = state.brush.roadEdge ? 1.5 : 0.4;
+      const roadC = new THREE.Color(state.brush.roadStyle);
+      const edgeC = new THREE.Color('#6b6862'), dashC = new THREE.Color('#e8e8e8');
+      const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+      const len = Math.hypot(B.x - A.x, B.z - A.z) || 1;
+      for (let iz = 0; iz <= TERRAIN_SEG; iz++) {
+        const z = -hd + (iz / TERRAIN_SEG) * state.world.depth;
+        for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
+          const x = -hw + (ix / TERRAIN_SEG) * state.world.width;
+          const ds = distToSegmentXZ(x, z, A.x, A.z, B.x, B.z);
+          if (ds.dist <= halfW + shoulder) {
+            const idx = iz * (TERRAIN_SEG + 1) + ix;
+            const targetY = A.y + (B.y - A.y) * ds.t;
+            const k = ds.dist <= halfW ? 0.92 : 1 - (ds.dist - halfW) / shoulder;
+            terrainHeights[idx] = terrainHeights[idx] * (1 - k) + targetY * k;
+            let c = roadC;
+            if (ds.dist > halfW && state.brush.roadEdge) c = edgeC;
+            else if (state.brush.roadDash && ds.dist < 0.42 && Math.floor(ds.t * len * 0.55) % 2 === 0) c = dashC;
+            terrainColors[idx * 3] = c.r; terrainColors[idx * 3 + 1] = c.g; terrainColors[idx * 3 + 2] = c.b;
+          }
+        }
+      }
+      updateTerrainGeometry(true); pushHistory();
+      showToast(`Jalan ${w}m berhasil dibuat dari A → B!`, 'ok');
+    }
+
+    function spawnMountainTunnel(A, B) {
+      const cx = (A.x + B.x) * 0.5, cz = (A.z + B.z) * 0.5, cy = Math.min(A.y, B.y);
+      const len = Math.max(8, Math.hypot(B.x - A.x, B.z - A.z));
+      const ang = Math.atan2(-(B.z - A.z), B.x - A.x);
+      const sx = len / 13.0, sy = state.brush.tunnelHeight / 4.5;
+      // Potong lubang pada segitiga terrain di kedua pintu mulut gua!
+      const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+      const cw = state.world.width / TERRAIN_SEG, cd = state.world.depth / TERRAIN_SEG;
+      for (let iz = 0; iz < TERRAIN_SEG; iz++) {
+        const qz = -hd + (iz + 0.5) * cd;
+        for (let ix = 0; ix < TERRAIN_SEG; ix++) {
+          const qx = -hw + (ix + 0.5) * cw;
+          if (Math.hypot(qx - A.x, qz - A.z) <= 3.6 || Math.hypot(qx - B.x, qz - B.z) <= 3.6) {
+            terrainHoles[iz * TERRAIN_SEG + ix] = 1;
+          }
+        }
+      }
+      rebuildTerrainIndexBuffer();
+      const ent = addEntity('tunnel_arch', [cx, cy, cz], { rot: [0, ang, 0], scale: [sx, sy, 1], name: 'Terowongan Gunung CSG' });
+      state.selectedIds = [ent.id];
+      refreshSelectionVisuals(); refreshOutliner(); pushHistory(); updateDiagnostics();
+      showToast('Terowongan gunung tembus & mulut gua selesai dibuat! Coba masuki di Test Walk 3D!', 'ok');
+    }
+
+    function syncWaterButtons() {
+      $('#btn-rv-add-pt').textContent = state.riverAddMode ? 'Klik Tanah Aktif…' : 'Klik Tambah Titik';
+      $('#btn-water-fill').textContent = state.waterFillMode ? 'Klik Cekungan…' : 'Isi Air di Titik';
+    }
+    function renderRiverListUI() {
+      syncWaterButtons();
+      const list = $('#river-list'); list.innerHTML = '';
+      (state.world.rivers || []).forEach((rv) => {
+        const b = document.createElement('button');
+        const on = state.activeRiverId === rv.id;
+        b.className = `w-full text-left px-2 py-1 rounded text-[10px] border flex justify-between ${on ? 'bg-cyan-600/35 border-cyan-400 text-white' : 'bg-studio-bg border-studio-border text-studio-muted hover:text-white'}`;
+        b.innerHTML = `<span>🌊 ${rv.name}</span><span class="font-mono">${rv.points.length}pt</span>`;
+        b.onclick = () => {
+          state.activeRiverId = rv.id;
+          $('#river-editor-fields').classList.remove('hidden');
+          $('#rv-name').value = rv.name; $('#rv-width').value = rv.width; $('#rv-depth').value = rv.depth;
+          $('#rv-slope').value = rv.bankSlope; $('#rv-watery').value = rv.waterLevel;
+          $('#rv-closed').checked = !!rv.closed; $('#rv-autocol').checked = !!rv.autoColor;
+          $('#rv-bank-col').value = rv.bankColor || '#b8a172'; $('#rv-bed-col').value = rv.bedColor || '#485250';
+          renderRiverListUI();
+        };
+        list.appendChild(b);
+      });
+    }
+

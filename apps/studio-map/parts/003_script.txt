@@ -1,0 +1,243 @@
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // BAGIAN 0: MESIN CSG BOOLEAN (PURE THREE.JS BSP) ALA BLENDER!
+    // Digunakan untuk memotong tembok membuat jendela & pintu berlubang nyata
+    // =========================================================================
+    function createValoriaCSG() {
+      const EPS = 1e-4;
+      const MAX_DEPTH = 38;
+      class Vtx {
+        constructor(pos, normal) { this.pos = pos.clone(); this.normal = normal.clone(); }
+        clone() { return new Vtx(this.pos, this.normal); }
+        flip() { this.normal.negate(); }
+        interpolate(other, t) {
+          return new Vtx(
+            this.pos.clone().lerp(other.pos, t),
+            this.normal.clone().lerp(other.normal, t).normalize()
+          );
+        }
+      }
+      class Plane {
+        constructor(normal, w) { this.normal = normal; this.w = w; }
+        clone() { return new Plane(this.normal.clone(), this.w); }
+        flip() { this.normal.negate(); this.w = -this.w; }
+        static fromPoints(a, b, c) {
+          const n = b.clone().sub(a).cross(c.clone().sub(a));
+          const len = n.length();
+          if (len < 1e-9) return null;
+          n.divideScalar(len);
+          return new Plane(n, n.dot(a));
+        }
+        splitPolygon(poly, coFront, coBack, front, back) {
+          const COPLANAR = 0, FRONT = 1, BACK = 2, SPANNING = 3;
+          let pType = 0;
+          const types = [];
+          for (let i = 0; i < poly.vertices.length; i++) {
+            const t = this.normal.dot(poly.vertices[i].pos) - this.w;
+            const type = t < -EPS ? BACK : t > EPS ? FRONT : COPLANAR;
+            pType |= type;
+            types.push(type);
+          }
+          if (pType === COPLANAR) {
+            (this.normal.dot(poly.plane.normal) > 0 ? coFront : coBack).push(poly);
+          } else if (pType === FRONT) {
+            front.push(poly);
+          } else if (pType === BACK) {
+            back.push(poly);
+          } else {
+            const f = [], b = [];
+            for (let i = 0; i < poly.vertices.length; i++) {
+              const j = (i + 1) % poly.vertices.length;
+              const ti = types[i], tj = types[j];
+              const vi = poly.vertices[i], vj = poly.vertices[j];
+              if (ti !== BACK) f.push(vi);
+              if (ti !== FRONT) b.push(ti !== BACK ? vi.clone() : vi);
+              if ((ti | tj) === SPANNING) {
+                const denom = this.normal.dot(vj.pos.clone().sub(vi.pos));
+                const t = Math.abs(denom) > 1e-9 ? (this.w - this.normal.dot(vi.pos)) / denom : 0.5;
+                const v = vi.interpolate(vj, Math.max(0, Math.min(1, t)));
+                f.push(v); b.push(v.clone());
+              }
+            }
+            if (f.length >= 3) front.push(new Poly(f));
+            if (b.length >= 3) back.push(new Poly(b));
+          }
+        }
+      }
+      class Poly {
+        constructor(vertices) {
+          this.vertices = vertices;
+          this.plane = Plane.fromPoints(vertices[0].pos, vertices[1].pos, vertices[2].pos);
+        }
+        clone() { return new Poly(this.vertices.map((v) => v.clone())); }
+        flip() {
+          this.vertices.reverse().forEach((v) => v.flip());
+          if (this.plane) this.plane.flip();
+        }
+      }
+      class BSPNode {
+        constructor(polys, depth = 0) {
+          this.plane = null; this.front = null; this.back = null; this.polys = [];
+          if (polys && polys.length) this.build(polys, depth);
+        }
+        clone() {
+          const n = new BSPNode();
+          n.plane = this.plane && this.plane.clone();
+          n.front = this.front && this.front.clone();
+          n.back = this.back && this.back.clone();
+          n.polys = this.polys.map((p) => p.clone());
+          return n;
+        }
+        invert() {
+          this.polys.forEach((p) => p.flip());
+          if (this.plane) this.plane.flip();
+          if (this.front) this.front.invert();
+          if (this.back) this.back.invert();
+          const tmp = this.front; this.front = this.back; this.back = tmp;
+        }
+        clipPolygons(polys, depth = 0) {
+          if (!this.plane || depth > MAX_DEPTH) return polys.slice();
+          let f = [], b = [];
+          for (let i = 0; i < polys.length; i++) this.plane.splitPolygon(polys[i], f, b, f, b);
+          if (this.front) f = this.front.clipPolygons(f, depth + 1);
+          if (this.back) b = this.back.clipPolygons(b, depth + 1);
+          else b = [];
+          return f.concat(b);
+        }
+        clipTo(bsp) {
+          this.polys = bsp.clipPolygons(this.polys);
+          if (this.front) this.front.clipTo(bsp);
+          if (this.back) this.back.clipTo(bsp);
+        }
+        allPolygons() {
+          let p = this.polys.slice();
+          if (this.front) p = p.concat(this.front.allPolygons());
+          if (this.back) p = p.concat(this.back.allPolygons());
+          return p;
+        }
+        build(polys, depth = 0) {
+          if (!polys.length) return;
+          if (!this.plane) {
+            const p0 = polys.find((x) => x.plane);
+            if (!p0) return;
+            this.plane = p0.plane.clone();
+          }
+          if (depth > MAX_DEPTH) { this.polys = this.polys.concat(polys); return; }
+          const f = [], b = [];
+          for (let i = 0; i < polys.length; i++) {
+            const p = polys[i];
+            if (!p.plane) continue;
+            this.plane.splitPolygon(p, this.polys, this.polys, f, b);
+          }
+          if (f.length) { if (!this.front) this.front = new BSPNode(); this.front.build(f, depth + 1); }
+          if (b.length) { if (!this.back) this.back = new BSPNode(); this.back.build(b, depth + 1); }
+        }
+      }
+
+      function meshToPolys(mesh) {
+        mesh.updateMatrix();
+        const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        geo.applyMatrix4(mesh.matrix);
+        geo.computeVertexNormals();
+        const pos = geo.attributes.position, nrm = geo.attributes.normal;
+        const polys = [];
+        for (let i = 0; i + 2 < pos.count; i += 3) {
+          const vs = [0, 1, 2].map((k) => new Vtx(
+            new THREE.Vector3(pos.getX(i + k), pos.getY(i + k), pos.getZ(i + k)),
+            new THREE.Vector3(nrm.getX(i + k), nrm.getY(i + k), nrm.getZ(i + k))
+          ));
+          const poly = new Poly(vs);
+          if (poly.plane) polys.push(poly);
+        }
+        return polys;
+      }
+
+      function polysToMesh(polys, mat) {
+        const positions = [], normals = [];
+        polys.forEach((p) => {
+          if (p.vertices.length < 3 || !p.plane) return;
+          for (let i = 2; i < p.vertices.length; i++) {
+            const tri = [p.vertices[0], p.vertices[i - 1], p.vertices[i]];
+            // Normal face rata agar potongan jendela/pintu terlihat tajam seperti Blender!
+            const fn = p.plane.normal;
+            tri.forEach((v) => {
+              positions.push(v.pos.x, v.pos.y, v.pos.z);
+              normals.push(fn.x, fn.y, fn.z);
+            });
+          }
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        const m = new THREE.Mesh(geo, mat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        return m;
+      }
+
+      function subtract(meshA, meshB, matOverride) {
+        const a = new BSPNode(meshToPolys(meshA));
+        const b = new BSPNode(meshToPolys(meshB));
+        a.invert();
+        a.clipTo(b);
+        b.clipTo(a);
+        b.invert();
+        b.clipTo(a);
+        b.invert();
+        a.build(b.allPolygons());
+        a.invert();
+        return polysToMesh(a.allPolygons(), matOverride || meshA.material);
+      }
+
+      function union(meshA, meshB, matOverride) {
+        const a = new BSPNode(meshToPolys(meshA));
+        const b = new BSPNode(meshToPolys(meshB));
+        a.clipTo(b);
+        b.clipTo(a);
+        b.invert();
+        b.clipTo(a);
+        b.invert();
+        a.build(b.allPolygons());
+        return polysToMesh(a.allPolygons(), matOverride || meshA.material);
+      }
+
+      // Buat geometry cutter (kotak, lengkungan arch, atau silinder lingkaran)
+      function makeCutterMesh(opts) {
+        const w = opts.w || 1.5, h = opts.h || 2.3, d = opts.d || 1.6;
+        const shape = opts.shape || 'rect';
+        let geo;
+        if (shape === 'circle') {
+          geo = new THREE.CylinderGeometry(w * 0.5, w * 0.5, d, 18);
+          geo.rotateX(Math.PI / 2);
+        } else if (shape === 'arch') {
+          const r = w * 0.5;
+          const rectH = Math.max(0.2, h - r);
+          const s = new THREE.Shape();
+          s.moveTo(-r, -h * 0.5);
+          s.lineTo(r, -h * 0.5);
+          s.lineTo(r, -h * 0.5 + rectH);
+          s.absarc(0, -h * 0.5 + rectH, r, 0, Math.PI, false);
+          s.closePath();
+          geo = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 12 });
+          geo.translate(0, 0, -d * 0.5);
+        } else {
+          geo = new THREE.BoxGeometry(w, h, d);
+        }
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+        m.position.set(opts.x || 0, opts.y || 0, opts.z || 0);
+        if (opts.rx || opts.ry || opts.rz) m.rotation.set(opts.rx || 0, opts.ry || 0, opts.rz || 0);
+        m.updateMatrix();
+        return m;
+      }
+
+      function cutOpening(baseMesh, opts, matOverride) {
+        return subtract(baseMesh, makeCutterMesh(opts), matOverride || baseMesh.material);
+      }
+
+      return { subtract, union, cutOpening, makeCutterMesh };
+    }
+    const ValoriaCSG = createValoriaCSG();
+

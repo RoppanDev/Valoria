@@ -1,0 +1,249 @@
+    // =========================================================================
+    // 11. FOCUS MODE PANEL (Fullscreen Kode & Tekstur Studio ala Map Studio)
+    // =========================================================================
+    function renderFocusPanel() {
+      const sel = $('#focus-target');
+      sel.innerHTML = '';
+      Object.keys(SLOTS).forEach(s => {
+        sel.append(el('option', {
+          value: s,
+          selected: s === activeSlot,
+          textContent: `${SLOT_LABELS[s]} › ${d.loadout[s]}`
+        }));
+      });
+      sel.onchange = (e) => {
+        activeSlot = e.target.value;
+        part = NODE[activeSlot] || 'torso';
+        activeLayerIdx = 0;
+        attachGizmo();
+        renderOutliner();
+        renderFocusPanel();
+        updateHUD();
+      };
+      const fMode = $('#focus-mode');
+      fMode.value = focusModeKind;
+      fMode.onchange = (e) => { focusModeKind = e.target.value; renderFocusPanel(); };
+
+      const body = $('#focus-body');
+      body.innerHTML = '';
+      if (focusModeKind === 'anim') {
+        body.append(buildAnimCodeEditorUI(anim, true));
+      } else {
+        body.append(buildModelCodeStudioUI(activeSlot, true));
+      }
+    }
+
+    function toggleFocusMode(force = null, kind = null) {
+      const next = force !== null ? force : !document.body.classList.contains('focus-mode');
+      if (kind) focusModeKind = kind;
+      document.body.classList.toggle('focus-mode', next);
+      $('#btn-focus').classList.toggle('active', next);
+      if (next) renderFocusPanel();
+      else renderInspector();
+      setTimeout(resizeViewport, 40);
+    }
+
+    // =========================================================================
+    // 12. TIMELINE ANIMASI, HUD & ACTIONS
+    // =========================================================================
+    function renderAnimClips() {
+      const row = $('#anim-clips');
+      row.innerHTML = '';
+      bp.ANIM_NAMES.forEach(n => {
+        row.append(el('button', {
+          className: `st-btn xs shrink-0 ${anim === n ? 'active' : ''}`,
+          textContent: n.toUpperCase(),
+          onclick: () => selectClip(n)
+        }));
+      });
+      row.append(el('button', { className: 'st-btn xs shrink-0 primary', textContent: '+ KLIP', title: 'Tambah klip animasi', onclick: () => addClip() }));
+      const c = clipCfg(anim);
+      $('#time-slider').max = c ? c.dur : 4;
+    }
+
+    function syncPlayBtn() {
+      const b = $('#btn-play-toggle');
+      b.textContent = playing ? '❚❚ Pause' : '▶ Play';
+      b.classList.toggle('primary', playing);
+    }
+
+    function updateHUD() {
+      const tris = model ? countModelTris(model) : 0;
+      $('#hud-active-label').textContent = `${SLOT_LABELS[activeSlot] || activeSlot} › ${d.loadout[activeSlot]}`;
+      $('#hud-tris').textContent = `${tris.toLocaleString()}Δ`;
+    }
+
+    function countModelTris(obj) {
+      let total = 0;
+      obj.traverse(ch => {
+        if (ch.isMesh && ch.geometry && ch.name !== 'fx') {
+          const g = ch.geometry;
+          total += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
+        }
+      });
+      return Math.round(total);
+    }
+
+    async function duplicateActiveModel(empty) {
+      const slot = activeSlot, cat = catOf(slot), isList = Array.isArray(SLOTS[slot]);
+      empty = empty === true;
+      const curId = d.loadout[activeSlot];
+      const name = await modalPrompt('Duplikat / Tambah Model Custom', `Nama item baru untuk slot "${SLOT_LABELS[activeSlot]}":`, `${curId}_custom`);
+      if (!name) return;
+      const newId = name.toLowerCase().replace(/[^a-z0-9_]/g, '_') + '_' + Date.now().toString(36).slice(-3);
+      const baseData = JSON.parse(JSON.stringify((!isList && bp.BLUEPRINT_CATALOG[cat][curId]) || {}));
+      baseData.label = name;
+      baseData.id = newId;
+      const prev = d.studio.items.find(m => m.id === curId && m.cat === cat);
+      const base = isList && empty ? (slot === 'hairStyle' ? 'bald' : slot === 'face' ? 'netral' : 'none') : (prev ? prev.base : curId);
+      d.studio.items.push({ id: newId, cat, base, data: baseData });
+      syncCustom();
+      // Salin kode & tekstur dari item asal bila ada
+      const srcKey = `${activeSlot}:${curId}`, dstKey = `${activeSlot}:${newId}`;
+      if (d.studio.code[srcKey]) d.studio.code[dstKey] = d.studio.code[srcKey];
+      if (d.studio.tex[srcKey]) d.studio.tex[dstKey] = JSON.parse(JSON.stringify(d.studio.tex[srcKey]));
+      if (!empty && d.studio.auraCode && d.studio.auraCode[srcKey]) d.studio.auraCode[dstKey] = d.studio.auraCode[srcKey];
+      if (empty) { d.studio.code[dstKey] = isList ? '// Aset kosong: tulis model di sini\n' : 'ctx.hideOriginal();\n// tulis model di sini\n'; delete d.studio.tex[dstKey]; }
+      if (!empty && isBaseItem(curId) && slot !== 'face' && !d.studio.code[dstKey]) d.studio.code[dstKey] = bp.template(model, slot);
+      d.loadout[activeSlot] = newId;
+      rebuild(); pushHistory(); renderLeft(); renderOutliner(); renderInspector();
+      toast(`Model custom "${name}" dibuat!`, 'ok');
+    }
+
+    function afterAssetChange() {
+      rebuild(); pushHistory(); renderLeft(); renderOutliner(); renderInspector();
+      if (document.body.classList.contains('focus-mode')) renderFocusPanel();
+    }
+
+    // Item custom dihapus permanen; aset bawaan disembunyikan (bisa dipulihkan)
+    async function deleteAsset(slot, id) {
+      const cat = catOf(slot), custom = isCustomItem(slot, id);
+      if (!custom) {
+        if (KEEP_IDS.includes(id)) return toast('Pilihan kosong tidak bisa dihapus', 'warn');
+        if (!await modalConfirm('Sembunyikan Aset Bawaan', `"${id}" adalah aset bawaan. Sembunyikan dari library? Bisa dipulihkan kapan saja.`, 'Sembunyikan', true)) return;
+        if (!isHidden(slot, id)) d.studio.hidden.push(`${slot}:${id}`);
+      } else {
+        if (!await modalConfirm('Hapus Model Custom', `Hapus "${id}" beserta kode & teksturnya?`, 'Hapus', true)) return;
+      }
+      const item = d.studio.items.find(m => m.id === id && m.cat === cat);
+      if (d.loadout[slot] === id) {
+        const visible = slotIds(slot).filter(x => x !== id && !isHidden(slot, x));
+        d.loadout[slot] = (item && visible.includes(item.base)) ? item.base : (visible.find(x => KEEP_IDS.includes(x)) || visible[0] || slotIds(slot)[0]);
+      }
+      if (item) {
+        d.studio.items.forEach(m => { if (m.cat === cat && m.base === id) m.base = item.base; });
+        d.studio.items.splice(d.studio.items.indexOf(item), 1);
+        if (!Array.isArray(SLOTS[slot])) delete bp.BLUEPRINT_CATALOG[cat][id];
+        const key = `${slot}:${id}`;
+        delete d.studio.code[key];
+        delete d.studio.tex[key];
+        if (d.studio.auraCode) delete d.studio.auraCode[key];
+        delete d.studio.data[`${cat}.${id}`];
+        syncCustom();
+      }
+      afterAssetChange();
+      toast(custom ? 'Model custom dihapus' : 'Aset disembunyikan', 'info');
+    }
+
+    function deleteActiveCustomModel() {
+      return deleteAsset(activeSlot, d.loadout[activeSlot]);
+    }
+
+    function resetPartTransform() {
+      d.transforms[part] = { pos: [0, 0, 0], rot: [0, 0, 0], scale: [1, 1, 1] };
+      pose(model, anim, animT);
+      pushHistory();
+      if (rightTab === 'Objek') renderInspector();
+      toast(`Transform "${part}" direset`, 'info', 1300);
+    }
+
+    function pickObject(mesh) {
+      const P = model.userData.parts;
+      const nodes = [
+        [P.weaponMesh, 'weapon'], [P.shieldPivot, 'shield'], [P.capePivot, 'cape'], [P.head, 'head'],
+        [P.forearmR, 'armR'], [P.forearmL, 'armL'], [P.armR, 'shoulderR'], [P.armL, 'shoulderL'],
+        [P.shinR, 'bootR'], [P.shinL, 'bootL'], [P.legR, 'legR'], [P.legL, 'legL'], [P.torso, 'torso']
+      ];
+      let found = null, tag = null;
+      for (let o = mesh; o && !found; o = o.parent) {
+        tag = tag || o.userData.slot;
+        found = nodes.find(n => n[0] === o);
+      }
+      if (!found) return;
+      const id = found[1];
+      const slot = SLOTS[tag] ? tag : PART_TO_SLOT[id];
+      activeSlot = slot;
+      part = SLOTS[tag] ? NODE[slot] : id;
+      activeLayerIdx = 0;
+      if (filterSlot !== 'all') filterSlot = slot;
+      renderOutliner(); renderLeft(); renderInspector(); updateHUD();
+      if (document.body.classList.contains('focus-mode')) renderFocusPanel();
+      // kedipkan bagian yang terpilih
+      const target = model;
+      if (bp.highlightMesh) { bp.highlightMesh(target, slot, 'all'); setTimeout(() => bp.clearMeshHighlight(target), 350); }
+      toast(`Terpilih: ${SLOT_LABELS[slot]} › ${d.loadout[slot]}`, 'info', 1100);
+    }
+
+    function setGizmoTool(mode) {
+      activeTool = mode;
+      $$('[data-gz]').forEach(b => b.classList.toggle('active', b.dataset.gz === mode));
+      attachGizmo();
+    }
+
+    function setCameraView(preset) {
+      if (preset === 'front') orbit = { a: 0, b: 0.14, r: 3.7, ty: 0.94 };
+      else if (preset === 'back') orbit = { a: Math.PI, b: 0.14, r: 3.7, ty: 0.94 };
+      else if (preset === 'side') orbit = { a: Math.PI / 2, b: 0.12, r: 3.7, ty: 0.94 };
+      else if (preset === 'top') orbit = { a: 0, b: 1.25, r: 4.1, ty: 0.9 };
+      else orbit = { a: 0.42, b: 0.16, r: 3.85, ty: 0.94 };
+    }
+
+    function focusCameraOnActive() {
+      const node = model && model.userData.editMeta[part] ? model.userData.editMeta[part].node : model;
+      if (!node) return;
+      const box = new THREE.Box3().setFromObject(node);
+      if (box.isEmpty()) return;
+      const c = box.getCenter(new THREE.Vector3());
+      const sz = box.getSize(new THREE.Vector3()).length();
+      orbit.ty = c.y;
+      orbit.r = Math.max(1.2, Math.min(5.5, sz * 1.9));
+      toast(`Fokus ke "${part}"`, 'info', 1100);
+    }
+
+    function setStudioMode(mode) {
+      studioMode = mode;
+      $$('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.studioMode === mode));
+      if (mode === 'layout') {
+        leftTab = 'assets';
+        setRightTab('Objek');
+        document.body.classList.remove('no-left');
+        $('#rail-toggle-left').classList.add('active');
+        $('#hud-mode-dot').className = 'w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]';
+      } else if (mode === 'asset') {
+        leftTab = 'textures';
+        setRightTab('Kode');
+        document.body.classList.remove('no-left');
+        $('#rail-toggle-left').classList.add('active');
+        $('#hud-mode-dot').className = 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b]';
+      } else if (mode === 'anim') {
+        setRightTab('Animasi');
+        document.body.classList.remove('no-bottom');
+        $('#rail-toggle-bottom').classList.add('active');
+        playing = true; syncPlayBtn();
+        $('#hud-mode-dot').className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#10b981]';
+      }
+      renderLeft();
+      setTimeout(resizeViewport, 40);
+    }
+
+    function refreshAll() {
+      syncCustom();
+      if (!bp.ANIM_NAMES.includes(anim)) { anim = 'idle'; animT = 0; }
+      rebuild();
+      renderLeft();
+      renderOutliner();
+      renderInspector();
+      renderAnimClips();
+      if (document.body.classList.contains('focus-mode')) renderFocusPanel();
+    }
+

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Valoria Map Studio — 3D World, CSG Cut, Animation &amp; Live HTML Editor</title>
+
+  <!-- Tailwind CSS untuk antarmuka gelap bergaya Blender Studio yang responsif -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            studio: {
+              bg: '#121316',
+              panel: '#1b1d22',
+              panel2: '#23262d',
+              hover: '#2d313a',
+              border: '#323640',
+              text: '#e6e8ed',
+              muted: '#949aa8',
+              accent: '#ff4d6a',
+              accentHover: '#ff6680',
+              ok: '#46c968',
+              warn: '#e0a53b',
+              info: '#4aa3ff',
+              axisX: '#f05252',
+              axisY: '#48c774',
+              axisZ: '#3b9eff'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Rajdhani', 'Inter', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Font selaras dengan tema Valoria -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 (kompatibel 100% dengan Valoria Survivor) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- GLTFLoader opsional untuk impor model .glb/.gltf lokal -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" onerror="window.__NO_GLTF=true"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #121316;
+      color: #e6e8ed;
+      font-family: 'Inter', system-ui, sans-serif;
+      overscroll-behavior: none;
+    }
+    canvas#viewport-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      outline: none;
+    }
+    .studio-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .studio-scroll::-webkit-scrollbar-track { background: #16181d; }
+    .studio-scroll::-webkit-scrollbar-thumb { background: #3a3f4b; border-radius: 999px; }
+    .studio-scroll::-webkit-scrollbar-thumb:hover { background: #525868; }
+    input[type="range"].studio-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: #323640;
+      outline: none;
+    }
+    input[type="range"].studio-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #ff4d6a;
+      cursor: pointer;
+      border: 2px solid #121316;
+    }
+    input[type="range"].studio-range::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: #ff4d6a;
+      cursor: pointer;
+      border: 2px solid #121316;
+    }
+    @keyframes slideInToast {
+      from { transform: translateY(10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-anim { animation: slideInToast 0.18s ease-out forwards; }
+    .valoria-cut {
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 0.45; }
+    #box-select-rect {
+      position: absolute;
+      border: 1.5px dashed #ff4d6a;
+      background: rgba(255, 77, 106, 0.15);
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+    }
+    .code-area {
+      line-height: 1.55;
+      tab-size: 2;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Efek tombol Sculpt & Tool aktif yang tegas & realtime */
+    .sculpt-btn {
+      transition: background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease;
+    }
+    .sculpt-btn.is-active {
+      background: linear-gradient(135deg, #ff4d6a, #e63956) !important;
+      color: #ffffff !important;
+      border-color: #ff8fa3 !important;
+      box-shadow: 0 0 0 2px rgba(255, 77, 106, 0.35), inset 0 2px 4px rgba(0, 0, 0, 0.28) !important;
+      transform: translateY(1px);
+      font-weight: 700 !important;
+    }
+    .asset-thumb-box {
+      background: radial-gradient(circle at 35% 28%, #2e3442 0%, #171a21 75%);
+    }
+    .paint-swatch.is-active {
+      border: 2px solid #ff4d6a !important;
+      box-shadow: 0 0 0 2px rgba(255, 77, 106, 0.35);
+      background: #2b232a !important;
+      color: #fff !important;
+    }
+    .mprof-btn.is-active, .tmode-btn.is-active {
+      background: #ff4d6a !important;
+      color: #fff !important;
+      border-color: #ff8fa3 !important;
+      font-weight: 600 !important;
+    }
+    @media (max-width: 767px) {
+      #left-drawer, #right-drawer { transition: transform 0.2s ease; }
+    }
+    /* Focus Mode: panel kode kiri + viewport penuh */
+    #code-panel-left, #focus-bar { display: none; }
+    .focus-mode header, .focus-mode #left-drawer, .focus-mode #right-drawer, .focus-mode #btn-focus-mode { display: none !important; }
+    .focus-mode #code-panel-left { display: flex; flex-direction: column; flex-shrink: 0; width: 420px; max-width: 80vw; overflow: hidden; transition: width 0.2s ease, opacity 0.2s ease; }
+    .focus-mode.code-collapsed #code-panel-left { width: 0; opacity: 0; pointer-events: none; }
+    .focus-mode #focus-bar { display: flex; }
+    #code-panel-left #ca-code-input { flex: 1 1 0; min-height: 140px; }
+    /* Pembatas panel yang bisa ditarik */
+    .rz { flex: 0 0 5px; touch-action: none; background: #232833; z-index: 30; }
+    .rz:hover, .rz.drag { background: #38bdf8; }
+    .rz-v { cursor: col-resize; display: none; }
+    .rz-h { cursor: row-resize; }
+    .focus-mode:not(.code-collapsed) #rz-left { display: block; }
+    @media (min-width: 768px) {
+      body:not(.focus-mode) #rz-right { display: block; }
+      body:not(.focus-mode) #rz-right:has(+ #right-drawer.hidden) { display: none; }
+      #right-drawer { width: var(--rw, 20rem); }
+      body:not(.focus-mode) #rz-assets { display: block; }
+      body:not(.focus-mode) #left-drawer.hidden + #rz-assets { display: none; }
+      #left-drawer { width: var(--aw, 18rem); }
+    }
+    .focus-mode #code-panel-left { width: var(--lw, 420px); max-width: max(260px, 60vw); }
+    .focus-mode.code-collapsed #code-panel-left { width: 0; }
+    body.resizing { user-select: none; }
+    body.resizing #code-panel-left, body.resizing #left-drawer, body.resizing #right-drawer { transition: none !important; }
+    #code-panel-left #ca-code-input { min-height: 60px; }
+    #fc-anim-sec { flex: 0 1 var(--ah, 240px); min-height: 80px; display: flex; flex-direction: column; }
+    #fc-anim-list { flex: 1 1 0; min-height: 0; }
+    #ca-saved-list { height: var(--sh, 80px); max-height: none; }
+  </style>
+</head>

@@ -1,0 +1,142 @@
+// ================= scene =================
+const wrap = $('#viewport-wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true;
+wrap.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a101d);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 80);
+function lights(sc) {
+  sc.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.95));
+  const sun = new THREE.DirectionalLight(0xfff4e0, 0.95);
+  sun.position.set(2.5, 4.8, 3.2); sc.add(sun);
+  return sun;
+}
+lights(scene).castShadow = true;
+const grid = new THREE.GridHelper(10, 20, 0x2a4564, 0x172436); scene.add(grid);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(4.5, 48), new THREE.ShadowMaterial({ opacity: 0.3 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const gizmo = new THREE.TransformControls(camera, renderer.domElement); gizmo.setSize(0.75); scene.add(gizmo);
+let helper = null;
+
+// ================= ctx pembuat model =================
+const matCache = () => new Map();
+function makeCtx(model, anims, mats) {
+  const getMat = (color, o = {}) => {
+    const k = color + JSON.stringify(o);
+    if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.82, metalness: 0.04, flatShading: true }, o)));
+    return mats.get(k);
+  };
+  const addPart = (parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true;
+    parent.add(m); return m;
+  };
+  const mk = (geo, parent, color, a) => addPart(parent, geo, getMat(color), ...a);
+  return {
+    getMat, addPart,
+    part(name, parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); parent.add(g); model.userData.parts[name] = g; return g; },
+    box: (p, w, h, d, c, ...a) => mk(new THREE.BoxGeometry(w, h, d), p, c, a),
+    ball: (p, r, c, ...a) => mk(new THREE.IcosahedronGeometry(r, 1), p, c, a),
+    cone: (p, r, h, c, ...a) => mk(new THREE.ConeGeometry(r, h, 6), p, c, a),
+    cyl: (p, rt, rb, h, c, ...a) => mk(new THREE.CylinderGeometry(rt, rb, h, 8), p, c, a),
+    onUpdate(fn) { anims.push(fn); },
+    // Aset 3D aura: 'kristal' 'bola' 'cincin' 'halo' 'duri' 'sayap' 'partikel'
+    aset3d(jenis, o = {}) {
+      const parent = model.userData.parts[o.part] || model.userData.parts.body || model.userData.parts.torso || model;
+      model.updateMatrixWorld(true);
+      const size = new THREE.Box3().setFromObject(parent).getSize(new THREE.Vector3());
+      const R = o.radius || Math.max(size.x, size.z) * 0.6 + 0.08, k = o.ukuran || 1, spd = o.kecepatan || 1;
+      const grp = new THREE.Group(); grp.name = 'fx'; parent.add(grp);
+      const mat = new THREE.MeshBasicMaterial({ color: o.warna || '#38bdf8', transparent: true, opacity: o.opasitas ?? 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const n = o.jumlah || ({ cincin: 2, halo: 1, sayap: 4, duri: 8, partikel: 24 })[jenis] || 6;
+      const items = [];
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const geo = jenis === 'cincin' ? new THREE.TorusGeometry(R, 0.008 * k, 6, 36) : jenis === 'halo' ? new THREE.TorusGeometry(R * 0.55, 0.018 * k, 8, 30)
+          : jenis === 'duri' ? new THREE.ConeGeometry(0.03 * k, 0.18 * k, 4) : jenis === 'sayap' ? new THREE.ConeGeometry(0.06 * k, (0.6 - Math.floor(i / 2) * 0.1) * k, 4)
+            : jenis === 'bola' ? new THREE.SphereGeometry(0.04 * k, 8, 6) : new THREE.OctahedronGeometry((jenis === 'partikel' ? 0.022 : 0.05) * k);
+        const m = new THREE.Mesh(geo, mat); m.name = 'fx'; grp.add(m); items.push(m);
+        if (jenis === 'cincin') { m.rotation.x = Math.PI / 2; m.position.y = size.y * ((i + 1) / (n + 1) - 0.5); }
+        if (jenis === 'halo') { m.rotation.x = Math.PI / 2; m.position.y = size.y / 2 + 0.16 + i * 0.08; }
+        if (jenis === 'duri') { m.position.set(Math.cos(a) * R, size.y / 2, Math.sin(a) * R); m.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); }
+      }
+      anims.push((dt, t) => items.forEach((m, i) => {
+        const a = i / n * Math.PI * 2 + t * spd * 1.4;
+        if (jenis === 'cincin' || jenis === 'halo') m.rotation.z = t * spd * (i % 2 ? -1 : 1);
+        else if (jenis === 'duri') m.scale.setScalar(1 + Math.sin(t * spd * 4 + i) * 0.2);
+        else if (jenis === 'sayap') { const s = i % 2 ? 1 : -1, row = Math.floor(i / 2), ang = 0.45 - row * 0.3 + Math.sin(t * spd * 2.5) * 0.16, L = (0.6 - row * 0.1) * k; m.rotation.z = -s * (Math.PI / 2 - ang); m.position.set(s * (size.x / 2 + Math.cos(ang) * L / 2), size.y * 0.3 + Math.sin(ang) * L / 2 - row * 0.08, 0); }
+        else if (jenis === 'partikel') { const u = (t * spd * 0.35 + i / n) % 1, q = i * 2.4 + t * spd; m.position.set(Math.cos(q) * R, (u - 0.5) * (size.y + 0.4), Math.sin(q) * R); m.scale.setScalar(1 - u * 0.8); }
+        else { m.position.set(Math.cos(a) * R, Math.sin(t * spd * 2 + i) * size.y * 0.25, Math.sin(a) * R); m.rotation.y = t * 3; }
+      }));
+      return grp;
+    }
+  };
+}
+
+// ================= bangun makhluk =================
+function buildCreature(c, errors = []) {
+  const holder = new THREE.Group(), anims = [];
+  let model;
+  const tryRun = (label, fn) => { try { fn(); } catch (e) { errors.push(label + ': ' + e.message); } };
+  const fromLegacy = code => {
+    const names = [...code.matchAll(/function\s+([\w$]+)\s*\(/g)].map(m => m[1]);
+    const name = names.find(n => n.startsWith('create')) || names[0];
+    if (!name) throw new Error('butuh deklarasi function createX()');
+    const g = new Function('THREE', code + '\nreturn ' + name + ';')(THREE)();
+    if (!g || !g.isObject3D) throw new Error('fungsi harus mengembalikan THREE.Group');
+    return g;
+  };
+  const fromCtx = code => {
+    const g = new THREE.Group(); g.userData.parts = {};
+    new Function('THREE', 'model', 'ctx', code)(THREE, g, makeCtx(g, anims, matCache()));
+    return g;
+  };
+  try { model = c.legacy ? fromLegacy(c.model) : fromCtx(c.model); }
+  catch (e) {
+    errors.push('Model: ' + e.message);
+    const b = builtin(c.id) || builtin('sheep');
+    model = b.legacy ? fromLegacy(b.model) : fromCtx(b.model);
+  }
+  model.userData.parts = model.userData.parts || {};
+  holder.add(model);
+  const P = model.userData.parts, ctx = makeCtx(model, anims, matCache());
+  Object.entries(c.parts).forEach(([name, code]) => tryRun('Bagian ' + name, () => new Function('THREE', 'node', 'model', 'ctx', code)(THREE, P[name] || model, model, ctx)));
+  // proporsi
+  const B = c.body;
+  holder.scale.setScalar(B.size || 1);
+  Object.entries(P).forEach(([name, node]) => {
+    if (!node || !node.isObject3D) return;
+    const k = /^(body|torso)$/.test(name) ? B.body : /^head$/.test(name) ? B.head : /^neck$/.test(name) ? B.neck : /^tail$/.test(name) ? B.tail : /^leg/.test(name) ? B.legs : 0;
+    if (k) node.scale.multiplyScalar(k);
+  });
+  // override dari inspector (berdasarkan urutan anak)
+  const at = path => path === '' ? model : path.split('.').reduce((n, i) => n && n.children[i], model);
+  model.traverse(n => { n.userData.path = n === model ? '' : (n.parent.userData.path ? n.parent.userData.path + '.' : '') + n.parent.children.indexOf(n); });
+  Object.entries(c.over.transforms).forEach(([path, t]) => {
+    const n = at(path); if (!n) return;
+    if (t.pos) n.position.fromArray(t.pos);
+    if (t.rot) n.rotation.set(t.rot[0], t.rot[1], t.rot[2]);
+    if (t.scale) n.scale.fromArray(t.scale);
+    if (typeof t.visible === 'boolean') n.visible = t.visible;
+  });
+  Object.entries(c.over.materials).forEach(([path, o]) => {
+    const n = at(path); if (!n) return;
+    n.traverse(m => {
+      if (!m.isMesh || !m.material || !m.material.color || m.name === 'fx') return;
+      m.material = m.material.clone();
+      if (o.color) m.material.color.set(o.color);
+      if (o.emissive && m.material.emissive) m.material.emissive.set(o.emissive);
+      ['emissiveIntensity', 'roughness', 'metalness'].forEach(k => { if (k in o && k in m.material) m.material[k] = o[k]; });
+      if ('opacity' in o) { m.material.opacity = o.opacity; m.material.transparent = o.opacity < 1; }
+      if ('wireframe' in o) m.material.wireframe = o.wireframe;
+    });
+  });
+  if (c.aura.trim()) tryRun('Aura', () => new Function('THREE', 'model', 'ctx', c.aura)(THREE, model, ctx));
+  const rest = [];
+  model.traverse(n => { if (n !== model && n.name !== 'fx') rest.push([n, n.position.clone(), n.rotation.clone(), n.scale.clone()]); });
+  return { holder, model, rest, updates: anims, at };
+}
+function disposeTree(o) { o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) [].concat(n.material).forEach(m => m.dispose()); }); }
+

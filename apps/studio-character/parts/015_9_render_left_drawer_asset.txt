@@ -1,0 +1,284 @@
+    // =========================================================================
+    // 9. RENDER LEFT DRAWER (ASSET LIBRARY 3D / TEXTURE LIBRARY / PRESETS)
+    // =========================================================================
+    function renderLeft() {
+      syncCustom();
+      const body = $('#left-body');
+      const y = body.scrollTop;
+      body.innerHTML = '';
+
+      $$('.ltab-btn').forEach(b => b.classList.toggle('active', b.dataset.ltab === leftTab));
+
+      if (leftTab === 'assets') {
+        $('#left-title').textContent = 'Asset Library 3D';
+        const searchInp = el('input', {
+          type: 'text', className: 'st-input w-full',
+          placeholder: 'Cari senjata, armor, rambut...',
+          value: searchQuery,
+          oninput: (e) => { searchQuery = e.target.value.toLowerCase(); renderLeft(); }
+        });
+        const slotChips = el('div', { className: 'flex flex-wrap gap-1' },
+          el('button', { className: `st-btn xs !py-0.5 !text-[9px] ${filterSlot === 'all' ? 'active' : ''}`, textContent: 'Semua', onclick: () => { filterSlot = 'all'; renderLeft(); } }),
+          ...Object.keys(SLOTS).map(s => el('button', {
+            className: `st-btn xs !py-0.5 !text-[9px] ${filterSlot === s ? 'active' : ''}`,
+            textContent: SLOT_LABELS[s],
+            onclick: () => { filterSlot = s; activeSlot = s; part = NODE[s] || 'torso'; attachGizmo(); renderOutliner(); renderLeft(); renderInspector(); }
+          }))
+        );
+        body.append(searchInp, slotChips);
+
+        let totalCards = 0;
+        for (const [slot, src] of Object.entries(SLOTS)) {
+          if (filterSlot !== 'all' && filterSlot !== slot) continue;
+          const rawItems = Array.isArray(src)
+            ? src.map(id => ({ id, label: id[0].toUpperCase() + id.slice(1) }))
+            : Object.entries(bp.BLUEPRINT_CATALOG[src]).map(([k, v]) => ({ ...v, id: v.id || k }));
+          const items = rawItems.filter(it => !isHidden(slot, it.id)).filter(it => !searchQuery || (it.label || it.id).toLowerCase().includes(searchQuery) || slot.toLowerCase().includes(searchQuery));
+          if (!items.length) continue;
+          totalCards += items.length;
+
+          const secHead = el('div', { className: 'flex items-center justify-between pt-1' },
+            el('span', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: `${SLOT_LABELS[slot]} (${items.length})` }),
+            el('button', {
+              className: 'btn-add-asset',
+              title: 'Buat aset baru (Ctrl+D untuk slot aktif)',
+              textContent: '+ Aset Baru',
+              onclick: () => { activeSlot = slot; duplicateActiveModel(); }
+            })
+          );
+          const grid = el('div', { className: 'grid grid-cols-3 gap-1.5' });
+          items.forEach(it => {
+            const key = `${slot}:${it.id}`;
+            const isSel = d.loadout[slot] === it.id;
+            const hasTex = !!(d.studio.tex[key] && (d.studio.tex[key].url || (d.studio.tex[key].layers && d.studio.tex[key].layers.length)));
+            const hasCode = !!d.studio.code[key];
+            const isCust = isCustomItem(slot, it.id);
+            const loCopy = { ...d.loadout, [slot]: it.id };
+            const srcImg = getThumb(loCopy, slot);
+
+            const canRemove = isCust || !KEEP_IDS.includes(it.id);
+            const card = el('button', {
+              className: `asset-card w-full ${isSel ? 'active' : ''}`,
+              title: `${it.label || it.id}`,
+              onclick: () => {
+                d.loadout[slot] = it.id;
+                d.studio.items.forEach(m => { if (m.id === it.id) m.seen = true; });
+                activeSlot = slot;
+                part = NODE[slot] || 'torso';
+                activeLayerIdx = 0;
+                rebuild();
+                pushHistory();
+                renderLeft();
+                renderOutliner();
+                renderInspector();
+                if (document.body.classList.contains('focus-mode')) renderFocusPanel();
+              }
+            },
+              el('div', { className: 'thumb-box' },
+                srcImg,
+                el('div', { className: 'absolute top-1 left-1 flex flex-col gap-0.5 items-start' },
+                  isCust ? el('span', { className: 'badge badge-purple !text-[7px] !px-1', textContent: 'CUSTOM' }) : null,
+                  hasTex ? el('span', { className: 'badge badge-emerald !text-[7px] !px-1', textContent: 'TEX' }) : null,
+                  hasCode ? el('span', { className: 'badge badge-amber !text-[7px] !px-1', textContent: '</>' }) : null
+                )
+              ),
+              el('div', { className: 'text-[9px] font-medium text-slate-200 truncate w-full px-0.5', textContent: it.label || it.id })
+            );
+            grid.append(el('div', { className: 'relative min-w-0' }, card,
+              canRemove ? el('button', {
+                className: 'absolute top-1 right-1 z-10 w-4 h-4 rounded bg-slate-900/90 border border-rose-500/50 text-rose-300 text-[10px] leading-none hover:bg-rose-600 hover:text-white',
+                textContent: '×', title: isCust ? 'Hapus aset custom' : 'Sembunyikan aset bawaan',
+                onclick: () => deleteAsset(slot, it.id)
+              }) : null
+            ));
+          });
+          body.append(secHead, grid);
+        }
+
+        if (d.studio.hidden.length) {
+          body.append(el('div', { className: 'st-card space-y-1.5' },
+            el('div', { className: 'flex items-center justify-between' },
+              el('span', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: `Aset Disembunyikan (${d.studio.hidden.length})` }),
+              el('button', { className: 'text-[9px] text-sky-400 hover:underline', textContent: 'Pulihkan semua', onclick: () => { d.studio.hidden.length = 0; pushHistory(); renderLeft(); } })
+            ),
+            el('div', { className: 'flex flex-wrap gap-1' },
+              ...d.studio.hidden.map(key => {
+                const [slot, id] = key.split(':');
+                const def = !Array.isArray(SLOTS[slot]) && bp.BLUEPRINT_CATALOG[SLOTS[slot]][id];
+                return el('button', {
+                  className: 'st-btn xs', textContent: `↺ ${SLOT_LABELS[slot]}: ${(def && def.label) || id}`,
+                  onclick: () => { d.studio.hidden.splice(d.studio.hidden.indexOf(key), 1); pushHistory(); renderLeft(); }
+                });
+              })
+            )
+          ));
+        }
+
+        // Aksesoris Cepat di bawah Library
+        const accBox = el('div', { className: 'st-card space-y-1.5 mt-2' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Aksesoris Tambahan' }),
+          el('div', { className: 'grid grid-cols-2 gap-1.5' },
+            ...[
+              ['showPouch', 'Pouch Pinggang'],
+              ['showRope', 'Gulungan Tali'],
+              ['showHipDagger', 'Belati Pinggang'],
+              ['showHeadband', 'Ikat Kepala']
+            ].map(([prop, lbl]) => el('label', { className: 'flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer select-none' },
+              el('input', {
+                type: 'checkbox', className: 'accent-sky-400', checked: !!d.loadout[prop],
+                onchange: (e) => { d.loadout[prop] = e.target.checked; rebuild(); pushHistory(); }
+              }),
+              lbl
+            ))
+          )
+        );
+        body.append(accBox);
+        $('#left-count').textContent = `${totalCards} item`;
+      } else if (leftTab === 'textures') {
+        $('#left-title').textContent = 'Texture Library';
+        const libArr = Object.values(d.studio.texLibrary || {});
+        $('#left-count').textContent = `${libArr.length} tex`;
+
+        const fileInp = el('input', {
+          type: 'file', accept: 'image/png,image/jpeg,image/webp,image/*', multiple: true, hidden: true,
+          onchange: (e) => { handleTextureFiles(e.target.files, false, 512); e.target.value = ''; }
+        });
+        const dz = el('div', {
+          className: 'dropzone p-3 text-center cursor-pointer space-y-1',
+          onclick: () => fileInp.click()
+        },
+          fileInp,
+          el('div', { className: 'text-[11px] font-semibold text-sky-300', textContent: '+ Import Banyak Gambar' }),
+          el('div', { className: 'text-[9px] text-slate-400', textContent: 'PNG / JPG / WebP • Otomatis masuk library' })
+        );
+        bindDropzone(dz, (files) => handleTextureFiles(files, false, 512));
+        body.append(dz);
+
+        const genCard = el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Generate Tekstur Cepat' }),
+          el('div', { className: 'flex flex-wrap gap-1' },
+            ...['checker', 'stone', 'steel', 'wood', 'scales', 'rune', 'fabric'].map(k => el('button', {
+              className: 'st-btn xs', textContent: '+ ' + k,
+              onclick: () => {
+                const g = generateProceduralTex(k);
+                const tid = uid('tex');
+                d.studio.texLibrary[tid] = { id: tid, ...g };
+                pushHistory(); renderLeft();
+                toast(`Tekstur "${g.name}" ditambahkan`, 'ok', 1500);
+              }
+            }))
+          )
+        );
+        body.append(genCard);
+
+        if (!libArr.length) {
+          body.append(el('div', { className: 'text-[11px] text-slate-500 text-center py-6', textContent: 'Library kosong. Import PNG/JPG/WebP atau klik tombol generate di atas.' }));
+        } else {
+          const grid = el('div', { className: 'grid grid-cols-2 gap-2' });
+          libArr.forEach(tex => {
+            grid.append(el('div', { className: 'st-card !p-1.5 space-y-1.5' },
+              el('div', { className: 'aspect-square rounded-lg overflow-hidden bg-slate-950 border border-[var(--border)] relative' },
+                el('img', { src: tex.url, className: 'w-full h-full object-cover' })
+              ),
+              el('div', { className: 'text-[10px] font-semibold text-slate-200 truncate', textContent: tex.name }),
+              el('div', { className: 'text-[8px] text-slate-500 mono', textContent: `${tex.w || '?'}×${tex.h || '?'} • ${tex.id}` }),
+              el('div', { className: 'grid grid-cols-2 gap-1' },
+                el('button', {
+                  className: 'st-btn xs primary !px-1',
+                  textContent: 'Pasang',
+                  title: `Pasang langsung ke ${slotKey()}`,
+                  onclick: () => { assignTextureToSlot(tex, slotKey(), 'all', false); setRightTab('Kode'); }
+                }),
+                el('button', {
+                  className: 'st-btn danger xs !px-1',
+                  textContent: 'Hapus',
+                  onclick: async () => {
+                    if (!await modalConfirm('Hapus Tekstur', `Hapus "${tex.name}" dari Texture Library?`, 'Hapus', true)) return;
+                    delete d.studio.texLibrary[tex.id];
+                    Object.entries(d.studio.tex).forEach(([sk, cfg]) => {
+                      if (Array.isArray(cfg.layers)) {
+                        cfg.layers = cfg.layers.filter(l => l.texId !== tex.id);
+                        syncLegacyTexFields(sk);
+                      } else if (cfg.texId === tex.id) {
+                        delete d.studio.tex[sk];
+                      }
+                    });
+                    bp.reapplySkin(model, d.loadout);
+                    pushHistory(); renderLeft();
+                    if (rightTab === 'Kode') renderInspector();
+                  }
+                })
+              )
+            ));
+          });
+          body.append(grid);
+        }
+      } else {
+        $('#left-title').textContent = 'Preset & Warna';
+        const presets = bp.BLUEPRINT_PRESETS || [];
+        $('#left-count').textContent = presets.length ? `${presets.length} preset` : 'warna';
+        presets.forEach(pr => {
+          body.append(el('button', {
+            className: 'w-full text-left st-card hover:border-sky-400/70 hover:bg-[var(--bg-elev)] transition flex items-center gap-2.5 cursor-pointer',
+            onclick: () => {
+              Object.assign(d.loadout, JSON.parse(JSON.stringify(pr.loadout)));
+              rebuild(); pushHistory(); renderLeft(); renderOutliner(); renderInspector();
+              toast(`Preset "${pr.title}" diterapkan`, 'ok', 1600);
+            }
+          },
+            el('div', { className: 'w-2 h-10 rounded-full shrink-0', style: { background: pr.accent || '#38bdf8' } }),
+            el('div', { className: 'min-w-0' },
+              el('div', { className: 'text-[11px] font-bold text-slate-100 truncate', textContent: pr.title }),
+              el('div', { className: 'text-[9px] text-slate-400 truncate', textContent: pr.subtitle })
+            )
+          ));
+        });
+
+        // Warna Dasar Karakter
+        const colBox = el('div', { className: 'st-card space-y-2' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Warna Dasar Karakter' }),
+          ...[
+            ['skinColor', 'Kulit', bp.BLUEPRINT_CATALOG.skinTones],
+            ['hairColor', 'Rambut', bp.BLUEPRINT_CATALOG.hairColors],
+            ['eyeColor', 'Mata', [{ label: 'Gelap', hex: 0x261d17 }, { label: 'Biru', hex: 0x38bdf8 }, { label: 'Hijau', hex: 0x22c55e }, { label: 'Emas', hex: 0xf59e0b }, { label: 'Merah', hex: 0xf43f5e }]]
+          ].map(([key, lbl, sws]) => el('div', { className: 'space-y-1' },
+            el('div', { className: 'flex items-center justify-between' },
+              el('span', { className: 'text-[10px] text-slate-300', textContent: lbl }),
+              el('input', {
+                type: 'color', className: 'st-color', value: hexStr(d.loadout[key] ?? 0x222222),
+                oninput: (e) => { d.loadout[key] = e.target.value; rebuildSoon(); },
+                onchange: () => { pushHistory(); }
+              })
+            ),
+            el('div', { className: 'flex flex-wrap gap-1' },
+              ...sws.map(s => el('button', {
+                className: 'w-5 h-5 rounded-full border border-white/20 hover:scale-110 transition',
+                style: { background: hexStr(s.hex) },
+                title: s.label,
+                onclick: () => { d.loadout[key] = s.hex; rebuild(); pushHistory(); renderLeft(); }
+              }))
+            )
+          ))
+        );
+        body.append(colBox);
+
+        // Quick Body Presets
+        body.append(el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Postur Tubuh Cepat' }),
+          el('div', { className: 'flex flex-wrap gap-1' },
+            ...Object.entries(BODY_PRESETS).map(([id, pr]) => el('button', {
+              className: `st-btn xs ${d.body.build === id ? 'active' : ''}`,
+              textContent: pr.label,
+              onclick: () => {
+                d.body = { build: id, ...pr.vals };
+                rebuild(); pushHistory(); renderLeft();
+                if (rightTab === 'Tubuh') renderInspector();
+              }
+            }))
+          )
+        ));
+      }
+
+      body.scrollTop = y;
+    }
+

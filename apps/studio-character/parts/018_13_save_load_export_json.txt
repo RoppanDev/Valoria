@@ -1,0 +1,116 @@
+    // =========================================================================
+    // 13. SAVE / LOAD / EXPORT JSON (KOMPATIBEL PENUH valoria:1) & HTML VIEWER
+    // =========================================================================
+    function buildExportPayload() {
+      // Pastikan seluruh tekstur ter-inline & field legacy tetap utuh
+      const cleanStudio = JSON.parse(JSON.stringify(d.studio));
+      Object.entries(cleanStudio.tex || {}).forEach(([sk, cfg]) => {
+        if (cfg && Array.isArray(cfg.layers) && cfg.layers.length) {
+          const first = cfg.layers[0];
+          const lib = first.texId ? cleanStudio.texLibrary[first.texId] : null;
+          cfg.url = lib ? lib.url : first.url;
+          cfg.repeat = first.repeatX || 1;
+        }
+      });
+      return {
+        ...d,
+        studio: cleanStudio,
+        core: d.core + '\n/*studio*/\n(' + studioExt.toString() + ')(BP,' + JSON.stringify(cleanStudio) + ');'
+      };
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    function exportJSON() {
+      try {
+        const payload = buildExportPayload();
+        downloadBlob(new Blob([JSON.stringify(payload)], { type: 'application/json' }), 'valoria_character.json');
+        markDirty(false);
+        toast('Export valoria_character.json berhasil!', 'ok');
+      } catch (e) {
+        toast('Gagal export JSON: ' + e.message, 'err');
+      }
+    }
+
+    function exportStandaloneHTML() {
+      try {
+        const payload = JSON.stringify(buildExportPayload()).replace(/<\//g, '<\\/');
+        const viewerHtml = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Valoria Character Preview</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+<style>html,body{margin:0;height:100%;background:#0a1322;color:#e2e8f0;font-family:system-ui;overflow:hidden}#bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:rgba(15,23,42,.82);padding:6px 10px;border-radius:14px;border:1px solid rgba(148,163,184,.25);backdrop-filter:blur(8px)}button{background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:11px}button.on{background:#0ea5e9;color:#fff;border-color:#7dd3fc}</style></head>
+<body><div id="bar"></div><script id="data" type="application/json">${payload}<\/script><script>
+const d=JSON.parse(document.getElementById('data').textContent);
+const BP=new Function(d.core+'\\nreturn BP;')();
+const build=new Function('return '+d.build)();
+Object.entries(d.anims||{}).forEach(([k,s])=>{BP.compiledAnims()[k]=new Function('p','model','animTime','elapsed','state','ctx',s)});
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x0a1322);
+const cam=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.05,60);
+sc.add(new THREE.HemisphereLight(0xdbeafe,0x1e293b,1));
+const sun=new THREE.DirectionalLight(0xfff4e0,1);sun.position.set(2.5,4.5,3);sc.add(sun);
+sc.add(new THREE.GridHelper(8,16,0x2a4564,0x172436));
+const m=build(BP,d.loadout,d.body,d.transforms);sc.add(m);
+let cur='idle',t=0,el=0,a=0.4,b=0.18,dist=3.6,drag=null;const st={scene:sc};
+const bar=document.getElementById('bar');
+m.userData.attach(d);window.rigApi=m.userData.rigApi;cur=d.anim.activeClip;
+m.userData.onPlay=n=>[...bar.children].forEach(x=>x.className=x.textContent===n.toUpperCase()?'on':'');
+BP.ANIM_NAMES.forEach(n=>{const bt=document.createElement('button');bt.textContent=n.toUpperCase();bt.className=n===cur?'on':'';bt.onclick=()=>m.userData.rigApi.playClip(n);bar.append(bt)});
+r.domElement.onpointerdown=e=>drag=[e.clientX,e.clientY];onpointerup=()=>drag=null;
+onpointermove=e=>{if(!drag)return;a-=(e.clientX-drag[0])*.009;b=Math.max(-.2,Math.min(1.2,b+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY]};
+addEventListener('wheel',e=>{dist=Math.max(1.5,Math.min(8,dist+e.deltaY*.003))},{passive:true});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
+let last=performance.now();function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;el+=dt;
+m.userData.rigApi.update(dt);BP.updateEffects(dt);cam.position.set(Math.sin(a)*Math.cos(b)*dist,.95+Math.sin(b)*dist,Math.cos(a)*Math.cos(b)*dist);cam.lookAt(0,.95,0);r.render(sc,cam);}
+window.onload=()=>requestAnimationFrame(loop);
+<\/script></body></html>`;
+        downloadBlob(new Blob([viewerHtml], { type: 'text/html' }), 'valoria_character_preview.html');
+        toast('Export HTML standalone berhasil!', 'ok');
+      } catch (e) {
+        toast('Gagal export HTML: ' + e.message, 'err');
+      }
+    }
+
+    // Penanda isi #pkg: simpanan hanya dipulihkan untuk file HTML yang sama
+    function pkgSig() {
+      const t = $('#pkg').textContent;
+      let h = 0;
+      for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+      return `${t.length}:${h}`;
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify({ sig: pkgSig(), data: d }));
+        markDirty(false);
+        toast('Tersimpan di penyimpanan browser', 'ok', 1600);
+      } catch (e) {
+        toast('Memori browser penuh (ukuran tekstur besar). Gunakan tombol Export .json!', 'warn', 3500);
+      }
+    }
+
+    async function loadJsonFile(file) {
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const nextBp = compilePackage(parsed);
+        d = parsed;
+        bp = nextBp;
+        build = new Function('return ' + d.build)();
+       
+        blobIds.clear(); blobList.length = 0; thumbQueue.length = 0; lastThumb.clear();
+        hist = [snapshot()];
+        redoStack = [];
+        refreshAll();
+        markDirty(false);
+        toast(`File "${file.name}" dimuat!`, 'ok');
+      } catch (err) {
+        toast('File JSON tidak valid: ' + err.message, 'err', 3500);
+      }
+    }
+

@@ -1,0 +1,362 @@
+    // =========================================================================
+    // BAGIAN F: TERRAIN HEIGHTMAP, LUBANG GUNUNG (HOLES!), JALAN & SUNGAI
+    // =========================================================================
+    function worldToGrid(x, z) {
+      return {
+        gx: ((x + state.world.width * 0.5) / state.world.width) * TERRAIN_SEG,
+        gz: ((z + state.world.depth * 0.5) / state.world.depth) * TERRAIN_SEG
+      };
+    }
+    function heightAtIndex(ix, iz) {
+      const cx = Math.max(0, Math.min(TERRAIN_SEG, ix));
+      const cz = Math.max(0, Math.min(TERRAIN_SEG, iz));
+      return terrainHeights[cz * (TERRAIN_SEG + 1) + cx];
+    }
+    function isTerrainHoleAt(x, z) {
+      const { gx, gz } = worldToGrid(x, z);
+      const ix = Math.floor(gx), iz = Math.floor(gz);
+      if (ix < 0 || ix >= TERRAIN_SEG || iz < 0 || iz >= TERRAIN_SEG) return false;
+      return terrainHoles[iz * TERRAIN_SEG + ix] === 1;
+    }
+    function getTerrainHeight(x, z) {
+      const { gx, gz } = worldToGrid(x, z);
+      const x0 = Math.floor(gx), z0 = Math.floor(gz);
+      const fx = Math.max(0, Math.min(1, gx - x0)), fz = Math.max(0, Math.min(1, gz - z0));
+      return (heightAtIndex(x0, z0) * (1 - fx) + heightAtIndex(x0 + 1, z0) * fx) * (1 - fz)
+        + (heightAtIndex(x0, z0 + 1) * (1 - fx) + heightAtIndex(x0 + 1, z0 + 1) * fx) * fz;
+    }
+
+    // Membangun index buffer dengan melewati quad yang dilubangi (terrainHoles === 1)!
+    function rebuildTerrainIndexBuffer() {
+      if (!terrainMesh) return;
+      const idx = [];
+      const row = TERRAIN_SEG + 1;
+      for (let iz = 0; iz < TERRAIN_SEG; iz++) {
+        for (let ix = 0; ix < TERRAIN_SEG; ix++) {
+          if (terrainHoles[iz * TERRAIN_SEG + ix] === 1) continue; // Lubang nyata!
+          const a = iz * row + ix, b = a + 1, c = (iz + 1) * row + ix, d = c + 1;
+          idx.push(a, c, b, b, c, d);
+        }
+      }
+      terrainMesh.geometry.setIndex(idx);
+      terrainMesh.geometry.computeVertexNormals();
+    }
+
+    function buildTerrainMesh() {
+      if (terrainMesh) { scene.remove(terrainMesh); terrainMesh.geometry.dispose(); terrainMesh.material.dispose(); }
+      const geo = new THREE.PlaneGeometry(state.world.width, state.world.depth, TERRAIN_SEG, TERRAIN_SEG);
+      geo.rotateX(-Math.PI / 2);
+      const pos = geo.attributes.position, colAttr = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) {
+        pos.setY(i, terrainHeights[i]);
+        colAttr[i * 3] = terrainColors[i * 3]; colAttr[i * 3 + 1] = terrainColors[i * 3 + 1]; colAttr[i * 3 + 2] = terrainColors[i * 3 + 2];
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(colAttr, 3));
+      terrainMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: ensureAlbedoTexture(), roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide, wireframe: state.wireframe }));
+      terrainMesh.receiveShadow = true; terrainMesh.castShadow = false; terrainMesh.name = 'ValoriaTerrain';
+      scene.add(terrainMesh);
+      rebuildTerrainIndexBuffer();
+      syncLegacyColors();
+      buildWaterMesh();
+    }
+
+    function updateTerrainGeometry(recalcNormals = true) {
+      if (!terrainMesh) return;
+      const pos = terrainMesh.geometry.attributes.position, col = terrainMesh.geometry.attributes.color;
+      for (let i = 0; i < pos.count; i++) {
+        pos.setY(i, terrainHeights[i]);
+        col.setXYZ(i, terrainColors[i * 3], terrainColors[i * 3 + 1], terrainColors[i * 3 + 2]);
+      }
+      pos.needsUpdate = true; col.needsUpdate = true;
+      if (recalcNormals) terrainMesh.geometry.computeVertexNormals();
+      syncLegacyColors();
+    }
+
+    // Air laut global TERPISAH dari sungai lokal & default OFF supaya tanah turun tidak langsung banjir!
+    function buildWaterMesh() {
+      if (waterMesh) { scene.remove(waterMesh); waterMesh.geometry.dispose(); waterMesh.material.dispose(); }
+      const geo = new THREE.PlaneGeometry(state.world.width + 20, state.world.depth + 20, 1, 1);
+      geo.rotateX(-Math.PI / 2);
+      waterMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(state.world.waterColor || '#2b7cb3'), roughness: 0.25, metalness: 0.12, transparent: true, opacity: 0.78 }));
+      waterMesh.position.y = state.world.waterLevel;
+      waterMesh.visible = !!state.world.waterEnabled;
+      waterMesh.receiveShadow = true;
+      scene.add(waterMesh);
+    }
+
+    // Bayangan matahari, badge, dan input mengikuti ukuran peta saat ini
+    function syncWorldSize() {
+      const w = state.world.width, d = state.world.depth, m = Math.max(w, d) * 0.55;
+      Object.assign(sunLight.shadow.camera, { left: -m, right: m, top: m, bottom: -m });
+      sunLight.shadow.camera.updateProjectionMatrix();
+      $('#w-cur-size-badge').textContent = `${w}×${d}m`;
+      $('#w-resize-w').value = w; $('#w-resize-d').value = d;
+    }
+
+    // PELEBARAN / RESIZE MAP REALTIME (FIXED & PRESISI!)
+    function resizeWorldMap(newW, newD, mode) {
+      newW = Math.max(64, Math.min(640, Math.round(newW / 8) * 8));
+      newD = Math.max(64, Math.min(640, Math.round(newD / 8) * 8));
+      const oldW = state.world.width, oldD = state.world.depth;
+      if (newW === oldW && newD === oldD) return;
+      // Mode SCALE: koordinat UV tidak berubah, jadi lukisan & biomeIdMap ikut terentang tanpa disalin ulang.
+      // Mode EXTEND: lukisan tetap di koordinat dunianya, piksel tepi diteruskan ke area baru.
+      restoreToken++; paintCache = null;
+      const oldPaint = makeCanvas(albedoRes), oldIds = new Uint8Array(biomeIdMap), oldRoad = makeCanvas(albedoRes), oldEx = new Uint8Array(roadExcludeMap);
+      oldRoad.getContext('2d').drawImage(roadLayerCanvas, 0, 0);
+      oldPaint.getContext('2d').drawImage(baseTerrainCanvas, 0, 0);
+      const repaint = () => {
+        if (mode === 'scale') return;
+        const g = baseTerrainCanvas.getContext('2d'), R = albedoRes, N = BIOME_GRID_RES;
+        const w = Math.round(oldW / newW * R), h = Math.round(oldD / newD * R), x = Math.round((R - w) / 2), y = Math.round((R - h) / 2);
+        g.clearRect(0, 0, R, R);
+        const cols = [[0, 1, 0, x], [0, R, x, w], [R - 1, 1, x + w, R - x - w]], rows = [[0, 1, 0, y], [0, R, y, h], [R - 1, 1, y + h, R - y - h]];
+        cols.forEach(([sx, sw, dx, dw]) => rows.forEach(([sy, sh, dy, dh]) => { if (dw > 0 && dh > 0) g.drawImage(oldPaint, sx, sy, sw, sh, dx, dy, dw, dh); }));
+        const clamp = (v) => Math.max(0, Math.min(N - 1, Math.floor(v)));
+        for (let z = 0; z < N; z++) for (let i = 0; i < N; i++) {
+          const ox = clamp((((i + 0.5) / N - 0.5) * newW / oldW + 0.5) * N), oz = clamp((((z + 0.5) / N - 0.5) * newD / oldD + 0.5) * N);
+          biomeIdMap[z * N + i] = oldIds[oz * N + ox];
+          const u = ((i + 0.5) / N - 0.5) * newW / oldW + 0.5, v = ((z + 0.5) / N - 0.5) * newD / oldD + 0.5;
+          roadExcludeMap[z * N + i] = u >= 0 && u < 1 && v >= 0 && v < 1 ? oldEx[oz * N + ox] : 0; // jalan tidak diteruskan ke area baru
+        }
+        compositeTerrainAlbedo();
+      };
+
+      const oldH = new Float32Array(terrainHeights);
+      const oldC = new Float32Array(terrainColors);
+      const oldHoles = new Uint8Array(terrainHoles);
+
+      const sampleOld = (wx, wz) => {
+        const gx = ((wx + oldW * 0.5) / oldW) * TERRAIN_SEG;
+        const gz = ((wz + oldD * 0.5) / oldD) * TERRAIN_SEG;
+        const clampedX = Math.max(0, Math.min(TERRAIN_SEG - 0.001, gx));
+        const clampedZ = Math.max(0, Math.min(TERRAIN_SEG - 0.001, gz));
+        const x0 = Math.floor(clampedX), z0 = Math.floor(clampedZ);
+        const fx = clampedX - x0, fz = clampedZ - z0;
+        const row = TERRAIN_SEG + 1;
+        const hAt = (ix, iz) => oldH[iz * row + ix];
+        const cAt = (ix, iz, ch) => oldC[(iz * row + ix) * 3 + ch];
+        const h = (hAt(x0, z0) * (1 - fx) + hAt(x0 + 1, z0) * fx) * (1 - fz) + (hAt(x0, z0 + 1) * (1 - fx) + hAt(x0 + 1, z0 + 1) * fx) * fz;
+        const r = (cAt(x0, z0, 0) * (1 - fx) + cAt(x0 + 1, z0, 0) * fx) * (1 - fz) + (cAt(x0, z0 + 1, 0) * (1 - fx) + cAt(x0 + 1, z0 + 1, 0) * fx) * fz;
+        const g = (cAt(x0, z0, 1) * (1 - fx) + cAt(x0 + 1, z0, 1) * fx) * (1 - fz) + (cAt(x0, z0 + 1, 1) * (1 - fx) + cAt(x0 + 1, z0 + 1, 1) * fx) * fz;
+        const b = (cAt(x0, z0, 2) * (1 - fx) + cAt(x0 + 1, z0, 2) * fx) * (1 - fz) + (cAt(x0, z0 + 1, 2) * (1 - fx) + cAt(x0 + 1, z0 + 1, 2) * fx) * fz;
+        return { h, r, g, b };
+      };
+
+      const row = TERRAIN_SEG + 1;
+      for (let iz = 0; iz <= TERRAIN_SEG; iz++) {
+        const nz = -newD * 0.5 + (iz / TERRAIN_SEG) * newD;
+        for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
+          const nx = -newW * 0.5 + (ix / TERRAIN_SEG) * newW;
+          const idx = iz * row + ix;
+          if (mode === 'scale') {
+            // Sama index relatif, biarkan terrainHeights tetap sama
+            continue;
+          } else {
+            // Mode EXTEND: resample berdasarkan koordinat dunia asli (tepi terluar diteruskan mulus!)
+            const s = sampleOld(nx, nz);
+            terrainHeights[idx] = s.h;
+            terrainColors[idx * 3] = s.r; terrainColors[idx * 3 + 1] = s.g; terrainColors[idx * 3 + 2] = s.b;
+          }
+        }
+      }
+      if (mode === 'extend') {
+        const newHoles = new Uint8Array(TERRAIN_SEG * TERRAIN_SEG);
+        for (let iz = 0; iz < TERRAIN_SEG; iz++) {
+          const nz = -newD * 0.5 + ((iz + 0.5) / TERRAIN_SEG) * newD;
+          for (let ix = 0; ix < TERRAIN_SEG; ix++) {
+            const nx = -newW * 0.5 + ((ix + 0.5) / TERRAIN_SEG) * newW;
+            const gx = Math.floor(((nx + oldW * 0.5) / oldW) * TERRAIN_SEG);
+            const gz = Math.floor(((nz + oldD * 0.5) / oldD) * TERRAIN_SEG);
+            if (gx >= 0 && gx < TERRAIN_SEG && gz >= 0 && gz < TERRAIN_SEG) newHoles[iz * TERRAIN_SEG + ix] = oldHoles[gz * TERRAIN_SEG + gx];
+          }
+        }
+        terrainHoles.set(newHoles);
+      } else {
+        const sx = newW / oldW, sz = newD / oldD;
+        state.entities.forEach((e) => {
+          e.pos[0] *= sx; e.pos[2] *= sz;
+          const m = entityMeshMap.get(e.id); if (m) m.position.set(e.pos[0], e.pos[1], e.pos[2]);
+          updateColliderHelper(e);
+        });
+        (state.world.rivers || []).forEach((rv) => rv.points.forEach((p) => { p.x *= sx; p.z *= sz; }));
+        (state.world.roads || []).forEach((r) => r.nodes.forEach((n) => { n.x *= sx; n.z *= sz; }));
+        (state.world.waterBasins || []).forEach((w) => { if (Number.isFinite(w.x)) w.x *= sx; if (Number.isFinite(w.z)) w.z *= sz; });
+      }
+
+      state.world.width = newW; state.world.depth = newD;
+      syncWorldSize();
+      syncedColors = new Float32Array(terrainColors); // cegah warna vertex menimpa tekstur
+      buildTerrainMesh(); repaint(); refreshRoads(); paintCache = null;
+      buildOverlays();
+      rebuildRiverMeshes();
+      refreshSelectionVisuals();
+      updateDiagnostics();
+      pushHistory();
+      showToast(`Ukuran map diperbarui realtime ke ${newW}×${newD}m (${mode})!`, 'ok');
+    }
+
+    function distToSegmentXZ(px, pz, ax, az, bx, bz) {
+      const abx = bx - ax, abz = bz - az;
+      const t = Math.max(0, Math.min(1, ((px - ax) * abx + (pz - az) * abz) / (abx * abx + abz * abz || 1)));
+      return { dist: Math.hypot(px - (ax + abx * t), pz - (az + abz * t)), t };
+    }
+    function riverPath(rv) {
+      const p = rv.points || []; if (p.length < 2) return [];
+      const c = new THREE.CatmullRomCurve3(p.map((q) => new THREE.Vector3(q.x, 0, q.z)), !!rv.closed && p.length > 2, 'centripetal');
+      return c.getPoints(p.length * 14);
+    }
+    function getRiverDistanceInfo(path, x, z) {
+      let best = Infinity;
+      for (let i = 1; i < path.length; i++) best = Math.min(best, distToSegmentXZ(x, z, path[i - 1].x, path[i - 1].z, path[i].x, path[i].z).dist);
+      return { dist: best };
+    }
+    function carveRiverIntoTerrain(river) {
+      if (!river || (river.points || []).length < 2) return;
+      const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+      const halfW = river.width * 0.5, slope = Math.max(1, river.bankSlope || 4.5);
+      const bedY = river.waterLevel - river.depth;
+      const path = riverPath(river);
+      const bankC = new THREE.Color(river.bankColor || '#b8a172'), bedC = new THREE.Color(river.bedColor || '#485250');
+      for (let iz = 0; iz <= TERRAIN_SEG; iz++) {
+        const z = -hd + (iz / TERRAIN_SEG) * state.world.depth;
+        for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
+          const x = -hw + (ix / TERRAIN_SEG) * state.world.width;
+          const idx = iz * (TERRAIN_SEG + 1) + ix;
+          const d = getRiverDistanceInfo(path, x, z).dist;
+          if (d <= halfW) {
+            terrainHeights[idx] = Math.min(terrainHeights[idx], bedY);
+            if (river.autoColor) { terrainColors[idx * 3] = bedC.r; terrainColors[idx * 3 + 1] = bedC.g; terrainColors[idx * 3 + 2] = bedC.b; }
+          } else if (d < halfW + slope) {
+            const u = (d - halfW) / slope, sm = u * u * (3 - 2 * u);
+            terrainHeights[idx] = Math.min(terrainHeights[idx], bedY * (1 - sm) + terrainHeights[idx] * sm);
+            if (river.autoColor && u < 0.72) {
+              const mix = 1 - u / 0.72;
+              terrainColors[idx * 3] = terrainColors[idx * 3] * (1 - mix) + bankC.r * mix;
+              terrainColors[idx * 3 + 1] = terrainColors[idx * 3 + 1] * (1 - mix) + bankC.g * mix;
+              terrainColors[idx * 3 + 2] = terrainColors[idx * 3 + 2] * (1 - mix) + bankC.b * mix;
+            }
+          }
+        }
+      }
+      updateTerrainGeometry(true);
+      rebuildRiverMeshes();
+    }
+    let waterCells = {};
+    function waterMat() { return new THREE.MeshStandardMaterial({ color: 0x2d8bc4, roughness: 0.22, metalness: 0.15, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }); }
+    function addWaterGeo(verts) {
+      if (!verts.length) return;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); geo.computeVertexNormals();
+      riverMeshesGroup.add(new THREE.Mesh(geo, waterMat()));
+    }
+    function rebuildRiverMeshes() {
+      if (!riverMeshesGroup) return;
+      while (riverMeshesGroup.children.length) { const c = riverMeshesGroup.children.pop(); c.geometry.dispose(); c.material.dispose(); }
+      waterCells = {};
+      const N = TERRAIN_SEG, W = state.world.width, D = state.world.depth, cw = W / N, cd = D / N;
+      (state.world.rivers || []).forEach((rv) => {
+        const path = riverPath(rv); if (!path.length) return;
+        const half = rv.width * 0.5, slope = Math.max(1, rv.bankSlope || 4.5), y = rv.waterLevel;
+        // tiap tepi melebar hanya selama tanah masih di bawah permukaan air
+        const edges = path.map((p, i) => {
+          const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+          const nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
+          return [1, -1].map((k) => { let w = half; while (w < half + slope && getTerrainHeight(p.x + nx * k * w, p.z + nz * k * w) < y) w += 0.25; return [p.x + nx * k * w, y, p.z + nz * k * w]; });
+        });
+        const v = [];
+        for (let i = 1; i < edges.length; i++) { const [l0, r0] = edges[i - 1], [l1, r1] = edges[i]; v.push(...l0, ...l1, ...r0, ...r0, ...l1, ...r1); }
+        addWaterGeo(v);
+        for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
+          const x = -W / 2 + (ix + 0.5) * cw, z = -D / 2 + (iz + 0.5) * cd;
+          if (getRiverDistanceInfo(path, x, z).dist <= half + slope * 0.5) waterCells[iz * N + ix] = y;
+        }
+      });
+      // Basin flood fill (BFS): air hanya menjalar lewat sisi sel yang tanahnya di bawah level
+      const H = (ix, iz) => terrainHeights[iz * (N + 1) + ix];
+      (state.world.waterBasins || []).forEach((bs) => {
+        const sx = Math.floor((bs.x + W / 2) / cw), sz = Math.floor((bs.z + D / 2) / cd);
+        if (sx < 0 || sz < 0 || sx >= N || sz >= N) return;
+        const wet = (x, z) => Math.min(H(x, z), H(x + 1, z), H(x, z + 1), H(x + 1, z + 1)) < bs.level;
+        if (!wet(sx, sz)) return;
+        const seen = new Set([sz * N + sx]), q = [[sx, sz]], v = [];
+        for (let h = 0; h < q.length; h++) {
+          const [x, z] = q[h];
+          waterCells[z * N + x] = bs.level;
+          const x0 = -W / 2 + x * cw, z0 = -D / 2 + z * cd, x1 = x0 + cw, z1 = z0 + cd, y = bs.level;
+          v.push(x0, y, z0, x0, y, z1, x1, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+          [[1, 0, H(x + 1, z), H(x + 1, z + 1)], [-1, 0, H(x, z), H(x, z + 1)], [0, 1, H(x, z + 1), H(x + 1, z + 1)], [0, -1, H(x, z), H(x + 1, z)]].forEach(([dx, dz, e1, e2]) => {
+            const nx = x + dx, nz = z + dz, k = nz * N + nx;
+            if (nx >= 0 && nz >= 0 && nx < N && nz < N && !seen.has(k) && Math.min(e1, e2) < y) { seen.add(k); q.push([nx, nz]); }
+          });
+        }
+        addWaterGeo(v);
+      });
+    }
+    function waterAt(x, z) {
+      const N = TERRAIN_SEG, ix = Math.floor((x / state.world.width + 0.5) * N), iz = Math.floor((z / state.world.depth + 0.5) * N);
+      const c = ix >= 0 && iz >= 0 && ix < N && iz < N ? waterCells[iz * N + ix] : undefined;
+      const g = state.world.waterEnabled ? state.world.waterLevel : -Infinity;
+      return Math.max(g, c === undefined ? -Infinity : c);
+    }
+    // Riak, percikan, drag & buoyancy (dipakai Test Walk dan HTML export)
+    function swimStep(p, vy, level, ground, jump, dt) {
+      const depth = level - p.y;
+      vy += (Math.max(-6, Math.min(8, (depth - 1.3) * 9)) - vy * 3) * dt;
+      if (jump) vy = depth < 1.45 ? 6 : 3.5;
+      let y = p.y + vy * dt, onGround = false;
+      if (y <= ground) { y = ground; vy = 0; onGround = true; }
+      return { y, velY: vy, onGround };
+    }
+    function waterFx(fx, scene, p, level, vy, moving, dt) {
+      if (!fx.list) { fx.list = []; fx.t = 0; fx.wet = false; fx.group = new THREE.Group(); scene.add(fx.group); fx.ring = new THREE.RingGeometry(0.42, 0.5, 24); fx.drop = new THREE.SphereGeometry(0.06, 5, 4); }
+      const wet = p.y < level;
+      const spawn = (geo, x, y, z, life, vel) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.position.set(x, y, z); if (!vel) m.rotation.x = -Math.PI / 2; fx.group.add(m); fx.list.push({ m, t: 0, life, vel }); };
+      const splash = wet && !fx.wet && vy < -3;
+      if (splash) for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, r = 0.6 + Math.random() * 1.8; spawn(fx.drop, p.x, level, p.z, 0.8, new THREE.Vector3(Math.cos(a) * r, 2 + Math.random() * 3, Math.sin(a) * r)); }
+      fx.t -= dt;
+      if (wet && level - p.y < 1.8 && (splash || (moving && fx.t <= 0))) { fx.t = 0.3; spawn(fx.ring, p.x, level + 0.03, p.z, 1.1); }
+      fx.wet = wet;
+      fx.list = fx.list.filter((o) => {
+        o.t += dt; const k = o.t / o.life;
+        if (o.vel) { o.vel.y -= 14 * dt; o.m.position.addScaledVector(o.vel, dt); } else o.m.scale.setScalar(1 + k * 3.5);
+        o.m.material.opacity = Math.max(0, 0.85 * (1 - k));
+        if (k < 1) return true;
+        fx.group.remove(o.m); o.m.material.dispose(); return false;
+      });
+    }
+    const walkFx = {};
+
+    function applyDefaultTerrainStyle() {
+      const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+      const cGrass = new THREE.Color('#517d3d'), cForest = new THREE.Color('#385c2d');
+      const cRoad = new THREE.Color('#8a7250'), cPlaza = new THREE.Color('#807b72'), cCliff = new THREE.Color('#6a6f75');
+      terrainHoles.fill(0);
+      for (let iz = 0; iz <= TERRAIN_SEG; iz++) {
+        const z = -hd + (iz / TERRAIN_SEG) * state.world.depth;
+        for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
+          const x = -hw + (ix / TERRAIN_SEG) * state.world.width;
+          const idx = iz * (TERRAIN_SEG + 1) + ix, r = Math.hypot(x, z);
+          let h = 0;
+          if (r > 38) {
+            const k = Math.min(1, (r - 38) / 48);
+            h += (Math.sin(x * 0.065) * Math.cos(z * 0.06) * 2.8 + Math.sin((x + z) * 0.04) * 2.5 + 3.6) * k * k;
+          }
+          terrainHeights[idx] = h;
+          let col = r > 42 ? cForest.clone() : cGrass.clone();
+          if (r < 11.5) col = cPlaza.clone();
+          else if ((Math.abs(x) < 3.4 && Math.abs(z) < 62) || (Math.abs(z) < 3.4 && Math.abs(x) < 62)) col = cRoad.clone();
+          if (h > 4.2) col = cCliff.clone();
+          col.offsetHSL(0, 0, Math.sin(x * 0.31) * Math.cos(z * 0.29) * 0.032);
+          terrainColors[idx * 3] = col.r; terrainColors[idx * 3 + 1] = col.g; terrainColors[idx * 3 + 2] = col.b;
+        }
+      }
+      // Sungai timur Desa Valoria sebagai SPLINE LOKAL (terpisah dari air laut global!)
+      state.world.rivers = [{
+        id: 'rv_east', name: 'Sungai Timur Valoria', width: 9, depth: 2.2, bankSlope: 4.5,
+        waterLevel: -0.9, closed: false, autoColor: true, bankColor: '#b09b6c', bedColor: '#485250',
+        points: [{ x: 25, z: -78 }, { x: 21, z: -38 }, { x: 24, z: 0 }, { x: 28, z: 36 }, { x: 23, z: 78 }]
+      }];
+      carveRiverIntoTerrain(state.world.rivers[0]);
+    }
+

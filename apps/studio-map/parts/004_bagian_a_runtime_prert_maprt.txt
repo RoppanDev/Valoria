@@ -1,0 +1,120 @@
+    // =========================================================================
+    // BAGIAN A: RUNTIME PreRT & MapRT UNTUK BUKA/EXPORT HTML GAME
+    // =========================================================================
+    function PreRT(E, d) {
+      const base = E.height;
+      const fall = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+      const seg = (x, z, a, b) => {
+        const vx = b[0] - a[0], vz = b[1] - a[1];
+        const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / (vx * vx + vz * vz || 1)));
+        return Math.hypot(x - a[0] - vx * t, z - a[1] - vz * t);
+      };
+      const height = (x, z) => {
+        let h = base(x, z);
+        (d.terra || []).forEach((s) => {
+          if (s.t === 'sungai') {
+            let m = 1e9;
+            for (let i = 1; i < s.pts.length; i++) m = Math.min(m, seg(x, z, s.pts[i - 1], s.pts[i]));
+            h -= s.d * fall((s.w / 2 + 3 - m) / 3);
+          } else {
+            const k = fall(1 - Math.hypot(x - s.x, z - s.z) / s.r);
+            if (s.t === 'rata') h += (base(s.x, s.z) - h) * Math.min(1, k * 2);
+            else h += s.h * k;
+          }
+        });
+        return h;
+      };
+      const inside = (zn, x, z) => {
+        if (!zn.pts) return Math.hypot(x - zn.x, z - zn.z) < zn.r;
+        let c = false;
+        for (let i = 0, j = zn.pts.length - 1; i < zn.pts.length; j = i++) {
+          const a = zn.pts[i], b = zn.pts[j];
+          if (a[1] > z !== b[1] > z && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+        }
+        return c;
+      };
+      window.__safe = (x, z) => ((d.safe || []).length ? d.safe.some((zn) => inside(zn, x, z)) : Math.hypot(x, z) < E.leash);
+      return { height, inside };
+    }
+
+    function MapRT(E, data) {
+      const W = E.game.world, T = THREE, H = E.height, items = new Map();
+      const codeOverrides = data.codeOverrides || {};
+      const colMeta = data.colMeta || {};
+      const chunkOf = (x, z) => W._getChunkAt(x, z);
+      const M = (x, y, z) => new T.Matrix4().makeTranslation(x, y, z);
+
+      function add(id, name, chunk, p0, extra) {
+        const sz = extra.box ? extra.box.getSize(new T.Vector3()) : new T.Vector3(2, 2, 2);
+        const savedC = colMeta[id] || {};
+        const it = Object.assign({
+          id, name, chunk, p0: p0.clone(), cols: [],
+          colCfg: Object.assign({
+            colMode: 'solid_walkable', colType: 'aabb',
+            colH: +(Math.max(0.25, sz.y)).toFixed(2),
+            colOX: 0, colOY: 0, colOZ: 0, colStep: 0.35,
+            colHW: +(Math.max(0.25, sz.x * 0.5)).toFixed(2),
+            colHD: +(Math.max(0.25, sz.z * 0.5)).toFixed(2),
+            colScale: 1, colRamp: false, colRail: false, subColliders: []
+          }, savedC),
+          st: { x: p0.x, z: p0.z, dy: 0, r: 0, s: 1, sx: 1, sy: 1, sz: 1, nc: 0, del: 0 }
+        }, extra);
+        it.base = Object.assign({}, it.st);
+        items.set(id, it);
+        return it;
+      }
+
+      function addObject(id, o, chunk) {
+        o.updateWorldMatrix(true, true);
+        const box = new T.Box3().setFromObject(o);
+        if (box.isEmpty()) return;
+        const c = box.getCenter(new T.Vector3());
+        const d = o.userData && o.userData.houseData;
+        add(id, d ? 'Rumah' : o.name || 'Properti', chunk, new T.Vector3(c.x, H(c.x, c.z), c.z), { o, parent: o.parent, m0: o.matrix.clone(), box, house: d });
+      }
+
+      W.chunks.forEach((ch, ci) => {
+        const inst = new Map();
+        ch.group.children.slice().forEach((o, i) => {
+          if (o.isInstancedMesh) {
+            const m = new T.Matrix4(), p = new T.Vector3();
+            for (let k = 0; k < o.count; k++) {
+              o.getMatrixAt(k, m); p.setFromMatrixPosition(m);
+              const key = 'i' + ci + ':' + p.x.toFixed(1) + ':' + p.z.toFixed(1);
+              if (!inst.has(key)) inst.set(key, { p: p.clone(), parts: [], name: o.name || 'Alam' });
+              inst.get(key).parts.push({ mesh: o, k, m0: m.clone() });
+            }
+          } else {
+            addObject('c' + ci + ':' + i, o, ch);
+          }
+        });
+        inst.forEach((v, key) => add(key, v.name, ch, v.p, { parts: v.parts }));
+      });
+
+      function set(it, st) {
+        it.st = Object.assign({}, st);
+        const y = H(st.x, st.z) + st.dy;
+        const D = M(st.x, y, st.z).multiply(new T.Matrix4().makeRotationY(st.r)).multiply(new T.Matrix4().makeScale(st.s * (st.sx || 1), st.s * (st.sy || 1), st.s * (st.sz || 1))).multiply(M(-it.p0.x, -it.p0.y, -it.p0.z));
+        if (it.o && it.o.parent) {
+          D.clone().multiply(it.m0).decompose(it.o.position, it.o.quaternion, it.o.scale);
+          it.o.updateWorldMatrix(true, true);
+        }
+      }
+
+      function applyCodeOverride(it, code, isGlobal) {
+        if (!code) return;
+        const targets = isGlobal ? [...items.values()].filter((x) => x.name === it.name) : [it];
+        targets.forEach((t) => {
+          const out = new Function('THREE', 'ctx', 'c1', 'c2', code)(T, { tint: '#60a5fa', getMat: (h) => new T.MeshStandardMaterial({ color: h }), addPart: (p, g, m, x, y, z) => { const ms = new T.Mesh(g, m); ms.position.set(x || 0, y || 0, z || 0); p.add(ms); return ms; } }, '#60a5fa', '#555');
+          const grp = out && out.group ? out.group : out;
+          if (t.o && t.o.parent && grp) { t.o.parent.remove(t.o); t.o.parent.add(grp); t.o = grp; t.m0 = new T.Matrix4(); set(t, t.st); }
+        });
+        codeOverrides[(isGlobal ? 'type:' + it.name : 'id:' + it.id)] = code;
+      }
+
+      function rebuildSurfaces3D() { /* placeholder bridge */ }
+      (data.add || []).forEach(() => {});
+      Object.entries(data.edit || {}).forEach(([id, st]) => { const it = items.get(id); if (it) set(it, st); });
+      return { items, set, create: () => null, applyCodeOverride, rebuildSurfaces3D, surfaces3D: [], colMeta, codeOverrides };
+    }
+

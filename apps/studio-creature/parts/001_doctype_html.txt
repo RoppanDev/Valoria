@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Valoria Creature Studio</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/TransformControls.js"></script>
+<style>
+    /* =====================================================================
+       DESIGN TOKENS & STUDIO THEME (Selaras Valoria Map Studio)
+       ===================================================================== */
+    :root {
+      --bg-app: #080c14;
+      --bg-panel: #0e1422;
+      --bg-panel-2: #131b2c;
+      --bg-elev: #192338;
+      --bg-hover: #212e49;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-main: #e6edf7;
+      --text-dim: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --accent-2: #10b981;
+      --warn: #f59e0b;
+      --danger: #f43f5e;
+      --rail-w: 44px;
+      --header-h: 44px;
+      --left-w: 292px;
+      --right-w: 344px;
+      --bottom-h: 124px;
+      --outliner-h: 184px;
+      --focus-w: 460px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-size: 12px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Scrollbar ramping ala Blender/Map Studio */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.42);
+    }
+
+    /* =====================================================================
+       APP SHELL GRID (4 ZONA + TOOL RAIL + FOCUS MODE)
+       ===================================================================== */
+    #app-shell {
+      display: grid;
+      width: 100%;
+      height: 100%;
+      grid-template-rows: var(--header-h) minmax(0, 1fr) var(--bottom-h);
+      grid-template-columns: var(--rail-w) var(--left-w) minmax(0, 1fr) var(--right-w);
+      grid-template-areas:
+        "header header header header"
+        "rail   left   view   right"
+        "rail   left   bottom right";
+      background: var(--bg-app);
+      position: relative;
+    }
+
+    body.no-left #app-shell {
+      --left-w: 0px;
+    }
+
+    body.no-right #app-shell {
+      --right-w: 0px;
+    }
+
+    body.no-bottom #app-shell {
+      --bottom-h: 0px;
+    }
+
+    body.no-left #left-drawer,
+    body.no-left #rz-left,
+    body.no-right #right-drawer,
+    body.no-right #rz-right,
+    body.no-bottom #bottom-drawer,
+    body.no-bottom #rz-bottom {
+      display: none !important;
+    }
+
+    #top-header {
+      grid-area: header;
+    }
+
+    #tool-rail {
+      grid-area: rail;
+    }
+
+    #left-drawer {
+      grid-area: left;
+    }
+
+    #viewport-wrap {
+      grid-area: view;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: #0a101d;
+    }
+
+    #bottom-drawer {
+      grid-area: bottom;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    #right-drawer {
+      grid-area: right;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    #viewport-wrap canvas {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Resizer handles */
+    .resizer {
+      position: fixed;
+      z-index: 40;
+      background: transparent;
+      touch-action: none;
+      transition: background 0.15s ease;
+    }
+
+    .resizer::after {
+      content: "";
+      position: absolute;
+      background: rgba(56, 189, 248, 0);
+      transition: background 0.15s ease;
+    }
+
+    .resizer:hover::after,
+    .resizer.dragging::after {
+      background: rgba(56, 189, 248, 0.72);
+    }
+
+    #rz-left {
+      top: var(--header-h);
+      bottom: 0;
+      left: calc(var(--rail-w) + var(--left-w) - 3px);
+      width: 6px;
+      cursor: col-resize;
+    }
+
+    #rz-left::after {
+      top: 0;
+      bottom: 0;
+      left: 2px;
+      width: 2px;
+    }
+
+    #rz-right {
+      top: var(--header-h);
+      bottom: 0;
+      right: calc(var(--right-w) - 3px);
+      width: 6px;
+      cursor: col-resize;
+    }
+
+    #rz-right::after {
+      top: 0;
+      bottom: 0;
+      left: 2px;
+      width: 2px;
+    }
+
+    #rz-bottom {
+      left: calc(var(--rail-w) + var(--left-w));
+      right: var(--right-w);
+      bottom: calc(var(--bottom-h) - 3px);
+      height: 6px;
+      cursor: row-resize;
+    }
+
+    #rz-bottom::after {
+      left: 0;
+      right: 0;
+      top: 2px;
+      height: 2px;
+    }
+
+    #rz-outliner {
+      position: relative;
+      height: 6px;
+      margin: -3px 0;
+      cursor: row-resize;
+      z-index: 5;
+      flex-shrink: 0;
+      touch-action: none;
+    }
+
+    #rz-outliner::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 2px;
+      height: 2px;
+      background: transparent;
+      transition: background 0.15s;
+    }
+
+    #rz-outliner:hover::after,
+    #rz-outliner.dragging::after {
+      background: rgba(56, 189, 248, 0.7);
+    }
+
+    #rz-focus {
+      display: none;
+      top: 0;
+      bottom: 0;
+      left: calc(var(--focus-w) - 3px);
+      width: 6px;
+      cursor: col-resize;
+    }
+
+    #rz-focus::after {
+      top: 0;
+      bottom: 0;
+      left: 2px;
+      width: 2px;
+    }
+

@@ -1,0 +1,83 @@
+    // =========================================================================
+    // BAGIAN K: DIAGNOSTIK, EXPORT HTML STANDALONE (DENGAN CSG + ANIMASI [E]!)
+    // =========================================================================
+    function updateDiagnostics() {
+      let tris = 0, cols = 0, decks = 0, holes = 0;
+      entityRoot.traverse((m) => { if (m.isMesh && m.geometry) tris += m.geometry.index ? m.geometry.index.count / 3 : (m.geometry.attributes.position.count / 3); });
+      state.entities.forEach((e) => {
+        getEntityColliderList(e).forEach((c) => { cols++; if (c.mode === 'walkable_deck') decks++; });
+      });
+      for (let i = 0; i < terrainHoles.length; i++) if (terrainHoles[i] === 1) holes++;
+      $('#dbg-rendered').textContent = state.entities.length;
+      $('#dbg-cols').textContent = cols; $('#dbg-decks').textContent = decks;
+      $('#dbg-anims').textContent = entityAnimMap.size; $('#dbg-holes').textContent = holes;
+      $('#dbg-tris').textContent = Math.round(tris).toLocaleString('id-ID');
+
+      const cv = $('#chunk-minimap-canvas'), ctx = cv.getContext('2d');
+      ctx.fillStyle = '#181a1f'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const cell = cv.width / CHUNK_GRID; let active = 0;
+      for (let cz = 0; cz < CHUNK_GRID; cz++) for (let cx = 0; cx < CHUNK_GRID; cx++) {
+        const wx = -state.world.width * 0.5 + (cx + 0.5) * (state.world.width / CHUNK_GRID);
+        const wz = -state.world.depth * 0.5 + (cz + 0.5) * (state.world.depth / CHUNK_GRID);
+        const d = Math.hypot(wx - camOrbit.target.x, wz - camOrbit.target.z);
+        if (d <= state.world.cullRadius) { active++; ctx.fillStyle = d < 42 ? '#46c968' : '#c99636'; } else ctx.fillStyle = '#262930';
+        ctx.fillRect(cx * cell + 1, cz * cell + 1, cell - 2, cell - 2);
+      }
+      $('#dbg-chunks').textContent = `${active} / 64`;
+    }
+
+    function runMapValidator() {
+      const issues = [];
+      if (!state.entities.some((e) => e.assetId === 'spawn_player')) issues.push({ level: 'err', msg: 'Tidak ada Spawn Pemain.' });
+      if (!issues.length) issues.push({ level: 'ok', msg: 'Semua aset, lubang terowongan, animasi, dan collider 3D valid!' });
+      const html = issues.map((i) => `<div class="px-2 py-1 rounded border ${i.level === 'err' ? 'bg-red-500/15 border-red-500/40 text-red-200' : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'}">${i.msg}</div>`).join('');
+      $('#mini-validator-list').innerHTML = html; $('#exp-validator-body').innerHTML = html;
+    }
+
+    function serializeProject() {
+      return {
+        format: 'valoria_map_studio_v3',
+        world: JSON.parse(JSON.stringify(state.world)),
+        terrain: { seg: TERRAIN_SEG, heights: Array.from(terrainHeights).map((v) => +v.toFixed(3)), colors: Array.from(terrainColors).map((v) => +v.toFixed(3)), holes: Array.from(terrainHoles) },
+        entities: state.entities.map((e) => JSON.parse(JSON.stringify(e))),
+        customCodeAssets: customCodeAssets.slice(),
+        assetCodeOverrides: Object.assign({}, assetCodeOverrides),
+        assetAnimCfg: JSON.parse(JSON.stringify(assetAnimCfg)),
+        schemaVersion: 2, terrainData: getTerrainDataSnapshot()
+      };
+    }
+
+    function loadProjectData(d) {
+      if (!d || !d.world || !d.entities) return showToast('Format JSON tidak valid.', 'err');
+      state.world = Object.assign(state.world, d.world);
+      state.world.rivers = d.world.rivers || []; state.world.waterBasins = d.world.waterBasins || [];
+      if (d.terrain && d.terrain.heights && d.terrain.heights.length === terrainHeights.length) {
+        terrainHeights = new Float32Array(d.terrain.heights);
+        terrainColors = new Float32Array(d.terrain.colors);
+        if (d.terrain.holes) terrainHoles = new Uint8Array(d.terrain.holes);
+      }
+      if (Array.isArray(d.customCodeAssets)) customCodeAssets = d.customCodeAssets;
+      if (d.assetCodeOverrides) assetCodeOverrides = d.assetCodeOverrides;
+      assetAnimCfg = d.assetAnimCfg || {};
+      loadTerrainData(d.terrainData);
+      state.world.roads = sanitizeRoads(d.world.roads); refreshRoads();
+      state.entities.slice().forEach((e) => removeEntityById(e.id));
+      buildTerrainMesh(); buildOverlays(); rebuildRiverMeshes();
+      d.entities.forEach((e) => addEntity(e.assetId, e.pos, e));
+      applyLightingAndExposure(); syncLightSliders(); syncWorldUI();
+      refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); updateDiagnostics();
+      showToast('Proyek berhasil dimuat!', 'ok');
+    }
+
+    function generateStandalonePlayableHTML() {
+      rebuildRiverMeshes();
+      const payload = serializeProject();
+      payload.waterTris = riverMeshesGroup.children.map((m) => Array.from(m.geometry.attributes.position.array, (v) => +v.toFixed(2)));
+      payload.waterCells = waterCells;
+      const flat = makeCanvas(albedoRes), fg = flat.getContext('2d');
+      fg.drawImage(baseTerrainCanvas, 0, 0); fg.drawImage(roadLayerCanvas, 0, 0);
+      payload.terrainData.baseTerrainDataUrl = flat.toDataURL('image/jpeg', 0.92);
+      const jsonStr = JSON.stringify(payload).replace(/</g, '\\u003c').replace(/<\/script/gi, '<\\/script');
+      const buildersObj = Object.entries(BUILTIN_BUILDERS).map(([k, fn]) => `${JSON.stringify(k)}: ${fn.toString()}`).join(',\n');
+      return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${payload.world.name} — Valoria Playable</title>

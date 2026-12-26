@@ -1,0 +1,423 @@
+    // =========================================================================
+    // BAGIAN C: BUILDER 3D (TERMASUK CSG CUT PINTU/JENDELA & ANIMASI!)
+    // =========================================================================
+    const BUILTIN_BUILDERS = {
+      house_csg_door: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mPlaster = ctx.getMat('#d4cab6', { rough: 0.92, double: true });
+        const mWood = ctx.getMat('#5a3922', { rough: 0.85 });
+        const mRoof = ctx.getMat(c1 || '#a84b31', { rough: 0.82, flat: true });
+        const mFloor = ctx.getMat('#786c5a', { rough: 0.95 });
+        // Lantai interior
+        ctx.addPart(g, new THREE.BoxGeometry(6.2, 0.24, 5.2), mFloor, 0, 0.12, 0);
+        // Dinding depan: DILUBANGI PINTU & 2 JENDELA menggunakan CSG Cut ala Blender!
+        let front = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.2, 0.34), mPlaster);
+        front.position.set(0, 1.8, 2.43);
+        front = ctx.cutOpening(front, { x: 0, y: 1.32, z: 2.43, w: 1.45, h: 2.25, d: 1.2, shape: 'rect' }, mPlaster);
+        front = ctx.cutOpening(front, { x: -1.9, y: 1.95, z: 2.43, w: 1.05, h: 1.05, d: 1.2, shape: 'rect' }, mPlaster);
+        front = ctx.cutOpening(front, { x: 1.9, y: 1.95, z: 2.43, w: 1.05, h: 1.05, d: 1.2, shape: 'rect' }, mPlaster);
+        g.add(front);
+        // Sisa dinding rumah (belakang + kiri + kanan)
+        ctx.addPart(g, new THREE.BoxGeometry(6.2, 3.2, 0.34), mPlaster, 0, 1.8, -2.43);
+        ctx.addPart(g, new THREE.BoxGeometry(0.34, 3.2, 5.0), mPlaster, -2.93, 1.8, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.34, 3.2, 5.0), mPlaster, 2.93, 1.8, 0);
+        // Kusen kayu pintu
+        ctx.addPart(g, new THREE.BoxGeometry(0.14, 2.35, 0.42), mWood, -0.76, 1.35, 2.43);
+        ctx.addPart(g, new THREE.BoxGeometry(0.14, 2.35, 0.42), mWood, 0.76, 1.35, 2.43);
+        ctx.addPart(g, new THREE.BoxGeometry(1.66, 0.14, 0.42), mWood, 0, 2.46, 2.43);
+        // Atap pelana
+        const roof = ctx.createGableRoof(7.0, 2.4, 5.9, mRoof);
+        roof.position.set(0, 3.35, 0); g.add(roof);
+        // Daun Pintu BERENGSEL (ANIMASI BUKA/TUTUP!)
+        const pivot = new THREE.Group();
+        pivot.position.set(-0.7, 0.24, 2.43);
+        ctx.addPart(pivot, new THREE.BoxGeometry(1.38, 2.18, 0.12), ctx.getMat('#6b4226'), 0.69, 1.09, 0);
+        ctx.addPart(pivot, new THREE.SphereGeometry(0.08, 8, 8), ctx.getMat('#d4af37', { metal: 0.8 }), 1.2, 1.05, 0.12);
+        g.add(pivot);
+        return {
+          group: g,
+          animate: function (dt, t, st) {
+            const target = st.open ? -Math.PI * 0.58 : 0;
+            pivot.rotation.y += (target - pivot.rotation.y) * Math.min(1, dt * 8);
+          }
+        };
+      },
+      animated_door_wall: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mWall = ctx.getMat(c1 || '#c7bba7', { rough: 0.9, double: true });
+        const mFrame = ctx.getMat('#4f3320', { rough: 0.85 });
+        let wall = new THREE.Mesh(new THREE.BoxGeometry(6.0, 3.6, 0.48), mWall);
+        wall.position.set(0, 1.8, 0);
+        // CSG Boolean Cut: lubang pintu melengkung di tengah tembok!
+        wall = ctx.cutOpening(wall, { x: 0, y: 1.32, z: 0, w: 1.65, h: 2.65, d: 1.4, shape: 'arch' }, mWall);
+        g.add(wall);
+        const pivot = new THREE.Group();
+        pivot.position.set(-0.78, 0, 0);
+        ctx.addPart(pivot, new THREE.BoxGeometry(1.56, 2.25, 0.12), ctx.getMat('#734625'), 0.78, 1.12, 0);
+        ctx.addPart(pivot, new THREE.BoxGeometry(1.56, 0.14, 0.18), mFrame, 0.78, 0.55, 0);
+        ctx.addPart(pivot, new THREE.BoxGeometry(1.56, 0.14, 0.18), mFrame, 0.78, 1.75, 0);
+        ctx.addPart(pivot, new THREE.SphereGeometry(0.09, 8, 8), ctx.getMat('#e3b341', { metal: 0.85 }), 1.34, 1.1, 0.12);
+        g.add(pivot);
+        return {
+          group: g,
+          animate: function (dt, t, st) {
+            const target = st.open ? -Math.PI * 0.62 : 0;
+            pivot.rotation.y += (target - pivot.rotation.y) * Math.min(1, dt * 8);
+          }
+        };
+      },
+      arch_gate_csg: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mStone = ctx.getMat(c1 || '#7d776d', { rough: 0.94, flat: true, double: true });
+        let wall = new THREE.Mesh(new THREE.BoxGeometry(8.2, 5.2, 1.6), mStone);
+        wall.position.set(0, 2.6, 0);
+        wall = ctx.cutOpening(wall, { x: 0, y: 1.85, z: 0, w: 3.8, h: 3.7, d: 3.0, shape: 'arch' }, mStone);
+        g.add(wall);
+        return g;
+      },
+      window_shutter_anim: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mWall = ctx.getMat(c1 || '#c9bea9', { rough: 0.9, double: true });
+        const mWood = ctx.getMat('#5a3922');
+        let wall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.4, 0.4), mWall);
+        wall.position.set(0, 1.7, 0);
+        wall = ctx.cutOpening(wall, { x: 0, y: 1.8, z: 0, w: 1.8, h: 1.4, d: 1.4, shape: 'rect' }, mWall);
+        g.add(wall);
+        ctx.addPart(g, new THREE.BoxGeometry(2.05, 0.16, 0.56), ctx.getMat('#6b665d'), 0, 1.06, 0);
+        const left = new THREE.Group(); left.position.set(-0.92, 1.8, 0.22);
+        ctx.addPart(left, new THREE.BoxGeometry(0.88, 1.38, 0.08), mWood, 0.44, 0, 0);
+        const right = new THREE.Group(); right.position.set(0.92, 1.8, 0.22);
+        ctx.addPart(right, new THREE.BoxGeometry(0.88, 1.38, 0.08), mWood, -0.44, 0, 0);
+        g.add(left, right);
+        return {
+          group: g,
+          animate: function (dt, t, st) {
+            const k = st.open ? 1.85 : 0;
+            left.rotation.y += (-k - left.rotation.y) * Math.min(1, dt * 8);
+            right.rotation.y += (k - right.rotation.y) * Math.min(1, dt * 8);
+          }
+        };
+      },
+      windmill_anim: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mBody = ctx.getMat(c1 || '#d4cab6', { rough: 0.9, flat: true });
+        const mWood = ctx.getMat('#5a3922'), mSail = ctx.getMat('#ebe1ce', { double: true });
+        ctx.addPart(g, new THREE.CylinderGeometry(1.3, 2.2, 6.2, 8), mBody, 0, 3.1, 0);
+        ctx.addPart(g, new THREE.ConeGeometry(1.8, 2.0, 8), ctx.getMat('#9c442d', { flat: true }), 0, 7.1, 0);
+        const rotor = new THREE.Group(); rotor.position.set(0, 5.2, 1.75);
+        ctx.addPart(rotor, new THREE.CylinderGeometry(0.28, 0.28, 0.6, 8), mWood, 0, 0, 0, Math.PI / 2, 0, 0);
+        for (let i = 0; i < 4; i++) {
+          const arm = new THREE.Group(); arm.rotation.z = i * Math.PI * 0.5;
+          ctx.addPart(arm, new THREE.BoxGeometry(0.18, 3.8, 0.12), mWood, 0, 1.9, 0);
+          ctx.addPart(arm, new THREE.BoxGeometry(0.95, 2.9, 0.05), mSail, 0.55, 2.2, 0.04);
+          rotor.add(arm);
+        }
+        g.add(rotor);
+        return {
+          group: g,
+          animate: function (dt, t, st) { rotor.rotation.z -= dt * (st.open ? 2.8 : 1.15); }
+        };
+      },
+      chest_anim: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mW = ctx.getMat(c1 || '#8a5a2b'), mGold = ctx.getMat('#d4af37', { metal: 0.8, rough: 0.35 });
+        ctx.addPart(g, new THREE.BoxGeometry(1.4, 0.62, 0.92), mW, 0, 0.31, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.22, 0.24, 0.12), mGold, 0, 0.52, 0.48);
+        const lid = new THREE.Group(); lid.position.set(0, 0.62, -0.45);
+        ctx.addPart(lid, new THREE.BoxGeometry(1.42, 0.26, 0.94), mW, 0, 0.13, 0.45);
+        ctx.addPart(lid, new THREE.BoxGeometry(1.44, 0.08, 0.12), mGold, 0, 0.26, 0.15);
+        ctx.addPart(lid, new THREE.BoxGeometry(1.44, 0.08, 0.12), mGold, 0, 0.26, 0.78);
+        g.add(lid);
+        return {
+          group: g,
+          animate: function (dt, t, st) {
+            const target = st.open ? -Math.PI * 0.58 : 0;
+            lid.rotation.x += (target - lid.rotation.x) * Math.min(1, dt * 8);
+          }
+        };
+      },
+      tunnel_arch: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mRock = ctx.getMat(c1 || '#585c62', { rough: 0.96, flat: true, double: true });
+        const mFloor = ctx.getMat('#4c5056', { rough: 0.95 });
+        // Lantai datar yang bisa diinjak
+        ctx.addPart(g, new THREE.BoxGeometry(13.0, 0.35, 6.6), mFloor, 0, 0.175, 0);
+        // Cangkang batu terowongan berlubang tembus di kedua ujung menggunakan CSG!
+        let shell = new THREE.Mesh(new THREE.BoxGeometry(13.0, 5.8, 7.6), mRock);
+        shell.position.set(0, 2.9, 0);
+        shell = ctx.cutOpening(shell, { x: 0, y: 2.35, z: 0, w: 5.2, h: 4.5, d: 15.0, shape: 'arch', ry: Math.PI / 2 }, mRock);
+        g.add(shell);
+        return g;
+      },
+      house_small: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mPlaster = ctx.getMat('#d4cab6', { rough: 0.92 }), mStone = ctx.getMat('#78736b', { flat: true }), mWood = ctx.getMat('#523522');
+        const mRoof = ctx.getMat(c1 || '#a84b31', { flat: true }), mWin = ctx.getMat('#e8c06e', { emissive: '#e09a2b', emInt: 0.5 });
+        ctx.addPart(g, new THREE.BoxGeometry(5.6, 0.5, 4.8), mStone, 0, 0.25, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(5.2, 2.7, 4.4), mPlaster, 0, 1.85, 0);
+        for (const sx of [-2.6, 2.6]) for (const sz of [-2.2, 2.2]) ctx.addPart(g, new THREE.BoxGeometry(0.24, 2.75, 0.24), mWood, sx, 1.85, sz);
+        const roof = ctx.createGableRoof(6.2, 2.45, 5.2, mRoof); roof.position.set(0, 3.1, 0); g.add(roof);
+        ctx.addPart(g, new THREE.BoxGeometry(1.05, 1.85, 0.16), mWood, 0, 1.4, 2.23);
+        ctx.addPart(g, new THREE.BoxGeometry(0.8, 0.8, 0.14), mWin, -1.55, 1.9, 2.22, 0, 0, 0, false);
+        ctx.addPart(g, new THREE.BoxGeometry(0.8, 0.8, 0.14), mWin, 1.55, 1.9, 2.22, 0, 0, 0, false);
+        ctx.addPart(g, new THREE.BoxGeometry(0.75, 2.0, 0.75), ctx.getMat('#5a5650', { flat: true }), 1.7, 4.3, -0.9);
+        return g;
+      },
+      house_large: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mPlaster = ctx.getMat('#d4cab6'), mStone = ctx.getMat('#78736b', { flat: true }), mWood = ctx.getMat('#523522');
+        const mRoof = ctx.getMat(c1 || '#943f28', { flat: true }), mWin = ctx.getMat('#e8c06e', { emissive: '#e09a2b', emInt: 0.5 });
+        ctx.addPart(g, new THREE.BoxGeometry(8.0, 0.6, 6.2), mStone, 0, 0.3, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(7.6, 2.8, 5.8), mStone, 0, 2.0, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(8.1, 2.8, 6.3), mPlaster, 0, 4.8, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(8.2, 0.25, 6.4), mWood, 0, 3.4, 0);
+        const roof = ctx.createGableRoof(9.2, 3.1, 7.2, mRoof); roof.position.set(0, 6.1, 0); g.add(roof);
+        ctx.addPart(g, new THREE.BoxGeometry(1.3, 2.1, 0.2), mWood, 0, 1.65, 2.93);
+        for (const wx of [-2.4, 2.4]) {
+          ctx.addPart(g, new THREE.BoxGeometry(0.95, 0.9, 0.14), mWin, wx, 2.0, 2.92, 0, 0, 0, false);
+          ctx.addPart(g, new THREE.BoxGeometry(0.95, 1.0, 0.14), mWin, wx, 4.8, 3.17, 0, 0, 0, false);
+        }
+        return g;
+      },
+      blacksmith_shop: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mStone = ctx.getMat('#78736b', { flat: true }), mStoneD = ctx.getMat('#54504b', { flat: true }), mWood = ctx.getMat('#523522');
+        ctx.addPart(g, new THREE.BoxGeometry(7.6, 0.5, 6.2), mStoneD, 0, 0.25, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(7.2, 3.0, 3.6), mStone, 0, 2.0, -1.2);
+        const roof = ctx.createGableRoof(8.0, 2.3, 6.8, ctx.getMat(c1 || '#6d382a', { flat: true })); roof.position.set(0, 3.45, 0); g.add(roof);
+        for (const sx of [-3.3, 3.3]) ctx.addPart(g, new THREE.BoxGeometry(0.32, 3.0, 0.32), mWood, sx, 2.0, 2.6);
+        ctx.addPart(g, new THREE.BoxGeometry(1.7, 2.1, 1.4), mStoneD, -2.2, 1.5, 0.8);
+        ctx.addPart(g, new THREE.BoxGeometry(0.95, 0.8, 0.25), ctx.getMat('#f0551f', { emissive: '#ff4800', emInt: 1.0 }), -2.2, 1.35, 1.52, 0, 0, 0, false);
+        ctx.addPart(g, new THREE.BoxGeometry(1.1, 4.2, 1.1), mStoneD, -2.2, 4.5, -0.4);
+        ctx.addPart(g, new THREE.BoxGeometry(1.25, 0.32, 0.5), ctx.getMat('#4b5059', { metal: 0.8, rough: 0.3 }), 0.7, 1.12, 1.6);
+        return g;
+      },
+      alchemy_shop: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mPlaster = ctx.getMat('#d4cab6'), mStone = ctx.getMat('#78736b', { flat: true }), mWood = ctx.getMat('#523522');
+        const mRoof = ctx.getMat(c1 || '#56397c', { flat: true });
+        ctx.addPart(g, new THREE.BoxGeometry(6.4, 0.5, 5.8), mStone, 0, 0.25, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(5.9, 3.2, 5.2), mPlaster, 0, 2.1, 0);
+        ctx.addPart(g, new THREE.CylinderGeometry(1.35, 1.5, 5.2, 10), mPlaster, -2.4, 3.0, -1.6);
+        ctx.addPart(g, new THREE.ConeGeometry(1.85, 2.9, 10), mRoof, -2.4, 6.9, -1.6);
+        const roof = ctx.createGableRoof(6.8, 2.8, 6.0, mRoof); roof.position.set(0.3, 3.65, 0); g.add(roof);
+        ctx.addPart(g, new THREE.BoxGeometry(1.05, 1.9, 0.16), mWood, 0.2, 1.45, 2.62);
+        ctx.addPart(g, new THREE.BoxGeometry(0.85, 0.85, 0.14), ctx.getMat('#4bd4b6', { emissive: '#1fa3b5', emInt: 0.7 }), 1.8, 1.95, 2.62, 0, 0, 0, false);
+        return g;
+      },
+      market_stall: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mWood = ctx.getMat('#523522'), mWoodL = ctx.getMat('#7a5230');
+        for (const sx of [-1.8, 1.8]) for (const sz of [-1.1, 1.1]) ctx.addPart(g, new THREE.BoxGeometry(0.18, 2.6, 0.18), mWood, sx, 1.3, sz);
+        ctx.addPart(g, new THREE.BoxGeometry(3.8, 0.9, 1.0), mWoodL, 0, 0.55, 0.55);
+        for (let i = 0; i < 5; i++) ctx.addPart(g, new THREE.BoxGeometry(0.82, 0.14, 2.9), i % 2 === 0 ? ctx.getMat(c1 || '#bd4545') : ctx.getMat('#dfd5c3'), -1.64 + i * 0.82, 2.7, 0.05, 0.22, 0, 0);
+        return g;
+      },
+      watchtower: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mStone = ctx.getMat('#78736b', { flat: true }), mWood = ctx.getMat('#523522');
+        ctx.addPart(g, new THREE.BoxGeometry(3.6, 1.5, 3.6), mStone, 0, 0.75, 0);
+        for (const sx of [-1.4, 1.4]) for (const sz of [-1.4, 1.4]) ctx.addPart(g, new THREE.BoxGeometry(0.32, 6.2, 0.32), mWood, sx, 4.1, sz);
+        ctx.addPart(g, new THREE.BoxGeometry(4.2, 0.32, 4.2), ctx.getMat('#7a5230'), 0, 6.2, 0);
+        ctx.addPart(g, new THREE.ConeGeometry(3.35, 2.6, 4), ctx.getMat(c1 || '#a84b31', { flat: true }), 0, 9.1, 0, 0, Math.PI / 4, 0);
+        return g;
+      },
+      village_gate: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mStone = ctx.getMat('#78736b', { flat: true }), mWood = ctx.getMat('#523522');
+        for (const sx of [-4.2, 4.2]) { ctx.addPart(g, new THREE.BoxGeometry(1.9, 5.8, 2.1), mStone, sx, 2.9, 0); }
+        ctx.addPart(g, new THREE.BoxGeometry(9.6, 1.0, 1.1), mWood, 0, 5.05, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(10.0, 0.42, 1.6), ctx.getMat(c1 || '#9e4730'), 0, 5.75, 0);
+        return g;
+      },
+      fountain: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mStone = ctx.getMat('#78736b', { flat: true });
+        ctx.addPart(g, new THREE.CylinderGeometry(2.6, 2.8, 0.75, 10), mStone, 0, 0.37, 0);
+        ctx.addPart(g, new THREE.CylinderGeometry(2.2, 2.2, 0.14, 10), ctx.getMat(c1 || '#3e92c4', { rough: 0.15, metal: 0.25 }), 0, 0.68, 0, 0, 0, 0, false);
+        ctx.addPart(g, new THREE.CylinderGeometry(0.45, 0.62, 1.9, 8), mStone, 0, 1.4, 0);
+        ctx.addPart(g, new THREE.SphereGeometry(0.32, 8, 8), ctx.getMat('#8ccce8', { emissive: '#38bdf8', emInt: 0.45, op: 0.85 }), 0, 2.6, 0, 0, 0, 0, false);
+        return g;
+      },
+      bridge_wood: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const mDeck = ctx.getMat(c1 || '#7a5230', { rough: 0.88 }), mWood = ctx.getMat('#4f3320'), mStone = ctx.getMat('#706b63', { flat: true });
+        ctx.addPart(g, new THREE.BoxGeometry(12.4, 0.38, 4.4), mDeck, 0, 0.9, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(1.2, 1.4, 4.9), mStone, -5.8, 0.4, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(1.2, 1.4, 4.9), mStone, 5.8, 0.4, 0);
+        for (const sz of [-2.05, 2.05]) {
+          for (let x = -5.2; x <= 5.2; x += 2.6) ctx.addPart(g, new THREE.BoxGeometry(0.24, 1.35, 0.24), mWood, x, 1.65, sz);
+          ctx.addPart(g, new THREE.BoxGeometry(11.0, 0.16, 0.18), mWood, 0, 2.2, sz);
+        }
+        return g;
+      },
+      fence_wood: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mW = ctx.getMat('#523522'), mR = ctx.getMat(c1 || '#785432');
+        for (const x of [-1.7, 0, 1.7]) ctx.addPart(g, new THREE.BoxGeometry(0.2, 1.3, 0.2), mW, x, 0.65, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(3.8, 0.16, 0.12), mR, 0, 0.98, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(3.8, 0.16, 0.12), mR, 0, 0.48, 0);
+        return g;
+      },
+      wall_stone: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mS = ctx.getMat(c1 || '#7c7870', { flat: true }), mD = ctx.getMat('#5a5650', { flat: true });
+        ctx.addPart(g, new THREE.BoxGeometry(5.2, 2.4, 1.15), mS, 0, 1.2, 0);
+        for (let x = -2.0; x <= 2.0; x += 1.35) ctx.addPart(g, new THREE.BoxGeometry(0.85, 0.5, 1.25), mD, x, 2.62, 0);
+        return g;
+      },
+      road_cobble: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); ctx.addPart(g, new THREE.BoxGeometry(5.0, 0.14, 5.0), ctx.getMat(c1 || '#8a857b', { rough: 0.95, flat: true }), 0, 0.07, 0, 0, 0, 0, false); return g;
+      },
+      tree_oak: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mL1 = ctx.getMat(c1 || '#3f7336', { flat: true }), mL2 = ctx.getMat('#315c2a', { flat: true });
+        ctx.addPart(g, new THREE.CylinderGeometry(0.32, 0.52, 2.8, 7), ctx.getMat('#543620'), 0, 1.4, 0);
+        ctx.addPart(g, new THREE.IcosahedronGeometry(2.05, 0), mL1, 0, 4.1, 0);
+        ctx.addPart(g, new THREE.IcosahedronGeometry(1.45, 0), mL2, 1.15, 3.6, 0.7);
+        ctx.addPart(g, new THREE.IcosahedronGeometry(1.4, 0), mL2, -1.05, 3.85, -0.6);
+        return g;
+      },
+      tree_pine: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mP1 = ctx.getMat(c1 || '#265233', { flat: true }), mP2 = ctx.getMat('#1c4027', { flat: true });
+        ctx.addPart(g, new THREE.CylinderGeometry(0.24, 0.42, 2.2, 6), ctx.getMat('#543620'), 0, 1.1, 0);
+        ctx.addPart(g, new THREE.ConeGeometry(2.35, 3.0, 7), mP2, 0, 3.1, 0);
+        ctx.addPart(g, new THREE.ConeGeometry(1.85, 2.8, 7), mP1, 0, 4.7, 0);
+        ctx.addPart(g, new THREE.ConeGeometry(1.2, 2.5, 7), mP2, 0, 6.3, 0);
+        return g;
+      },
+      tree_birch: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mB = ctx.getMat(c1 || '#70913d', { flat: true });
+        ctx.addPart(g, new THREE.CylinderGeometry(0.22, 0.34, 3.2, 7), ctx.getMat('#c9c7c0'), 0, 1.6, 0);
+        ctx.addPart(g, new THREE.IcosahedronGeometry(1.5, 0), mB, 0, 4.3, 0);
+        ctx.addPart(g, new THREE.IcosahedronGeometry(1.15, 0), mB, 0.75, 4.85, 0.4);
+        return g;
+      },
+      bush: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mB = ctx.getMat(c1 || '#3e6e2e', { flat: true });
+        ctx.addPart(g, new THREE.IcosahedronGeometry(0.75, 0), mB, 0, 0.55, 0);
+        ctx.addPart(g, new THREE.IcosahedronGeometry(0.55, 0), mB, 0.55, 0.4, 0.25);
+        return g;
+      },
+      rock_large: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); ctx.addPart(g, new THREE.DodecahedronGeometry(1.5, 0), ctx.getMat(c1 || '#696c70', { flat: true, rough: 0.95 }), 0, 0.9, 0, 0.3, 0.5, 0.1); return g;
+      },
+      rock_cluster: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mr = ctx.getMat(c1 || '#5a5e63', { flat: true, rough: 0.95 });
+        ctx.addPart(g, new THREE.DodecahedronGeometry(1.15, 0), mr, -0.5, 0.65, 0.2);
+        ctx.addPart(g, new THREE.DodecahedronGeometry(0.85, 0), mr, 0.85, 0.48, -0.3);
+        return g;
+      },
+      flower_patch: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const stem = ctx.getMat('#36662c');
+        for (const [fx, fz, c] of [[0,0,c1||'#d4ab42'],[0.6,0.4,'#db586d'],[-0.5,0.5,'#d9cb62'],[0.3,-0.6,'#74a4d9']]) {
+          ctx.addPart(g, new THREE.CylinderGeometry(0.05, 0.05, 0.32, 5), stem, fx, 0.16, fz, 0, 0, 0, false);
+          ctx.addPart(g, new THREE.DodecahedronGeometry(0.16, 0), ctx.getMat(c), fx, 0.36, fz, 0, 0, 0, false);
+        }
+        return g;
+      },
+      lantern_post: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mW = ctx.getMat('#4f3320');
+        ctx.addPart(g, new THREE.CylinderGeometry(0.11, 0.18, 3.2, 6), mW, 0, 1.6, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.85, 0.12, 0.14), mW, 0.35, 3.05, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.38, 0.48, 0.38), ctx.getMat(c1 || '#e6a540', { emissive: '#ff9d2e', emInt: 1.0 }), 0.72, 2.75, 0, 0, 0, 0, false);
+        return g;
+      },
+      campfire: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mS = ctx.getMat('#6b6862', { flat: true });
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; ctx.addPart(g, new THREE.DodecahedronGeometry(0.22, 0), mS, Math.cos(a) * 0.75, 0.18, Math.sin(a) * 0.75); }
+        const flame = ctx.addPart(g, new THREE.ConeGeometry(0.38, 0.95, 6), ctx.getMat(c1 || '#e8622a', { emissive: '#ff5100', emInt: 1.2 }), 0, 0.65, 0, 0, 0, 0, false);
+        return { group: g, animate: (dt, t) => { flame.scale.y = 0.88 + Math.sin(t * 10) * 0.16; } };
+      },
+      barrel: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); ctx.addPart(g, new THREE.CylinderGeometry(0.38, 0.35, 0.95, 9), ctx.getMat(c1 || '#754d2f'), 0, 0.48, 0);
+        ctx.addPart(g, new THREE.TorusGeometry(0.39, 0.04, 5, 9), ctx.getMat('#36383e', { metal: 0.6 }), 0, 0.28, 0, Math.PI / 2, 0, 0);
+        ctx.addPart(g, new THREE.TorusGeometry(0.39, 0.04, 5, 9), ctx.getMat('#36383e', { metal: 0.6 }), 0, 0.72, 0, Math.PI / 2, 0, 0);
+        return g;
+      },
+      crate: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mW = ctx.getMat('#523522');
+        ctx.addPart(g, new THREE.BoxGeometry(1.0, 1.0, 1.0), ctx.getMat(c1 || '#8a623a'), 0, 0.5, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(1.06, 0.14, 1.06), mW, 0, 0.92, 0);
+        return g;
+      },
+      cart: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const mW = ctx.getMat('#523522');
+        ctx.addPart(g, new THREE.BoxGeometry(2.6, 0.75, 1.4), ctx.getMat(c1 || '#7a5230'), 0, 0.95, 0);
+        for (const sz of [-0.78, 0.78]) ctx.addPart(g, new THREE.CylinderGeometry(0.55, 0.55, 0.16, 10), mW, -0.35, 0.55, sz, Math.PI / 2, 0, 0);
+        return g;
+      },
+      bench: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        ctx.addPart(g, new THREE.BoxGeometry(2.2, 0.14, 0.72), ctx.getMat(c1 || '#7a5230'), 0, 0.55, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.22, 0.52, 0.62), ctx.getMat('#4f3320'), -0.82, 0.26, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.22, 0.52, 0.62), ctx.getMat('#4f3320'), 0.82, 0.26, 0);
+        return g;
+      },
+      signpost: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); ctx.addPart(g, new THREE.CylinderGeometry(0.11, 0.14, 2.3, 6), ctx.getMat('#4f3320'), 0, 1.15, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(1.2, 0.38, 0.1), ctx.getMat(c1 || '#7a5230'), 0.4, 1.9, 0, 0, 0.15, 0);
+        return g;
+      },
+      mana_crystal: function (THREE, ctx, c1) {
+        const g = new THREE.Group();
+        const m1 = ctx.addPart(g, new THREE.OctahedronGeometry(0.65, 0), ctx.getMat(c1 || '#3eb8e0', { emissive: '#38bdf8', emInt: 0.6, op: 0.9, flat: true }), 0, 1.4, 0, 0.2, 0.5, 0, false);
+        m1.scale.set(0.75, 1.75, 0.75);
+        return { group: g, animate: (dt, t) => { m1.position.y = 1.45 + Math.sin(t * 2.5) * 0.22; m1.rotation.y += dt * 1.1; } };
+      },
+      spawn_player: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const col = c1 || '#22d3ee';
+        ctx.addPart(g, new THREE.RingGeometry(0.95, 1.35, 24), ctx.getMat(col, { emissive: col, emInt: 0.8, double: true }), 0, 0.08, 0, -Math.PI / 2, 0, 0, false);
+        ctx.addPart(g, new THREE.CylinderGeometry(0.32, 0.38, 1.25, 8), ctx.getMat('#0891b2'), 0, 0.85, 0);
+        ctx.addPart(g, new THREE.SphereGeometry(0.28, 8, 8), ctx.getMat('#e8c7a2'), 0, 1.75, 0);
+        return g;
+      },
+      npc_blacksmith: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const col = c1 || '#d98c0a';
+        ctx.addPart(g, new THREE.CylinderGeometry(0.34, 0.42, 1.2, 8), ctx.getMat(col), 0, 0.72, 0);
+        ctx.addPart(g, new THREE.SphereGeometry(0.28, 8, 8), ctx.getMat('#e5be96'), 0, 1.56, 0);
+        return g;
+      },
+      npc_alchemist: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const col = c1 || '#a86ee6';
+        ctx.addPart(g, new THREE.CylinderGeometry(0.34, 0.42, 1.2, 8), ctx.getMat(col), 0, 0.72, 0);
+        ctx.addPart(g, new THREE.SphereGeometry(0.28, 8, 8), ctx.getMat('#e5be96'), 0, 1.56, 0);
+        ctx.addPart(g, new THREE.ConeGeometry(0.45, 0.65, 8), ctx.getMat('#5b21b6'), 0, 2.02, 0);
+        return g;
+      },
+      npc_guard: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const col = c1 || '#4e8ed9';
+        ctx.addPart(g, new THREE.CylinderGeometry(0.34, 0.42, 1.2, 8), ctx.getMat(col), 0, 0.72, 0);
+        ctx.addPart(g, new THREE.SphereGeometry(0.28, 8, 8), ctx.getMat('#e5be96'), 0, 1.56, 0);
+        ctx.addPart(g, new THREE.CylinderGeometry(0.32, 0.34, 0.32, 8), ctx.getMat('#9aa6b5', { metal: 0.7 }), 0, 1.78, 0);
+        return g;
+      },
+      spawn_slime: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const col = c1 || '#3db35b';
+        ctx.addPart(g, new THREE.SphereGeometry(0.85, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.65), ctx.getMat(col, { op: 0.9 }), 0, 0.15, 0);
+        ctx.addPart(g, new THREE.RingGeometry(10.5, 11, 24), ctx.getMat(col, { emissive: col, emInt: 0.5, double: true }), 0, 0.1, 0, -Math.PI / 2, 0, 0, false);
+        return g;
+      },
+      spawn_goblin: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const col = c1 || '#d95d40';
+        ctx.addPart(g, new THREE.CylinderGeometry(0.32, 0.42, 0.95, 7), ctx.getMat('#4f7833'), 0, 0.6, 0);
+        ctx.addPart(g, new THREE.SphereGeometry(0.3, 8, 8), ctx.getMat('#5f8f3e'), 0, 1.3, 0);
+        ctx.addPart(g, new THREE.RingGeometry(11.5, 12, 24), ctx.getMat(col, { emissive: col, emInt: 0.5, double: true }), 0, 0.1, 0, -Math.PI / 2, 0, 0, false);
+        return g;
+      },
+      spawn_golem: function (THREE, ctx, c1) {
+        const g = new THREE.Group(); const col = c1 || '#7d8a9c';
+        ctx.addPart(g, new THREE.DodecahedronGeometry(1.15, 0), ctx.getMat(col, { flat: true }), 0, 1.45, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.65, 1.4, 0.65), ctx.getMat('#555b66'), -1.35, 1.15, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(0.65, 1.4, 0.65), ctx.getMat('#555b66'), 1.35, 1.15, 0);
+        ctx.addPart(g, new THREE.RingGeometry(9.5, 10, 24), ctx.getMat(col, { emissive: col, emInt: 0.5, double: true }), 0, 0.1, 0, -Math.PI / 2, 0, 0, false);
+        return g;
+      }
+    };
+
+    function getFnBodyString(fn) {
+      const s = fn.toString();
+      const open = s.indexOf('{'), close = s.lastIndexOf('}');
+      if (open < 0 || close <= open) return s;
+      const lines = s.slice(open + 1, close).replace(/^\n+|\s+$/g, '').split('\n');
+      const minI = lines.filter((l) => l.trim()).reduce((m, l) => Math.min(m, l.match(/^\s*/)[0].length), 99);
+      return lines.map((l) => l.slice(Math.min(minI, l.length))).join('\n');
+    }
+

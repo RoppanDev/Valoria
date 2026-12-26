@@ -1,0 +1,1243 @@
+        /* =====================================================================
+           Armor modular per-slot: helm / chest (baju) / legs (celana) / boots (sepatu) / cape (jubah)
+           Semua bagian dibentuk dari profil badan GLB (loft / cangkang berkulit) agar pas di badan.
+           ===================================================================== */
+        _clearArmorGroup(g) {
+          g.traverse((o) => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); });
+          g.clear();
+        },
+
+        _armorPal(style) {
+          this._armorPalCache = this._armorPalCache || {};
+          if (this._armorPalCache[style]) return this._armorPalCache[style];
+          let p = null;
+          const M = (c, o) => this.mat(c, o), S = (c, o) => this._skMat(c, o);
+          if (style === 'knight') {
+            p = { steel: M(0xcfd6de, { roughness: 0.4, metalness: 0.58 }), steelDark: M(0x6b747e, { roughness: 0.48, metalness: 0.5 }), crimson: M(0xb8352a, { roughness: 0.78 }), gold: M(0xe8be5a, { roughness: 0.32, metalness: 0.7 }), leather: M(0x4f3320),
+              sSteel: S(0xcfd6de, { roughness: 0.4, metalness: 0.58 }), sSteelDark: S(0x6b747e, { roughness: 0.48, metalness: 0.5 }), sLeather: S(0x4f3320) };
+          } else if (style === 'ranger') {
+            p = { forest: M(0x35633f, { roughness: 0.88 }), forestDark: M(0x26482e, { roughness: 0.9 }), leather: M(0x7a5434, { roughness: 0.82 }), leatherDark: M(0x4d331e, { roughness: 0.86 }), brass: M(0xc9a34e, { roughness: 0.4, metalness: 0.55 }),
+              sForest: S(0x35633f, { roughness: 0.88 }), sLeather: S(0x7a5434, { roughness: 0.82 }), sLeatherDark: S(0x4d331e, { roughness: 0.86 }) };
+          } else if (style === 'paladin') {
+            p = { gold: M(0xe8be5a, { roughness: 0.28, metalness: 0.72 }), silver: M(0xe8eef5, { roughness: 0.26, metalness: 0.76 }), royalBlue: M(0x2b4f94, { roughness: 0.72 }),
+              sSilver: S(0xe8eef5, { roughness: 0.26, metalness: 0.76 }), sBlue: S(0x2b4f94, { roughness: 0.72 }), sGold: S(0xe8be5a, { roughness: 0.28, metalness: 0.72 }) };
+          } else if (style === 'rogue') {
+            p = { charcoal: M(0x2c303a, { roughness: 0.85, metalness: 0.15 }), slate: M(0x414854, { roughness: 0.6, metalness: 0.35 }), wine: M(0x702d41, { roughness: 0.8 }),
+              sCharcoal: S(0x2c303a, { roughness: 0.85, metalness: 0.15 }), sSlate: S(0x414854, { roughness: 0.6, metalness: 0.35 }), sWine: S(0x702d41, { roughness: 0.8 }) };
+          } else if (style === 'viking') {
+            p = { tunic: M(0x6b4a2f, { roughness: 0.9 }), dark: M(0x3f2b1c, { roughness: 0.9 }), fur: M(0xdcd4c4, { roughness: 1 }), iron: M(0x8a929c, { roughness: 0.45, metalness: 0.55 }), gold: M(0xe8be5a, { roughness: 0.3, metalness: 0.7 }),
+              sTunic: S(0x6b4a2f, { roughness: 0.9 }), sDark: S(0x3f2b1c, { roughness: 0.9 }), sFur: S(0xdcd4c4, { roughness: 1 }), sIron: S(0x8a929c, { roughness: 0.45, metalness: 0.55 }) };
+          } else if (style === 'mage') {
+            p = { robe: M(0x34478a), robeDark: M(0x5a3a8a), gold: M(0xe8be5a, { roughness: 0.3, metalness: 0.7 }), sRobe: S(0x34478a), sRobeDark: S(0x5a3a8a), sGold: S(0xe8be5a, { roughness: 0.3, metalness: 0.7 }) };
+          }
+          this._armorPalCache[style] = p;
+          return p;
+        },
+
+        /** Pakaian dasar (slot 'none' atau lapisan di bawah armor): kemeja, celana, sepatu. */
+        _baseWear(rig, slot) {
+          const B = this._baseWearMats || (this._baseWearMats = {
+            shirt: this._skMat(0x5e4630), pants: this._skMat(0x372d25), boot: this._skMat(0x2c1c11), shin: this._skMat(0x45301f)
+          });
+          const kit = this._kit(), R = kit.R, g = rig.modularSlots.base;
+          const add = (k, t, off, m) => g.add(this._skinShell(rig, k, t, off, m));
+          if (slot === 'chest') {
+            add('b_shirt', R.torso(1.0), 0.013, B.shirt);
+            { const bl = this._loft([1.0, 1.04, 1.08], 0.022, this.mat(0x2e2016)); bl.userData.slot = 'chest'; rig.modularSlots.torso.add(bl); const cl = this._collar(this.mat(0x5e4630)); cl.userData.slot = 'chest'; rig.modularSlots.torso.add(cl); }
+            add('b_slL', R.sleeve('L', 0.15), 0.013, B.shirt); add('b_slR', R.sleeve('R', 0.15), 0.013, B.shirt);
+          } else if (slot === 'legs') {
+            add('b_pants', R.legs(0.50, 1.06), 0.010, B.pants);
+          } else if (slot === 'boots') {
+            add('b_shin', R.low(0.12, 0.61), 0.015, B.shin);
+            add('b_boot', R.low(0, 0.12), 0.016, B.boot);
+          }
+        },
+
+        _applyExtraStyle(rig, slot, st) {
+          this.applyArmorSlot(rig, slot, 'none');
+          const V = st === 'viking', P = this._armorPal(st);
+          const mk = (g, m) => this.makeMesh(g, m);
+          const bp = rig.baseParts, both = (l, r, f) => { l.add(f(1)); r.add(f(-1)); };
+          const kit = this._kit(), R = kit.R;
+          const sh = (k, t, off, m) => rig.modularSlots.base.add(this._skinShell(rig, k, t, off, m));
+          if (slot === 'helm') {
+            const g = rig.modularSlots.headgear;
+            if (V) {
+              const d = mk(new THREE.CylinderGeometry(0.108, 0.122, 0.085, 8), P.iron); d.position.y = 0.082;
+              const dome = mk(new THREE.SphereGeometry(0.108, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), P.iron); dome.scale.y = 0.62; dome.position.y = 0.124;
+              const bd = mk(new THREE.CylinderGeometry(0.128, 0.128, 0.022, 8), P.dark); bd.position.y = 0.04;
+              const ng = mk(new THREE.BoxGeometry(0.022, 0.085, 0.024), P.iron); ng.position.set(0, -0.005, 0.138);
+              g.add(d, dome, bd, ng);
+              [1, -1].forEach((sg) => { const h = mk(new THREE.ConeGeometry(0.026, 0.17, 5), P.fur); h.position.set(sg * 0.125, 0.15, 0); h.rotation.z = -sg * 0.75; g.add(h); });
+            } else {
+              const br = mk(new THREE.CylinderGeometry(0.24, 0.24, 0.016, 10), P.robeDark); br.position.y = 0.055;
+              const cn = mk(new THREE.ConeGeometry(0.125, 0.36, 8), P.robe); cn.position.set(0, 0.24, -0.025); cn.rotation.x = -0.2;
+              const bd = mk(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 8), P.gold); bd.position.y = 0.075;
+              g.add(br, cn, bd);
+            }
+          } else if (slot === 'chest') {
+            const t = rig.modularSlots.torso, a = V ? P.sTunic : P.sRobe, b = V ? P.dark : P.robeDark;
+            sh('x_tor' + st, R.torso(1.0), 0.016, a);
+            sh('x_slL' + st, R.sleeve('L', V ? 0.20 : 0.28), 0.018, a); sh('x_slR' + st, R.sleeve('R', V ? 0.20 : 0.28), 0.018, a);
+            t.add(this._loft([0.99, 1.03, 1.07], 0.022, b));
+            t.add(this._collar(V ? P.fur : P.robeDark));
+            if (V) {
+              t.add(this._loft([1.44, 1.48, 1.54], 0.03, P.fur, { seg: 12 }));
+              both(bp.leftArm.pauldronMount, bp.rightArm.pauldronMount, (sg) => { const f = mk(new THREE.SphereGeometry(0.085, 7, 5), P.fur); f.scale.set(1.15, 0.8, 1.1); f.position.set(sg * 0.025, 0.02, 0); return f; });
+              both(bp.leftArm.bracerMount, bp.rightArm.bracerMount, () => { const x = mk(new THREE.CylinderGeometry(0.055, 0.046, 0.13, 7), P.iron); x.position.y = -0.14; return x; });
+            } else {
+              t.add(this._loft([1.46, 1.5], 0.026, P.gold));
+              const stripR = (planes) => { const r = R.torso(1.0); return { test: r.test, planes: r.planes.concat(planes) }; };
+              sh('m_pn', stripR([[1, 0, 0, 0.05], [-1, 0, 0, 0.05], [0, 0, -1, 0], [0, 1, 0, 1.42]]), 0.026, P.sRobeDark);
+              sh('m_sp', stripR([[1, 0, 0, 0.012], [-1, 0, 0, 0.012], [0, 0, -1, 0], [0, 1, 0, 1.42]]), 0.03, P.sGold);
+              both(bp.leftArm.pauldronMount, bp.rightArm.pauldronMount, (sg) => { const d = mk(new THREE.SphereGeometry(0.075, 7, 5), P.gold); d.position.set(sg * 0.02, 0.02, 0); return d; });
+              both(bp.leftArm.bracerMount, bp.rightArm.bracerMount, () => { const x = mk(new THREE.CylinderGeometry(0.052, 0.085, 0.16, 8), b); x.position.y = -0.14; return x; });
+            }
+          } else if (slot === 'legs') {
+            const lm = V ? P.sDark : P.sRobe;
+            sh('x_leg' + st, R.legs(0.50, 1.06), 0.013, lm);
+            const k = rig.modularSlots.skirt;
+            if (V) {
+              [[1, kit.prof(0.95).zf + 0.03, -1], [0, kit.prof(0.95).zb - 0.03, 1]].forEach(([fr, z, dr]) => { const f = this._cloth(0.17, 0.3, P.tunic, { dir: dr, bot: 1.08 }); f.position.set(0, 1.0, z); k.add(f); });
+              k.add(this._loft([0.98, 1.02, 1.05], 0.03, P.fur));
+            } else {
+              k.add(this._loft([1.0, 0.8, 0.55, 0.32], 0.03, P.robe, { flare: (y) => (1.0 - y) * 0.2, profY: () => 0.95, seg: 12 }));
+              k.add(this._loft([0.34, 0.32], 0.034 + 0.13, P.gold, { profY: () => 0.95, seg: 12 }));
+            }
+          } else if (slot === 'boots') {
+            const a = V ? P.sTunic : P.sRobe, bb = V ? P.sDark : P.sRobeDark;
+            sh('x_shin' + st, R.low(0.12, 0.61), 0.014, a); sh('x_boot' + st, R.low(0, 0.12), 0.016, bb);
+            both(bp.leftLeg.greaveMount, bp.rightLeg.greaveMount, () => { const c = V ? mk(new THREE.CylinderGeometry(0.075, 0.085, 0.09, 8), P.fur) : mk(new THREE.CylinderGeometry(0.062, 0.062, 0.025, 8), P.gold); c.position.y = V ? -0.36 : -0.38; return c; });
+          } else if (slot === 'cape') {
+            const c = rig.modularSlots.cape;
+            if (V) {
+              const m = this._cloth(0.4, 0.58, P.tunic, { dir: 1, bend: 0.05 }); m.position.set(0, 0, -0.02);
+              const f = mk(new THREE.BoxGeometry(0.46, 0.07, 0.06), P.fur); f.position.set(0, -0.03, -0.02);
+              c.add(m, f);
+            } else {
+              const m = this._cloth(0.4, 0.84, P.robeDark, { dir: 1, bend: 0.05, bot: 1.18 }); m.position.set(0, 0, -0.02);
+              const s2 = mk(new THREE.OctahedronGeometry(0.035, 0), P.gold); s2.position.set(0, -0.06, 0.0);
+              c.add(m, s2);
+            }
+          }
+        },
+
+        /** Pasang satu slot armor dengan gaya tertentu ('none' = lepas / pakaian dasar). */
+        applyArmorSlot(rig, slot, style) {
+          if (!rig || !rig.modularSlots) return;
+          const bp = rig.baseParts, kit = this._kit(), R = kit.R;
+          const P = style && style !== 'none' ? this._armorPal(style) : null;
+          const addBoth = (mountL, mountR, builder) => { mountL.add(builder(1)); mountR.add(builder(-1)); };
+          const mk = (g, m) => this.makeMesh(g, m);
+          const base = rig.modularSlots.base;
+          const sh = (k, t, off, m) => base.add(this._skinShell(rig, k, t, off, m));
+          const clearSlotShells = (slotKey) => { for (let i = base.children.length - 1; i >= 0; i--) { const c = base.children[i]; if (c.userData.slot === slotKey) { base.remove(c); } } };
+          const tagNew = (slotKey, from) => { for (let i = from; i < base.children.length; i++) base.children[i].userData.slot = slotKey; };
+
+          // ------------------------------------------------ HELM
+          if (slot === 'helm') {
+            const headgear = rig.modularSlots.headgear;
+            this._clearArmorGroup(headgear);
+            if (!P) return;
+            if (style === 'viking' || style === 'mage') { this._applyExtraStyle(rig, slot, style); return; }
+            if (style === 'knight') {
+              const { steel, steelDark, crimson, gold } = P;
+              const helm = mk(new THREE.CylinderGeometry(0.108, 0.122, 0.085, 10), steelDark); helm.position.set(0, 0.082, 0);
+              const dome = mk(new THREE.SphereGeometry(0.108, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), steelDark); dome.scale.y = 0.62; dome.position.set(0, 0.124, 0);
+              const brim = mk(new THREE.CylinderGeometry(0.128, 0.128, 0.02, 10), gold); brim.position.set(0, 0.04, 0);
+              const crest = mk(new THREE.BoxGeometry(0.032, 0.06, 0.2), crimson); crest.position.set(0, 0.2, -0.01);
+              const nasal = mk(new THREE.BoxGeometry(0.02, 0.095, 0.022), steel); nasal.position.set(0, -0.005, 0.139);
+              const cheekL = mk(new THREE.BoxGeometry(0.016, 0.1, 0.085), steelDark); cheekL.position.set(0.1, -0.015, 0.06);
+              const cheekR = cheekL.clone(); cheekR.position.x = -0.1;
+              headgear.add(helm, dome, brim, crest, nasal, cheekL, cheekR);
+            } else if (style === 'ranger') {
+              const { forest, forestDark } = P;
+              const hood = new THREE.Group();
+              hood.add(mk(new THREE.SphereGeometry(0.15, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), forest),
+                mk(new THREE.SphereGeometry(0.15, 10, 5, Math.PI / 2 + 0.9, Math.PI * 2 - 1.8, Math.PI * 0.5, Math.PI * 0.3), forest));
+              hood.scale.set(1.0, 1.0, 1.08); hood.position.set(0, 0.03, -0.012);
+              const hoodTip = mk(new THREE.ConeGeometry(0.075, 0.2, 5), forestDark); hoodTip.position.set(0, 0.0, -0.18); hoodTip.rotation.x = -Math.PI * 0.55;
+              headgear.add(hood, hoodTip);
+            } else if (style === 'paladin') {
+              const { gold, silver, royalBlue } = P;
+              const helm = mk(new THREE.CylinderGeometry(0.11, 0.124, 0.09, 10), silver); helm.position.set(0, 0.085, 0);
+              const dome = mk(new THREE.SphereGeometry(0.11, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), silver); dome.scale.y = 0.62; dome.position.set(0, 0.13, 0);
+              const crown = mk(new THREE.CylinderGeometry(0.13, 0.126, 0.028, 8), gold); crown.position.set(0, 0.043, 0);
+              const wing = mk(new THREE.BoxGeometry(0.018, 0.09, 0.075), gold); wing.position.set(0.12, 0.1, -0.02); wing.rotation.z = -0.5;
+              const wing2 = wing.clone(); wing2.position.x = -0.12; wing2.rotation.z = 0.5;
+              const plume = mk(new THREE.BoxGeometry(0.034, 0.1, 0.2), royalBlue); plume.position.set(0, 0.21, -0.04);
+              headgear.add(helm, dome, crown, wing, wing2, plume);
+            } else if (style === 'rogue') {
+              const { charcoal, wine } = P;
+              const hood = new THREE.Group();
+              hood.add(mk(new THREE.SphereGeometry(0.152, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), charcoal),
+                mk(new THREE.SphereGeometry(0.152, 10, 5, Math.PI / 2 + 0.9, Math.PI * 2 - 1.8, Math.PI * 0.5, Math.PI * 0.3), charcoal));
+              hood.scale.set(1.0, 1.0, 1.08); hood.position.set(0, 0.03, -0.012);
+              const mask = mk(new THREE.BoxGeometry(0.13, 0.05, 0.07), wine); mask.position.set(0, -0.082, 0.07);
+              headgear.add(hood, mask);
+            }
+            return;
+          }
+
+          // ------------------------------------------------ CHEST (baju + bahu + bracer)
+          if (slot === 'chest') {
+            const torso = rig.modularSlots.torso;
+            this._clearArmorGroup(torso);
+            [bp.leftArm.pauldronMount, bp.rightArm.pauldronMount, bp.leftArm.bracerMount, bp.rightArm.bracerMount].forEach((g) => this._clearArmorGroup(g));
+            clearSlotShells('chest');
+            const from = base.children.length;
+            if (!P || style === 'viking' || style === 'mage') {
+              if (P) this._applyExtraStyle(rig, slot, style); else this._baseWear(rig, 'chest');
+              tagNew('chest', from);
+              return;
+            }
+            const pf = (y) => kit.prof(y);
+            const frontCloth = (w, h, m) => { const g = new THREE.Group(); g.position.set(0, 1.03, pf(1.0).zf + 0.03); g.userData.sway = 1; g.add(this._cloth(w, h, m, { dir: -1 })); return g; };
+            const backCloth = (w, h, m) => { const g = new THREE.Group(); g.position.set(0, 1.03, pf(0.95).zb - 0.035); g.add(this._cloth(w, h, m, { dir: 1 })); return g; };
+            const strip = (planes) => { const r = R.torso(1.0); return { test: r.test, planes: r.planes.concat(planes) }; };
+            const beltY = 1.03;
+            const buckleZ = pf(beltY).zf + 0.03;
+            if (style === 'knight') {
+              const { steel, steelDark, crimson, gold, leather, sSteel, sSteelDark, sLeather } = P;
+              sh('k_tor', R.torso(1.0), 0.014, sSteelDark);
+              sh('k_slL', R.sleeve('L', 0.27), 0.016, sSteel); sh('k_slR', R.sleeve('R', 0.27), 0.016, sSteel);
+              torso.add(this._loft([1.13, 1.2, 1.28, 1.36, 1.44, 1.5], 0.026, steel));
+              torso.add(this._loft([1.46, 1.5, 1.54], 0.032, steelDark, { seg: 10 }));
+              const tabardF = frontCloth(0.2, 0.4, crimson), tabardB = backCloth(0.2, 0.38, crimson);
+              torso.add(this._loft([1.0, 1.04, 1.08], 0.03, leather));
+              const buckle = mk(new THREE.BoxGeometry(0.07, 0.06, 0.025), gold); buckle.position.set(0, beltY + 0.02, buckleZ + 0.008);
+              torso.add(tabardF, tabardB, buckle);
+              addBoth(bp.leftArm.pauldronMount, bp.rightArm.pauldronMount, (sg) => {
+                const g = new THREE.Group();
+                const p1 = mk(new THREE.SphereGeometry(0.098, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.62), steel); p1.scale.set(1.2, 0.98, 1.15); p1.position.set(sg * 0.02, 0.025, 0);
+                const trim = mk(new THREE.CylinderGeometry(0.1, 0.1, 0.022, 8), gold); trim.position.set(sg * 0.02, -0.04, 0);
+                g.add(p1, trim); return g;
+              });
+              addBoth(bp.leftArm.bracerMount, bp.rightArm.bracerMount, () => { const b = mk(new THREE.CylinderGeometry(0.058, 0.048, 0.15, 8), steel); b.position.y = -0.14; return b; });
+            } else if (style === 'ranger') {
+              const { forest, forestDark, leather, leatherDark, brass, sForest, sLeather, sLeatherDark } = P;
+              sh('r_tor', R.torso(1.0), 0.013, sForest);
+              sh('r_slL', R.sleeve('L', 0.28), 0.014, sForest); sh('r_slR', R.sleeve('R', 0.28), 0.014, sForest);
+              torso.add(this._loft([1.1, 1.18, 1.26, 1.34, 1.42], 0.024, leather));
+              { const nx = 0.85, ny = -0.5, nn = Math.hypot(nx, ny), ax = nx / nn, ay = ny / nn, d0 = ax * 0.06 + ay * 1.3, w = 0.032;
+                sh('r_strap', strip([[ax, ay, 0, d0 + w], [-ax, -ay, 0, -d0 + w]]), 0.038, sLeatherDark); }
+              torso.add(this._loft([1.0, 1.04, 1.08], 0.03, leatherDark));
+              const pouch = mk(new THREE.BoxGeometry(0.08, 0.09, 0.06), leather); pouch.position.set(pf(1.02).hw + 0.045, 1.0, 0.05);
+              const buckle = mk(new THREE.BoxGeometry(0.055, 0.055, 0.022), brass); buckle.position.set(0, beltY + 0.01, buckleZ + 0.01);
+              const scarf = this._loft([1.45, 1.5, 1.55], 0.04, forestDark, { seg: 10 });
+              torso.add(pouch, buckle, scarf);
+              bp.leftArm.pauldronMount.add(mk(new THREE.SphereGeometry(0.085, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.55), leather));
+              addBoth(bp.leftArm.bracerMount, bp.rightArm.bracerMount, () => { const b = mk(new THREE.CylinderGeometry(0.055, 0.046, 0.14, 7), leather); b.position.y = -0.14; return b; });
+            } else if (style === 'paladin') {
+              const { gold, silver, royalBlue, sSilver, sBlue, sGold } = P;
+              sh('p_tor', R.torso(1.0), 0.014, sSilver);
+              sh('p_slL', R.sleeve('L', 0.27), 0.016, sSilver); sh('p_slR', R.sleeve('R', 0.27), 0.016, sSilver);
+              torso.add(this._loft([1.11, 1.18, 1.26, 1.34, 1.42, 1.5], 0.03, silver));
+              torso.add(this._loft([1.47, 1.52], 0.036, gold, { seg: 10 }));
+              const tabardF = frontCloth(0.22, 0.46, royalBlue), tabardB = backCloth(0.22, 0.42, royalBlue);
+              sh('p_cv', strip([[1, 0, 0, 0.02], [-1, 0, 0, 0.02], [0, 0, -1, 0], [0, -1, 0, -1.14], [0, 1, 0, 1.36]]), 0.046, sGold);
+              sh('p_ch', strip([[1, 0, 0, 0.075], [-1, 0, 0, 0.075], [0, 0, -1, 0], [0, -1, 0, -1.27], [0, 1, 0, 1.31]]), 0.046, sGold);
+              torso.add(this._loft([1.0, 1.05, 1.09], 0.032, gold), tabardF, tabardB);
+              addBoth(bp.leftArm.pauldronMount, bp.rightArm.pauldronMount, (sg) => {
+                const g = new THREE.Group();
+                const dome = mk(new THREE.SphereGeometry(0.105, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.64), gold); dome.scale.set(1.25, 1.0, 1.15);
+                const trim = mk(new THREE.CylinderGeometry(0.108, 0.108, 0.02, 8), silver); trim.position.set(0, -0.05, 0); trim.scale.x = 1.25;
+                g.add(dome, trim); return g;
+              });
+              addBoth(bp.leftArm.bracerMount, bp.rightArm.bracerMount, () => { const b = mk(new THREE.CylinderGeometry(0.06, 0.05, 0.15, 8), gold); b.position.y = -0.14; return b; });
+            } else if (style === 'rogue') {
+              const { charcoal, slate, wine, sCharcoal } = P;
+              sh('g_tor', R.torso(0.98), 0.013, sCharcoal);
+              sh('g_slL', R.sleeve('L', 0.28), 0.014, sCharcoal); sh('g_slR', R.sleeve('R', 0.28), 0.014, sCharcoal);
+              torso.add(this._loft([1.1, 1.18, 1.28, 1.38, 1.46], 0.022, charcoal));
+              torso.add(this._loft([1.0, 1.04, 1.08], 0.03, wine));
+              torso.add(this._loft([1.46, 1.52, 1.58], 0.045, wine, { seg: 10 }));
+              addBoth(bp.leftArm.pauldronMount, bp.rightArm.pauldronMount, (sg) => { const pad = mk(new THREE.ConeGeometry(0.09, 0.12, 6), slate); pad.rotation.z = -sg * 0.95; pad.position.set(sg * 0.04, 0.03, 0); return pad; });
+              addBoth(bp.leftArm.bracerMount, bp.rightArm.bracerMount, () => { const b = mk(new THREE.CylinderGeometry(0.054, 0.046, 0.15, 7), slate); b.position.y = -0.14; return b; });
+            }
+            const CC = { knight: P.steelDark, ranger: P.forestDark, paladin: P.gold, rogue: P.wine }[style];
+            if (CC) torso.add(this._collar(CC));
+            tagNew('chest', from);
+            return;
+          }
+
+          // ------------------------------------------------ LEGS (celana + pelindung pinggul)
+          if (slot === 'legs') {
+            const skirt = rig.modularSlots.skirt;
+            this._clearArmorGroup(skirt);
+            clearSlotShells('legs');
+            const from = base.children.length;
+            if (!P || style === 'viking' || style === 'mage') {
+              if (P) this._applyExtraStyle(rig, slot, style); else this._baseWear(rig, 'legs');
+              tagNew('legs', from);
+              return;
+            }
+            if (style === 'knight') {
+              const { steel, steelDark, sSteelDark } = P;
+              sh('k_leg', R.legs(0.50, 1.06), 0.011, sSteelDark);
+              skirt.add(this._loft([1.03, 0.97, 0.9, 0.84], 0.034, steel, { profY: () => 0.95, flare: (y) => (1.03 - y) * 0.2, seg: 14 }));
+            } else if (style === 'ranger') {
+              const { forestDark, leatherDark, sLeatherDark } = P;
+              sh('r_leg', R.legs(0.50, 1.06), 0.010, sLeatherDark);
+              skirt.add(this._loft([1.0, 0.9, 0.8, 0.72], 0.03, forestDark, { flare: (y) => (1.0 - y) * 0.2, profY: () => 0.95 }));
+            } else if (style === 'paladin') {
+              const { silver, sSilver, sBlue } = P;
+              sh('p_hip', R.legs(0.9, 1.06), 0.010, sBlue);
+              sh('p_thigh', R.legs(0.50, 0.9), 0.011, sSilver);
+            } else if (style === 'rogue') {
+              const { charcoal, sCharcoal } = P;
+              sh('g_leg', R.legs(0.50, 1.06), 0.010, sCharcoal);
+              const bz = kit.prof(0.95).zb;
+              const tl = mk(new THREE.BoxGeometry(0.15, 0.3, 0.025), charcoal); tl.position.set(0.09, 0.82, bz - 0.04);
+              const tr = tl.clone(); tr.position.x = -0.09;
+              skirt.add(tl, tr);
+            }
+            tagNew('legs', from);
+            return;
+          }
+
+          // ------------------------------------------------ BOOTS (sepatu + greave)
+          if (slot === 'boots') {
+            this._clearArmorGroup(bp.leftLeg.greaveMount);
+            this._clearArmorGroup(bp.rightLeg.greaveMount);
+            clearSlotShells('boots');
+            const from = base.children.length;
+            if (!P || style === 'viking' || style === 'mage') {
+              if (P) this._applyExtraStyle(rig, slot, style); else this._baseWear(rig, 'boots');
+              tagNew('boots', from);
+              return;
+            }
+            const shin = (key, ms, mb, o1, o2) => { sh(key + '_s', R.low(0.12, 0.61), o1, ms); sh(key + '_b', R.low(0, 0.12), o2, mb); };
+            if (style === 'knight') {
+              const { steel, sSteelDark } = P;
+              shin('k_bt', sSteelDark, sSteelDark, 0.014, 0.018);
+              addBoth(bp.leftLeg.greaveMount, bp.rightLeg.greaveMount, () => { const gr = mk(new THREE.CylinderGeometry(0.068, 0.056, 0.3, 8), steel); gr.position.y = -0.2; return gr; });
+            } else if (style === 'ranger') {
+              const { sLeather, sLeatherDark, brass } = P;
+              shin('r_bt', sLeather, sLeatherDark, 0.013, 0.017);
+              addBoth(bp.leftLeg.greaveMount, bp.rightLeg.greaveMount, () => { const cuff = mk(new THREE.CylinderGeometry(0.066, 0.064, 0.035, 8), brass); cuff.position.y = -0.04; return cuff; });
+            } else if (style === 'paladin') {
+              const { gold, silver, sSilver, sGold } = P;
+              shin('p_bt', sSilver, sGold, 0.014, 0.018);
+              addBoth(bp.leftLeg.greaveMount, bp.rightLeg.greaveMount, () => { const gr = mk(new THREE.CylinderGeometry(0.072, 0.058, 0.3, 8), silver); gr.position.y = -0.2; return gr; });
+            } else if (style === 'rogue') {
+              const { sCharcoal, sSlate, wine } = P;
+              shin('g_bt', sCharcoal, sSlate, 0.013, 0.017);
+              addBoth(bp.leftLeg.greaveMount, bp.rightLeg.greaveMount, () => { const strap = mk(new THREE.CylinderGeometry(0.063, 0.06, 0.025, 7), wine); strap.position.y = -0.3; return strap; });
+            }
+            tagNew('boots', from);
+            return;
+          }
+
+          // ------------------------------------------------ CAPE (jubah)
+          if (slot === 'cape') {
+            const cape = rig.modularSlots.cape;
+            this._clearArmorGroup(cape);
+            if (!P) return;
+            if (style === 'viking' || style === 'mage') { this._applyExtraStyle(rig, slot, style); return; }
+            const W = 0.37;
+            if (style === 'knight') {
+              const m = this._cloth(W - 0.02, 0.74, P.crimson, { dir: 1, bend: 0.05, bot: 1.15 }); m.position.set(0, 0, -0.02); cape.add(m);
+            } else if (style === 'ranger') {
+              const m = this._cloth(W - 0.06, 0.56, P.forestDark, { dir: 1, bend: 0.045, bot: 1.1 }); m.position.set(0, 0, -0.02); cape.add(m);
+            } else if (style === 'paladin') {
+              const m = this._cloth(W, 0.80, P.royalBlue, { dir: 1, bend: 0.05, bot: 1.2 }); m.position.set(0, 0, -0.02);
+              const t = mk(new THREE.BoxGeometry(W * 1.2 + 0.02, 0.04, 0.03), P.gold); t.position.set(0, -0.79, 0.02);
+              cape.add(m, t);
+            } else if (style === 'rogue') {
+              const m = this._cloth(W - 0.04, 0.70, P.charcoal, { dir: 1, bend: 0.05, bot: 1.12 }); m.position.set(0, 0, -0.02); cape.add(m);
+            }
+          }
+        },
+
+        /**
+         * Pasang banyak slot sekaligus.
+         * spec = id set ('valoria_knight', dst.) ATAU objek { helm, chest, legs, boots, cape }.
+         */
+        applyModularArmor(rig, spec) {
+          if (!rig || !rig.modularSlots) return;
+          let loadout = spec;
+          if (typeof spec === 'string') {
+            const set = CONFIG.armors.find((a) => a.id === spec) || CONFIG.armors[0];
+            loadout = set.parts;
+          }
+          CONFIG.armorSlots.forEach((slot) => this.applyArmorSlot(rig, slot.id, (loadout && loadout[slot.id]) || 'none'));
+        },
+
+        createMonsterMesh(type) {
+          if(type==='golem'){
+            const root=new THREE.Group(),body=createStoneGolemModel(),contactShadow=this.createContactShadow(1.55);
+            root.add(body,contactShadow);
+            return {root,body,flashMats:[body.userData.parts.stoneMat],contactShadow,golemModel:body};
+          }
+          if(type==='goblin'){
+            const root=new THREE.Group(),body=createGoblinModel(),contactShadow=this.createContactShadow(0.72);
+            root.add(body,contactShadow);
+            return {root,body,flashMats:[body.userData.parts.skinMat],contactShadow,goblinModel:body};
+          }
+          const root = new THREE.Group();
+          const body = new THREE.Group();
+          root.add(body);
+          const flashMats = [];
+
+          const cloneFlashMat = (hex, opts = {}) => {
+            const m = new THREE.MeshStandardMaterial({
+              color: hex,
+              flatShading: true,
+              roughness: opts.roughness ?? 0.78,
+              metalness: opts.metalness ?? 0.08,
+              side: THREE.FrontSide,
+              emissive: opts.emissive ?? 0x000000,
+              emissiveIntensity: opts.emissiveIntensity ?? 0,
+              transparent: Boolean(opts.transparent),
+              opacity: opts.opacity ?? 1
+            });
+            flashMats.push(m);
+            return m;
+          };
+
+          if (type === 'slime') {
+            const slimeMat = cloneFlashMat(0x52d645, { roughness: 0.35, transparent: true, opacity: 0.9 });
+            const coreMat = cloneFlashMat(0x289923, { roughness: 0.45 });
+            const blob = this.makeMesh(new THREE.IcosahedronGeometry(0.66, 1), slimeMat);
+            blob.scale.set(1.12, 0.8, 1.08);
+            blob.position.y = 0.45;
+            const inner = this.makeMesh(new THREE.OctahedronGeometry(0.32, 0), coreMat, false, false);
+            inner.position.y = 0.42;
+            const eyeMat = this.mat(0x132613);
+            const eyeL = this.makeMesh(new THREE.BoxGeometry(0.11, 0.14, 0.08), eyeMat, false, false);
+            eyeL.position.set(0.22, 0.56, 0.62);
+            const eyeR = eyeL.clone();
+            eyeR.position.x = -0.22;
+            const sprout = this.makeMesh(new THREE.ConeGeometry(0.12, 0.28, 4), this.mat(0x2ea634));
+            sprout.position.set(0, 1.02, 0);
+            sprout.rotation.z = 0.2;
+            body.add(blob, inner, eyeL, eyeR, sprout);
+          } else {
+            const stoneMat = cloneFlashMat(0x7c7b78, { roughness: 0.94 });
+            const mossMat = cloneFlashMat(0x4e8a42, { roughness: 0.95 });
+            const runeMat = this.mat(0x3ad6ff, { emissive: 0x1ba8e0, emissiveIntensity: 0.40 });
+            const legL = this.makeMesh(new THREE.BoxGeometry(0.46, 0.85, 0.48), stoneMat);
+            legL.position.set(0.38, 0.42, 0);
+            const legR = legL.clone();
+            legR.position.x = -0.38;
+            const chest = this.makeMesh(new THREE.DodecahedronGeometry(0.88, 0), stoneMat);
+            chest.scale.set(1.18, 0.95, 0.88);
+            chest.position.y = 1.5;
+            const mossCap = this.makeMesh(new THREE.BoxGeometry(1.18, 0.18, 0.76), mossMat);
+            mossCap.position.y = 2.18;
+            const core = this.makeMesh(new THREE.OctahedronGeometry(0.28, 0), runeMat, false, false);
+            core.position.set(0, 1.5, 0.74);
+            const head = this.makeMesh(new THREE.BoxGeometry(0.68, 0.52, 0.58), stoneMat);
+            head.position.set(0, 2.38, 0.18);
+            const eyeL = this.makeMesh(new THREE.BoxGeometry(0.14, 0.08, 0.06), runeMat, false, false);
+            eyeL.position.set(0.16, 2.4, 0.49);
+            const eyeR = eyeL.clone();
+            eyeR.position.x = -0.16;
+            const armL = this.makeMesh(new THREE.BoxGeometry(0.46, 1.4, 0.48), stoneMat);
+            armL.position.set(1.12, 1.32, 0.18);
+            armL.rotation.z = -0.12;
+            const armR = this.makeMesh(new THREE.BoxGeometry(0.46, 1.4, 0.48), stoneMat);
+            armR.position.set(-1.12, 1.32, 0.18);
+            armR.rotation.z = 0.12;
+            const shoulderL = this.makeMesh(new THREE.DodecahedronGeometry(0.42, 0), mossMat);
+            shoulderL.position.set(1.06, 2.02, 0);
+            const shoulderR = this.makeMesh(new THREE.DodecahedronGeometry(0.42, 0), stoneMat);
+            shoulderR.position.set(-1.06, 2.02, 0);
+            body.add(legL, legR, chest, mossCap, core, head, eyeL, eyeR, armL, armR, shoulderL, shoulderR);
+          }
+
+          const contactShadow = this.createContactShadow(type === 'golem' ? 1.25 : type === 'slime' ? 0.82 : 0.65);
+          root.add(contactShadow);
+
+          return { root, body, flashMats, contactShadow };
+        },
+
+        _createShopSignTexture(type) {
+          const isSmith = type === 'blacksmith';
+          const canvas = document.createElement('canvas');
+          canvas.width = 256;
+          canvas.height = 128;
+          const ctx = canvas.getContext('2d');
+
+          ctx.fillStyle = isSmith ? '#4f2f21' : '#3e2d52';
+          ctx.fillRect(0, 0, 256, 128);
+          ctx.fillStyle = isSmith ? 'rgba(255, 220, 170, 0.06)' : 'rgba(215, 195, 255, 0.06)';
+          for (let y = 12; y < 118; y += 22) ctx.fillRect(8, y, 240, 4);
+          ctx.strokeStyle = '#d4af5c';
+          ctx.lineWidth = 6;
+          ctx.strokeRect(8, 8, 240, 112);
+
+          ctx.save();
+          if (isSmith) {
+            ctx.fillStyle = '#d8e0e8';
+            ctx.fillRect(92, 42, 72, 14);
+            ctx.fillRect(108, 56, 40, 12);
+            ctx.fillStyle = '#e5bd5a';
+            ctx.beginPath();
+            ctx.moveTo(82, 42);
+            ctx.lineTo(94, 42);
+            ctx.lineTo(94, 53);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillRect(162, 42, 14, 10);
+          } else {
+            ctx.fillStyle = '#6fd48d';
+            ctx.beginPath();
+            ctx.arc(128, 54, 18, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#e8ecf0';
+            ctx.fillRect(122, 26, 12, 14);
+            ctx.strokeStyle = '#e5bd5a';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(128, 54, 18, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          ctx.font = 'bold 26px Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#f8e6b8';
+          ctx.fillText(isSmith ? 'PANDAI BESI' : 'ALKEMIS', 128, 96);
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.encoding = THREE.sRGBEncoding;
+          return tex;
+        },
+
+        createShopNPC(type) {
+          const isSmith = type === 'blacksmith';
+          const root = new THREE.Group();
+          const bodyPivot = new THREE.Group();
+          root.add(bodyPivot);
+
+          const skinMat = this.mat(isSmith ? 0xdca982 : 0xefd0b3);
+          const tunicMat = this.mat(isSmith ? 0xdfd3be : 0x3b6e58);
+          const apronMat = this.mat(isSmith ? 0x4f3524 : 0x61427d);
+          const trimMat = this.mat(0xd4aa4e, { roughness: 0.55, metalness: 0.25 });
+          const hairMat = this.mat(isSmith ? 0x3f291c : 0x523121);
+          const eyeMat = this.mat(0x1f1916);
+
+          const lower = this.makeMesh(new THREE.BoxGeometry(0.46, 0.78, 0.28), this.mat(isSmith ? 0x3c2f27 : 0x3d2a4f));
+          lower.position.y = 0.39;
+          bodyPivot.add(lower);
+
+          const torso = this.makeMesh(new THREE.BoxGeometry(0.56, 0.64, 0.34), tunicMat);
+          torso.position.y = 1.08;
+          const apron = this.makeMesh(new THREE.BoxGeometry(0.40, 0.66, 0.37), apronMat);
+          apron.position.set(0, 1.04, 0.01);
+          const sash = this.makeMesh(new THREE.BoxGeometry(0.60, 0.09, 0.38), trimMat);
+          sash.position.y = 0.80;
+          bodyPivot.add(torso, apron, sash);
+
+          const headGroup = new THREE.Group();
+          headGroup.position.y = 1.62;
+          const head = this.makeMesh(new THREE.BoxGeometry(0.40, 0.40, 0.38), skinMat);
+          const eyeL = this.makeMesh(new THREE.BoxGeometry(0.055, 0.055, 0.03), eyeMat, false, false);
+          eyeL.position.set(0.085, 0.02, 0.19);
+          const eyeR = eyeL.clone();
+          eyeR.position.x = -0.085;
+          headGroup.add(head, eyeL, eyeR);
+
+          if (isSmith) {
+            const beard = this.makeMesh(new THREE.BoxGeometry(0.36, 0.19, 0.12), hairMat);
+            beard.position.set(0, -0.14, 0.16);
+            const hairTop = this.makeMesh(new THREE.BoxGeometry(0.43, 0.14, 0.41), hairMat);
+            hairTop.position.set(0, 0.16, -0.01);
+            const band = this.makeMesh(new THREE.BoxGeometry(0.45, 0.07, 0.43), this.mat(0x9e3b2b));
+            band.position.y = 0.10;
+            headGroup.add(beard, hairTop, band);
+          } else {
+            const hairBack = this.makeMesh(new THREE.BoxGeometry(0.42, 0.28, 0.20), hairMat);
+            hairBack.position.set(0, 0.0, -0.12);
+            const brim = this.makeMesh(new THREE.CylinderGeometry(0.34, 0.36, 0.05, 8), apronMat);
+            brim.position.y = 0.20;
+            const hatRim = this.makeMesh(new THREE.CylinderGeometry(0.22, 0.24, 0.06, 8), trimMat);
+            hatRim.position.y = 0.24;
+            const hatTip = this.makeMesh(new THREE.ConeGeometry(0.21, 0.42, 8), apronMat);
+            hatTip.position.y = 0.46;
+            hatTip.rotation.z = -0.12;
+            headGroup.add(hairBack, brim, hatRim, hatTip);
+          }
+          bodyPivot.add(headGroup);
+
+          const leftArm = new THREE.Group();
+          leftArm.position.set(0.37, 1.32, 0);
+          const lSleeve = this.makeMesh(new THREE.BoxGeometry(0.16, 0.46, 0.16), tunicMat);
+          lSleeve.position.y = -0.23;
+          const lHand = this.makeMesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), skinMat);
+          lHand.position.y = -0.48;
+          leftArm.add(lSleeve, lHand);
+
+          const rightArm = new THREE.Group();
+          rightArm.position.set(-0.37, 1.32, 0);
+          const rSleeve = this.makeMesh(new THREE.BoxGeometry(0.16, 0.46, 0.16), tunicMat);
+          rSleeve.position.y = -0.23;
+          const rHand = this.makeMesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), skinMat);
+          rHand.position.y = -0.48;
+          rightArm.add(rSleeve, rHand);
+
+          if (isSmith) {
+            const hShaft = this.makeMesh(new THREE.CylinderGeometry(0.032, 0.035, 0.44, 6), this.mat(0x6b4728));
+            hShaft.position.set(0, -0.50, 0.16);
+            hShaft.rotation.x = Math.PI * 0.45;
+            const hHead = this.makeMesh(new THREE.BoxGeometry(0.14, 0.13, 0.24), this.mat(0x6e7882, { roughness: 0.45, metalness: 0.6 }));
+            hHead.position.set(0, -0.53, 0.36);
+            rightArm.add(hShaft, hHead);
+          } else {
+            const flask = this.makeMesh(new THREE.OctahedronGeometry(0.11, 0), this.mat(0x52c973, { roughness: 0.28, emissive: 0x1d7038, emissiveIntensity: 0.22 }), false, false);
+            flask.position.set(0, -0.48, 0.16);
+            const neck = this.makeMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.10, 6), this.mat(0xdce6ee, { roughness: 0.3 }), false, false);
+            neck.position.set(0, -0.37, 0.16);
+            rightArm.add(flask, neck);
+          }
+
+          bodyPivot.add(leftArm, rightArm);
+          return { root, bodyPivot, headGroup, leftArm, rightArm };
+        },
+
+        createShopHouse(type) {
+          const isSmith = type === 'blacksmith';
+          const group = new THREE.Group();
+
+          const wallMat = this.mat(isSmith ? 0xeadbc0 : 0xe9e1cf);
+          const interiorWallMat = this.mat(0x473425);
+          const stoneMat = this.mat(CONFIG.palette.castleStoneDark);
+          const timberMat = this.mat(CONFIG.palette.timber);
+          const timberDark = this.mat(CONFIG.palette.timberDark);
+          const roofMat = this.mat(isSmith ? CONFIG.palette.roofRed : 0x7b4e43);
+          const ridgeMat = this.mat(isSmith ? CONFIG.palette.roofDark : 0x5c362e);
+          const awningA = this.mat(isSmith ? 0xa63a2a : 0x5e3c7f);
+          const awningB = this.mat(0xe6d6b8);
+          const windowMat = this.mat(0x4f7196, { roughness: 0.42, emissive: 0x3b2d18, emissiveIntensity: 0.18 });
+          const animatedGlows = [];
+          const smokePuffs = [];
+
+          const width = 4.4;
+          const depth = 3.2;
+          const plinth = this.makeMesh(new THREE.BoxGeometry(width + 0.35, 1.15, depth + 0.35), stoneMat);
+          plinth.position.y = -0.325;
+          group.add(plinth);
+
+          const porchFloor = this.makeMesh(new THREE.BoxGeometry(width + 0.2, 0.28, 1.15), timberMat);
+          porchFloor.position.set(0, 0.11, depth * 0.5 + 0.5);
+          const stepStone = this.makeMesh(new THREE.BoxGeometry(2.6, 0.18, 0.52), this.mat(CONFIG.palette.castleStone));
+          stepStone.position.set(0, 0.04, depth * 0.5 + 1.18);
+          group.add(porchFloor, stepStone);
+
+          const groundH = 2.85;
+          const baseTop = 0.25;
+          const backHalf = this.makeMesh(new THREE.BoxGeometry(width, groundH, 1.9), wallMat);
+          backHalf.position.set(0, baseTop + groundH * 0.5, -0.65);
+          const sideWallL = this.makeMesh(new THREE.BoxGeometry(0.95, groundH, 1.3), wallMat);
+          sideWallL.position.set(-1.725, baseTop + groundH * 0.5, 0.95);
+          const sideWallR = sideWallL.clone();
+          sideWallR.position.x = 1.725;
+          const lintel = this.makeMesh(new THREE.BoxGeometry(2.55, 0.42, 1.3), wallMat);
+          lintel.position.set(0, baseTop + groundH - 0.21, 0.95);
+          const bayBackPanel = this.makeMesh(new THREE.BoxGeometry(2.52, groundH - 0.36, 0.10), interiorWallMat, false, true);
+          bayBackPanel.position.set(0, baseTop + (groundH - 0.36) * 0.5, 0.33);
+          group.add(backHalf, sideWallL, sideWallR, lintel, bayBackPanel);
+
+          const shelf = this.makeMesh(new THREE.BoxGeometry(1.9, 0.10, 0.26), timberDark);
+          shelf.position.set(0, 1.88, 0.48);
+          group.add(shelf);
+          if (isSmith) {
+            for (let i = -1; i <= 1; i++) {
+              const ingot = this.makeMesh(new THREE.BoxGeometry(0.28, 0.12, 0.16), this.mat(i === 0 ? 0xd9a846 : 0x9aa4ad, { metalness: 0.55, roughness: 0.45 }));
+              ingot.position.set(i * 0.52, 1.98, 0.48);
+              group.add(ingot);
+            }
+          } else {
+            const jarCols = [0xc94949, 0x4b8ec9, 0x56b86f, 0xd4a946];
+            jarCols.forEach((c, idx) => {
+              const jar = this.makeMesh(new THREE.CylinderGeometry(0.08, 0.10, 0.24, 6), this.mat(c, { roughness: 0.35 }), false, false);
+              jar.position.set(-0.62 + idx * 0.41, 2.04, 0.48);
+              group.add(jar);
+            });
+          }
+
+          const postGeom = new THREE.BoxGeometry(0.24, groundH + 0.05, 0.24);
+          for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+              const p = this.makeMesh(postGeom, timberMat);
+              p.position.set(sx * width * 0.5, baseTop + groundH * 0.5, sz * depth * 0.5);
+              group.add(p);
+            }
+          }
+          const bayPostL = this.makeMesh(postGeom, timberDark);
+          bayPostL.position.set(-1.25, baseTop + groundH * 0.5, 1.56);
+          const bayPostR = bayPostL.clone();
+          bayPostR.position.x = 1.25;
+          group.add(bayPostL, bayPostR);
+
+          const counter = this.makeMesh(new THREE.BoxGeometry(2.58, 0.84, 0.56), timberDark);
+          counter.position.set(0, baseTop + 0.42, 1.58);
+          const counterTop = this.makeMesh(new THREE.BoxGeometry(2.74, 0.11, 0.68), this.mat(0x9e7448));
+          counterTop.position.set(0, baseTop + 0.88, 1.58);
+          group.add(counter, counterTop);
+
+          const upperW = 4.76;
+          const upperD = 3.56;
+          const upperH = 1.35;
+          const upperBaseY = baseTop + groundH;
+          const upperFloor = this.makeMesh(new THREE.BoxGeometry(upperW, upperH, upperD), wallMat);
+          upperFloor.position.y = upperBaseY + upperH * 0.5;
+          const jettyBeam = this.makeMesh(new THREE.BoxGeometry(upperW + 0.14, 0.22, upperD + 0.14), timberMat);
+          jettyBeam.position.y = upperBaseY;
+          const eaveBeam = this.makeMesh(new THREE.BoxGeometry(upperW + 0.14, 0.18, upperD + 0.14), timberMat);
+          eaveBeam.position.y = upperBaseY + upperH;
+          group.add(jettyBeam, upperFloor, eaveBeam);
+
+          const uPostGeom = new THREE.BoxGeometry(0.22, upperH + 0.04, 0.22);
+          for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+              const up = this.makeMesh(uPostGeom, timberMat);
+              up.position.set(sx * upperW * 0.5, upperBaseY + upperH * 0.5, sz * upperD * 0.5);
+              group.add(up);
+            }
+          }
+          const uMidF = this.makeMesh(new THREE.BoxGeometry(0.18, upperH, 0.18), timberMat);
+          uMidF.position.set(-1.15, upperBaseY + upperH * 0.5, upperD * 0.5);
+          const uMidF2 = uMidF.clone();
+          uMidF2.position.x = 1.15;
+          group.add(uMidF, uMidF2);
+
+          const addWindow = (wx, wy, wz, rotY) => {
+            const wg = new THREE.Group();
+            wg.position.set(wx, wy, wz);
+            wg.rotation.y = rotY;
+            const frame = this.makeMesh(new THREE.BoxGeometry(0.92, 0.88, 0.14), timberDark);
+            const glass = this.makeMesh(new THREE.BoxGeometry(0.70, 0.66, 0.16), windowMat, false, false);
+            const bar = this.makeMesh(new THREE.BoxGeometry(0.08, 0.68, 0.18), timberDark, false, false);
+            const sill = this.makeMesh(new THREE.BoxGeometry(1.02, 0.10, 0.22), timberMat);
+            sill.position.y = -0.45;
+            wg.add(frame, glass, bar, sill);
+            group.add(wg);
+          };
+          addWindow(0, upperBaseY + 0.68, upperD * 0.5 + 0.02, 0);
+          addWindow(-width * 0.5 - 0.02, baseTop + 1.45, -0.55, -Math.PI * 0.5);
+          addWindow(width * 0.5 + 0.02, baseTop + 1.45, -0.55, Math.PI * 0.5);
+
+          const wallTopY = upperBaseY + upperH;
+          const roofHeight = 2.05;
+          const halfD = upperD * 0.5;
+          const slopeLen = Math.hypot(halfD, roofHeight) + 0.48;
+          const slopeAngle = Math.atan2(roofHeight, halfD);
+          const slabGeom = new THREE.BoxGeometry(upperW + 0.68, 0.22, slopeLen);
+
+          const slopeF = this.makeMesh(slabGeom, roofMat);
+          slopeF.position.set(0, wallTopY + roofHeight * 0.48, halfD * 0.52);
+          slopeF.rotation.x = slopeAngle;
+          const slopeB = this.makeMesh(slabGeom, roofMat);
+          slopeB.position.set(0, wallTopY + roofHeight * 0.48, -halfD * 0.52);
+          slopeB.rotation.x = -slopeAngle;
+          const ridge = this.makeMesh(new THREE.BoxGeometry(upperW + 0.74, 0.24, 0.28), ridgeMat);
+          ridge.position.y = wallTopY + roofHeight + 0.03;
+          group.add(slopeF, slopeB, ridge);
+
+          const gableShape = new THREE.Shape();
+          gableShape.moveTo(-halfD, 0);
+          gableShape.lineTo(halfD, 0);
+          gableShape.lineTo(0, roofHeight);
+          gableShape.closePath();
+          const gableGeom = new THREE.ExtrudeGeometry(gableShape, { depth: 0.24, bevelEnabled: false });
+          const gableL = this.makeMesh(gableGeom, wallMat);
+          gableL.rotation.y = Math.PI * 0.5;
+          gableL.position.set(-upperW * 0.5, wallTopY - 0.04, 0);
+          const gableR = gableL.clone();
+          gableR.position.x = upperW * 0.5 - 0.24;
+          group.add(gableL, gableR);
+
+          const chimX = isSmith ? -1.55 : 1.50;
+          const chimZ = -0.68;
+          const chimTopY = wallTopY + roofHeight + 0.85;
+          const chimney = this.makeMesh(new THREE.BoxGeometry(0.76, 2.55, 0.76), stoneMat);
+          chimney.position.set(chimX, chimTopY - 1.25, chimZ);
+          const chimCap = this.makeMesh(new THREE.BoxGeometry(0.96, 0.20, 0.96), this.mat(CONFIG.palette.castleStone));
+          chimCap.position.set(chimX, chimTopY, chimZ);
+          group.add(chimney, chimCap);
+
+          const smokeGeom = new THREE.IcosahedronGeometry(0.28, 0);
+          for (let i = 0; i < 4; i++) {
+            const sMat = new THREE.MeshStandardMaterial({
+              color: 0xe6e4de,
+              flatShading: true,
+              roughness: 1.0,
+              metalness: 0.0,
+              transparent: true,
+              opacity: 0.36,
+              depthWrite: false
+            });
+            const puff = new THREE.Mesh(smokeGeom, sMat);
+            puff.position.set(chimX, chimTopY + 0.25, chimZ);
+            group.add(puff);
+            smokePuffs.push({ mesh: puff, baseX: chimX, baseY: chimTopY + 0.28, baseZ: chimZ, phase: i * 0.25, speed: 0.24 });
+          }
+
+          const stripes = 6;
+          const awningW = 3.24;
+          const stripeW = awningW / stripes;
+          for (let i = 0; i < stripes; i++) {
+            const s = this.makeMesh(new THREE.BoxGeometry(stripeW + 0.01, 0.11, 1.24), i % 2 === 0 ? awningA : awningB);
+            s.position.set(-awningW * 0.5 + stripeW * (i + 0.5), 2.74, 2.08);
+            s.rotation.x = 0.28;
+            group.add(s);
+          }
+          const pPostGeom = new THREE.BoxGeometry(0.14, 2.38, 0.14);
+          const awPostL = this.makeMesh(pPostGeom, timberDark);
+          awPostL.position.set(-1.50, 1.42, 2.52);
+          const awPostR = awPostL.clone();
+          awPostR.position.x = 1.50;
+          group.add(awPostL, awPostR);
+
+          const signTex = this._createShopSignTexture(type);
+          const signArm = this.makeMesh(new THREE.BoxGeometry(0.12, 0.12, 0.55), timberDark);
+          signArm.position.set(0, 3.32, 2.02);
+          const signBoard = this.makeMesh(new THREE.BoxGeometry(1.42, 0.68, 0.09), timberDark);
+          signBoard.position.set(0, 3.16, 2.28);
+          const signFaceMat = new THREE.MeshBasicMaterial({ map: signTex });
+          const signFront = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.60), signFaceMat);
+          signFront.position.set(0, 3.16, 2.33);
+          const signBack = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.60), signFaceMat);
+          signBack.rotation.y = Math.PI;
+          signBack.position.set(0, 3.16, 2.23);
+          group.add(signArm, signBoard, signFront, signBack);
+
+          if (isSmith) {
+            const forge = this.makeMesh(new THREE.BoxGeometry(0.95, 0.96, 0.78), this.mat(0x635c57));
+            forge.position.set(-1.74, 0.72, 1.98);
+            const ember = this.makeMesh(new THREE.OctahedronGeometry(0.22, 0), this.mat(0xe06424, { emissive: 0xc9420e, emissiveIntensity: 0.36 }), false, false);
+            ember.position.set(-1.74, 1.24, 2.08);
+            ember.userData.animatedGlow = true;
+            animatedGlows.push(ember);
+            const stump = this.makeMesh(new THREE.CylinderGeometry(0.26, 0.30, 0.44, 7), timberDark);
+            stump.position.set(1.78, 0.47, 1.98);
+            const anvil = this.makeMesh(new THREE.BoxGeometry(0.56, 0.24, 0.28), this.mat(0x4b5258, { metalness: 0.55, roughness: 0.48 }));
+            anvil.position.set(1.78, 0.78, 1.98);
+            const displaySword = this.createWeaponMesh('knight_sword');
+            displaySword.scale.setScalar(0.46);
+            displaySword.rotation.z = Math.PI * 0.5;
+            displaySword.rotation.y = 0.25;
+            displaySword.position.set(0.66, 1.26, 1.56);
+            group.add(forge, ember, stump, anvil, displaySword);
+          } else {
+            const cauldron = this.makeMesh(new THREE.CylinderGeometry(0.42, 0.35, 0.58, 8), this.mat(0x2d2c30, { metalness: 0.45 }));
+            cauldron.position.set(1.78, 0.54, 1.98);
+            const brew = this.makeMesh(new THREE.CylinderGeometry(0.35, 0.35, 0.10, 8), this.mat(0x4ec96b, { emissive: 0x1d7533, emissiveIntensity: 0.32 }), false, false);
+            brew.position.set(1.78, 0.81, 1.98);
+            brew.userData.animatedGlow = true;
+            animatedGlows.push(brew);
+            const crate = this.makeMesh(new THREE.BoxGeometry(0.76, 0.54, 0.62), timberMat);
+            crate.position.set(-1.74, 0.52, 1.98);
+            const herb = this.makeMesh(new THREE.IcosahedronGeometry(0.24, 0), this.mat(0x4a8f3b), false, true);
+            herb.position.set(-1.74, 0.90, 1.98);
+            const bottleColors = [0xc94242, 0x3b86c9, 0xd4aa42];
+            bottleColors.forEach((c, idx) => {
+              const bottle = this.makeMesh(new THREE.OctahedronGeometry(0.11, 0), this.mat(c, { emissive: c, emissiveIntensity: 0.12, roughness: 0.3 }));
+              bottle.position.set(0.56 + idx * 0.28, 1.30, 1.56);
+              group.add(bottle);
+            });
+            group.add(cauldron, brew, crate, herb);
+          }
+
+          const marker = this.makeMesh(
+            new THREE.CylinderGeometry(0.22, 0.22, 0.07, 10),
+            this.mat(0xe0b648, { emissive: 0x8f6514, emissiveIntensity: 0.18, roughness: 0.38, metalness: 0.45 }),
+            false,
+            false
+          );
+          marker.rotation.x = Math.PI * 0.5;
+          marker.position.set(0, 3.84, 2.28);
+          marker.userData.bobbingMarker = true;
+          marker.userData.baseY = 3.84;
+          group.add(marker);
+
+          const npc = this.createShopNPC(type);
+          npc.root.position.set(0, baseTop, 0.92);
+          group.add(npc.root);
+
+          return { group, npc, smokePuffs, animatedGlows };
+        },
+
+        createHouse(width = 8.0, depth = 7.0, height = 5.0, roofColor = CONFIG.palette.roofRed) {
+          const group = new THREE.Group();
+          const wallMat = this.mat(CONFIG.palette.plasterCream);
+          const stoneMat = this.mat(CONFIG.palette.castleStoneDark);
+          const timberMat = this.mat(CONFIG.palette.timber);
+          const timberDark = this.mat(CONFIG.palette.timberDark);
+          const roofMat = this.mat(roofColor);
+          const ridgeMat = this.mat(CONFIG.palette.roofDark);
+          const winMat = this.mat(CONFIG.palette.windowBlue, { roughness: 0.38, emissive: 0x162b4a, emissiveIntensity: 0.18 });
+          const interiorMat = this.mat(0x9a8060);
+          const interiorDark = this.mat(0x49372a);
+          const rugMat = this.mat(0x8f3f35);
+          const metalMat = this.mat(0x353b43, { metalness: 0.62, roughness: 0.42 });
+          const bodyTop = 0.25;
+          const wallH = Math.max(2.6, height - bodyTop);
+          const halfW = width * 0.5, halfD = depth * 0.5;
+          const doorW = 1.55, doorH = 2.35, wallT = 0.34;
+
+          const plinth = this.makeMesh(new THREE.BoxGeometry(width + 0.3, 1.15, depth + 0.3), stoneMat);
+          plinth.position.y = -0.325;
+          group.add(plinth);
+
+          // Lantai interior yang dapat diinjak.
+          const floor = this.makeMesh(new THREE.BoxGeometry(width - 0.12, 0.16, depth - 0.12), interiorMat);
+          floor.position.set(0, 0.18, 0);
+          group.add(floor);
+          const rug = this.makeMesh(new THREE.BoxGeometry(width * 0.43, 0.035, depth * 0.34), rugMat);
+          rug.position.set(-width * 0.12, 0.285, -0.02);
+          group.add(rug);
+
+          // Empat dinding terpisah. Dinding depan menyisakan bukaan pintu.
+          const addWall = (w, h, d, x, y, z, material = wallMat) => {
+            const mesh = this.makeMesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.position.set(x, y, z);
+            group.add(mesh);
+            return mesh;
+          };
+          const wallY = bodyTop + wallH * 0.5;
+          const sideW = (width - doorW) * 0.5;
+          addWall(sideW, wallH, wallT, -(doorW + sideW) * 0.5, wallY, halfD, wallMat);
+          addWall(sideW, wallH, wallT,  (doorW + sideW) * 0.5, wallY, halfD, wallMat);
+          addWall(width, wallH, wallT, 0, wallY, -halfD, wallMat);
+          addWall(wallT, wallH, depth, -halfW, wallY, 0, wallMat);
+          addWall(wallT, wallH, depth, halfW, wallY, 0, wallMat);
+          // Ambang di atas pintu.
+          addWall(doorW + 0.12, wallH - doorH, wallT, 0, bodyTop + doorH + (wallH - doorH) * 0.5, halfD, wallMat);
+
+          const postGeom = new THREE.BoxGeometry(0.24, wallH + 0.08, 0.24);
+          for (const sx of [-1, 1]) {
+            for (const sz of [-1, 1]) {
+              const post = this.makeMesh(postGeom, timberMat);
+              post.position.set(sx * halfW, wallY, sz * halfD);
+              group.add(post);
+            }
+          }
+          const midBeam = this.makeMesh(new THREE.BoxGeometry(width + 0.22, 0.18, depth + 0.22), timberMat);
+          midBeam.position.y = bodyTop + wallH * 0.52;
+          const topBeam = this.makeMesh(new THREE.BoxGeometry(width + 0.24, 0.2, depth + 0.24), timberDark);
+          topBeam.position.y = bodyTop + wallH;
+          group.add(midBeam, topBeam);
+
+          // Pintu berengsel dengan pegangan, dapat diputar saat interaksi.
+          const jambL = this.makeMesh(new THREE.BoxGeometry(0.13, doorH + 0.12, 0.20), timberDark);
+          jambL.position.set(-doorW * 0.5 - 0.02, bodyTop + doorH * 0.5, halfD + 0.035);
+          const jambR = jambL.clone();
+          jambR.position.x = doorW * 0.5 + 0.02;
+          const lintel = this.makeMesh(new THREE.BoxGeometry(doorW + 0.16, 0.14, 0.20), timberDark);
+          lintel.position.set(0, bodyTop + doorH + 0.04, halfD + 0.035);
+          group.add(jambL, jambR, lintel);
+          const doorPivot = new THREE.Group();
+          doorPivot.position.set(-doorW * 0.5, bodyTop + 0.04, halfD + 0.13);
+          const door = this.makeMesh(new THREE.BoxGeometry(doorW - 0.12, doorH - 0.12, 0.12), this.mat(0x634124));
+          door.position.set((doorW - 0.12) * 0.5, (doorH - 0.12) * 0.5, 0);
+          const doorInset = this.makeMesh(new THREE.BoxGeometry(0.62, 1.20, 0.035), timberDark, false, false);
+          doorInset.position.set((doorW - 0.12) * 0.5, 0.94, 0.075);
+          const knob = this.makeMesh(new THREE.SphereGeometry(0.065, 8, 6), this.mat(CONFIG.palette.gold, { metalness: 0.7 }), false, false);
+          knob.position.set(doorW - 0.25, 0.94, 0.11);
+          doorPivot.add(door, doorInset, knob);
+          group.add(doorPivot);
+          const doorstep = this.makeMesh(new THREE.BoxGeometry(1.42, 0.18, 0.55), stoneMat);
+          doorstep.position.set(0, 0.14, halfD + 0.25);
+          group.add(doorstep);
+
+          const addWindow = (wx, wy, wz, rotY) => {
+            const wg = new THREE.Group();
+            wg.position.set(wx, wy, wz);
+            wg.rotation.y = rotY;
+            const frame = this.makeMesh(new THREE.BoxGeometry(0.86, 0.86, 0.14), timberDark);
+            const glass = this.makeMesh(new THREE.BoxGeometry(0.66, 0.66, 0.16), winMat, false, false);
+            const barV = this.makeMesh(new THREE.BoxGeometry(0.07, 0.68, 0.18), timberDark, false, false);
+            const barH = this.makeMesh(new THREE.BoxGeometry(0.68, 0.07, 0.18), timberDark, false, false);
+            const sill = this.makeMesh(new THREE.BoxGeometry(0.98, 0.1, 0.22), timberMat);
+            sill.position.y = -0.44;
+            wg.add(frame, glass, barV, barH, sill);
+            group.add(wg);
+          };
+          const winY = bodyTop + wallH * 0.66;
+          addWindow(-width * 0.28, winY, halfD + 0.02, 0);
+          addWindow(width * 0.28, winY, halfD + 0.02, 0);
+          addWindow(-width * 0.26, winY, -halfD - 0.02, Math.PI);
+          addWindow(width * 0.26, winY, -halfD - 0.02, Math.PI);
+          addWindow(-halfW - 0.02, bodyTop + wallH * 0.45, 0, -Math.PI * 0.5);
+          addWindow(halfW + 0.02, bodyTop + wallH * 0.45, 0, Math.PI * 0.5);
+
+          // Furnitur interior low-poly: meja, kursi, rak, tempat tidur, dan lampu.
+          const furniture = new THREE.Group();
+          const tableTop = this.makeMesh(new THREE.BoxGeometry(1.18, 0.14, 0.78), timberMat);
+          tableTop.position.set(-width * 0.22, 0.92, -depth * 0.18);
+          furniture.add(tableTop);
+          for (const sx of [-0.46, 0.46]) for (const sz of [-0.27, 0.27]) {
+            const leg = this.makeMesh(new THREE.BoxGeometry(0.10, 0.68, 0.10), timberDark);
+            leg.position.set(-width * 0.22 + sx, 0.53, -depth * 0.18 + sz);
+            furniture.add(leg);
+          }
+          const bedBase = this.makeMesh(new THREE.BoxGeometry(1.12, 0.42, 1.75), timberDark);
+          bedBase.position.set(width * 0.25, 0.49, -depth * 0.22);
+          const mattress = this.makeMesh(new THREE.BoxGeometry(1.05, 0.20, 1.65), this.mat(0xb8b0a0));
+          mattress.position.set(width * 0.25, 0.79, -depth * 0.22);
+          const pillow = this.makeMesh(new THREE.BoxGeometry(0.72, 0.14, 0.36), this.mat(0xe5dfd0));
+          pillow.position.set(width * 0.25, 0.91, -depth * 0.72);
+          furniture.add(bedBase, mattress, pillow);
+          const shelf = this.makeMesh(new THREE.BoxGeometry(0.32, 1.35, 1.05), timberDark);
+          shelf.position.set(-halfW + 0.38, 0.94, -depth * 0.20);
+          furniture.add(shelf);
+          for (let sy = 0.55; sy <= 1.35; sy += 0.4) {
+            const plank = this.makeMesh(new THREE.BoxGeometry(0.38, 0.07, 1.12), timberMat);
+            plank.position.set(-halfW + 0.38, sy, -depth * 0.20);
+            furniture.add(plank);
+          }
+          const fireplace = this.makeMesh(new THREE.BoxGeometry(0.95, 1.35, 0.30), stoneMat);
+          fireplace.position.set(0, 0.88, -halfD + 0.32);
+          const fireGlow = this.makeMesh(new THREE.OctahedronGeometry(0.22, 1), this.mat(0xff8a32, { emissive: 0xff4a12, emissiveIntensity: 0.8 }), false, false);
+          fireGlow.position.set(0, 0.70, -halfD + 0.52);
+          furniture.add(fireplace, fireGlow);
+          const ceilingLamp = this.makeMesh(new THREE.OctahedronGeometry(0.13, 1), this.mat(0xffd27a, { emissive: 0xffb347, emissiveIntensity: 0.9 }), false, false);
+          ceilingLamp.position.set(0, bodyTop + wallH - 0.32, 0);
+          furniture.add(ceilingLamp);
+          group.add(furniture);
+          const interiorLight = new THREE.PointLight(0xffc878, 1.15, Math.max(width, depth) * 1.65, 2);
+          interiorLight.position.set(0, bodyTop + wallH - 0.55, 0);
+          group.add(interiorLight);
+
+          const wallTopY = bodyTop + wallH;
+          const roofHeight = Math.max(1.85, depth * 0.46);
+          const slopeLen = Math.hypot(halfD, roofHeight) + 0.5;
+          const slopeAngle = Math.atan2(roofHeight, halfD);
+          const roofGroup = new THREE.Group();
+          const slabGeom = new THREE.BoxGeometry(width + 0.72, 0.22, slopeLen);
+          const slopeF = this.makeMesh(slabGeom, roofMat);
+          slopeF.position.set(0, wallTopY + roofHeight * 0.48, halfD * 0.52);
+          slopeF.rotation.x = slopeAngle;
+          const slopeB = this.makeMesh(slabGeom, roofMat);
+          slopeB.position.set(0, wallTopY + roofHeight * 0.48, -halfD * 0.52);
+          slopeB.rotation.x = -slopeAngle;
+          const ridge = this.makeMesh(new THREE.BoxGeometry(width + 0.78, 0.24, 0.28), ridgeMat);
+          ridge.position.y = wallTopY + roofHeight + 0.04;
+          roofGroup.add(slopeF, slopeB, ridge);
+
+          const gableShape = new THREE.Shape();
+          gableShape.moveTo(-halfD, 0);
+          gableShape.lineTo(halfD, 0);
+          gableShape.lineTo(0, roofHeight);
+          gableShape.closePath();
+          const gableGeom = new THREE.ExtrudeGeometry(gableShape, { depth: 0.24, bevelEnabled: false });
+          const gableL = this.makeMesh(gableGeom, wallMat);
+          gableL.rotation.y = Math.PI * 0.5;
+          gableL.position.set(-halfW, wallTopY - 0.04, 0);
+          const gableR = gableL.clone();
+          gableR.position.x = halfW - 0.24;
+          roofGroup.add(gableL, gableR);
+          const chimney = this.makeMesh(new THREE.BoxGeometry(0.68, 2.2, 0.68), stoneMat);
+          chimney.position.set(width * 0.28, wallTopY + roofHeight * 0.85, -depth * 0.2);
+          const chimCap = this.makeMesh(new THREE.BoxGeometry(0.86, 0.18, 0.86), this.mat(CONFIG.palette.castleStone));
+          chimCap.position.set(width * 0.28, wallTopY + roofHeight * 0.85 + 1.12, -depth * 0.2);
+          roofGroup.add(chimney, chimCap);
+          group.add(roofGroup);
+
+          group.userData.houseData = {
+            width, depth, wallH, bodyTop, doorPivot, roofGroup,
+            doorOpen: false,
+            wallColliders: [
+              { x: -(doorW + sideW) * 0.5, z: halfD, w: sideW, d: wallT },
+              { x:  (doorW + sideW) * 0.5, z: halfD, w: sideW, d: wallT },
+              { x: 0, z: -halfD, w: width, d: wallT },
+              { x: -halfW, z: 0, w: wallT, d: depth },
+              { x: halfW, z: 0, w: wallT, d: depth }
+            ],
+            doorCollider: { x: 0, z: halfD, w: doorW - 0.08, d: 0.20 },
+            obstacleRefs: []
+          };
+          return group;
+        },
+
+        createChapel() {
+          const group = this.createHouse(7.2, 5.2, 4.4, CONFIG.palette.roofRed);
+          const wallMat = this.mat(CONFIG.palette.plasterCream);
+          const spireMat = this.mat(CONFIG.palette.roofRed);
+          const goldMat = this.mat(CONFIG.palette.gold, { metalness: 0.7, roughness: 0.3 });
+
+          const tower = this.makeMesh(new THREE.BoxGeometry(3.2, 6.2, 3.2), wallMat);
+          tower.position.set(-2.4, 6.6, 0);
+          const trim = this.makeMesh(new THREE.BoxGeometry(3.55, 0.28, 3.55), this.mat(CONFIG.palette.castleStoneDark));
+          trim.position.set(-2.4, 9.75, 0);
+          const spire = this.makeMesh(new THREE.ConeGeometry(2.55, 5.4, 4), spireMat);
+          spire.position.set(-2.4, 12.55, 0);
+          spire.rotation.y = Math.PI * 0.25;
+          const crossV = this.makeMesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), goldMat);
+          crossV.position.set(-2.4, 15.6, 0);
+          const crossH = this.makeMesh(new THREE.BoxGeometry(0.56, 0.14, 0.14), goldMat);
+          crossH.position.set(-2.4, 15.72, 0);
+
+          group.add(tower, trim, spire, crossV, crossH);
+          return group;
+        },
+
+        createCastle() {
+          const group = new THREE.Group();
+          const stoneMat = this.mat(CONFIG.palette.castleStone, { roughness: 0.9 });
+          const stoneDarkMat = this.mat(CONFIG.palette.castleStoneDark, { roughness: 0.92 });
+          const roofRedMat = this.mat(CONFIG.palette.roofRed, { roughness: 0.78 });
+          const roofOrangeMat = this.mat(CONFIG.palette.roofOrange, { roughness: 0.78 });
+          const flagMat = this.mat(CONFIG.palette.castleFlag, { roughness: 0.72 });
+          const timberMat = this.mat(CONFIG.palette.timberDark);
+          const winMat = this.mat(CONFIG.palette.windowBlue, { roughness: 0.35, emissive: 0x162b4a, emissiveIntensity: 0.3 });
+
+          const flags = [];
+          const addTower = (tx, tz, radius, height, roofMat) => {
+            const tower = this.makeMesh(new THREE.CylinderGeometry(radius, radius * 1.08, height, 8), stoneMat);
+            tower.position.set(tx, height * 0.5, tz);
+            const rim = this.makeMesh(new THREE.CylinderGeometry(radius * 1.18, radius * 1.1, 0.75, 8), stoneDarkMat);
+            rim.position.set(tx, height + 0.25, tz);
+            const spire = this.makeMesh(new THREE.ConeGeometry(radius * 1.36, radius * 2.35, 8), roofMat);
+            spire.position.set(tx, height + 0.62 + radius * 1.15, tz);
+
+            const poleY = height + 0.62 + radius * 2.3;
+            const pole = this.makeMesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 5), timberMat, false, false);
+            pole.position.set(tx, poleY + 0.95, tz);
+            const flagPivot = new THREE.Group();
+            flagPivot.position.set(tx, poleY + 1.75, tz);
+            const cloth = this.makeMesh(new THREE.BoxGeometry(1.55, 0.65, 0.08), flagMat, false, false);
+            cloth.position.set(0.78, 0, 0);
+            flagPivot.add(cloth);
+            flags.push(flagPivot);
+
+            group.add(tower, rim, spire, pole, flagPivot);
+          };
+
+          const base = this.makeMesh(new THREE.BoxGeometry(20, 4.4, 15), stoneDarkMat);
+          base.position.set(0, -0.6, 0);
+          group.add(base);
+          const keep = this.makeMesh(new THREE.BoxGeometry(12.2, 9.2, 8.8), stoneMat);
+          keep.position.set(0, 6.2, -0.8);
+          group.add(keep);
+          const frontWall = this.makeMesh(new THREE.BoxGeometry(16.8, 5.2, 1.4), stoneMat);
+          frontWall.position.set(0, 3.8, 5.8);
+          group.add(frontWall);
+
+          for (let i = -7; i <= 7; i += 2) {
+            const merlon = this.makeMesh(new THREE.BoxGeometry(1.1, 0.95, 1.5), stoneDarkMat);
+            merlon.position.set(i, 6.85, 5.8);
+            group.add(merlon);
+          }
+
+          const gate = this.makeMesh(new THREE.BoxGeometry(3.2, 3.6, 0.45), timberMat);
+          gate.position.set(0, 3.0, 6.45);
+          group.add(gate);
+          for (let wx = -4; wx <= 4; wx += 2) {
+            const w = this.makeMesh(new THREE.BoxGeometry(0.65, 1.35, 0.25), winMat, false, false);
+            w.position.set(wx, 8.1, 3.62);
+            group.add(w);
+          }
+
+          addTower(-6.2, -3.4, 1.95, 13.8, roofRedMat);
+          addTower(6.2, -3.4, 1.95, 13.8, roofRedMat);
+          addTower(-5.8, 3.6, 1.85, 12.6, roofOrangeMat);
+          addTower(5.8, 3.6, 1.85, 12.6, roofOrangeMat);
+          addTower(-8.8, 5.8, 1.7, 7.6, stoneDarkMat);
+          addTower(8.8, 5.8, 1.7, 7.6, stoneDarkMat);
+
+          group.userData.flags = flags;
+          return group;
+        },
+
+        createWell() {
+          const group = new THREE.Group();
+          const stone = this.mat(CONFIG.palette.castleStoneDark);
+          const timber = this.mat(CONFIG.palette.timber);
+          const roof = this.mat(CONFIG.palette.roofOrange);
+          const wall = this.makeMesh(new THREE.CylinderGeometry(1.25, 1.32, 1.1, 8), stone);
+          wall.position.y = 0.55;
+
+          const waterMat = new THREE.ShaderMaterial({
+            uniforms: { uTime: SHADER_UNIFORMS.uTime },
+            vertexShader: `
+              uniform float uTime;
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                vec3 p = position;
+                float r = length(p.xz);
+                p.y += sin(r * 10.0 - uTime * 3.2) * 0.018;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform float uTime;
+              varying vec2 vUv;
+              void main() {
+                vec2 c = (vUv - 0.5) * 2.0;
+                float r = length(c);
+                float ripple = 0.5 + 0.5 * sin(r * 18.0 - uTime * 3.8);
+                float caustic = sin(c.x * 11.0 + uTime * 1.8) * sin(c.y * 11.0 - uTime * 1.5);
+                caustic = smoothstep(0.45, 0.92, caustic);
+                vec3 deepCol = vec3(0.08, 0.36, 0.58);
+                vec3 shallowCol = vec3(0.24, 0.66, 0.88);
+                vec3 col = mix(shallowCol, deepCol, smoothstep(0.1, 0.95, r));
+                col += vec3(0.45, 0.72, 0.92) * (caustic * 0.38 + ripple * 0.14);
+                gl_FragColor = vec4(col, 1.0);
+              }
+            `,
+            side: THREE.FrontSide
+          });
+          const water = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.14, 16), waterMat);
+          water.position.y = 0.95;
+          const postL = this.makeMesh(new THREE.BoxGeometry(0.18, 2.4, 0.18), timber);
+          postL.position.set(1.1, 1.8, 0);
+          const postR = postL.clone();
+          postR.position.x = -1.1;
+          const roofCone = this.makeMesh(new THREE.ConeGeometry(1.95, 1.25, 4), roof);
+          roofCone.rotation.y = Math.PI * 0.25;
+          roofCone.position.y = 3.3;
+          group.add(wall, water, postL, postR, roofCone);
+          return group;
+        },
+
+        createLamppost() {
+          const group = new THREE.Group();
+          const wood = this.mat(CONFIG.palette.timber);
+          const post = this.makeMesh(new THREE.BoxGeometry(0.18, 3.4, 0.18), wood);
+          post.position.y = 1.7;
+          const arm = this.makeMesh(new THREE.BoxGeometry(0.95, 0.14, 0.14), wood);
+          arm.position.set(0.4, 3.25, 0);
+          const lantern = this.makeMesh(new THREE.OctahedronGeometry(0.22, 0), this.mat(0xf2c96b, { emissive: 0xd48e22, emissiveIntensity: 0.32 }), false, false);
+          lantern.position.set(0.78, 2.95, 0);
+          group.add(post, arm, lantern);
+          return group;
+        },
+
+        createFenceSegment(length = 4.0) {
+          const group = new THREE.Group();
+          const wood = this.mat(0x9a734f);
+          const postL = this.makeMesh(new THREE.BoxGeometry(0.22, 1.2, 0.22), wood);
+          postL.position.set(-length * 0.5, 0.55, 0);
+          const postR = postL.clone();
+          postR.position.x = length * 0.5;
+          const railTop = this.makeMesh(new THREE.BoxGeometry(length + 0.1, 0.14, 0.12), wood);
+          railTop.position.set(0, 0.88, 0);
+          railTop.rotation.z = 0.03;
+          const railBot = this.makeMesh(new THREE.BoxGeometry(length + 0.1, 0.14, 0.12), wood);
+          railBot.position.set(0, 0.44, 0);
+          railBot.rotation.z = -0.025;
+          group.add(postL, postR, railTop, railBot);
+          return group;
+        },
+
+        disposeAllCachedMaterials() {
+          this._matCache.forEach((m) => m.dispose());
+          this._matCache.clear();
+          if (this._contactShadowGeom) {
+            this._contactShadowGeom.dispose();
+            this._contactShadowGeom = null;
+          }
+          if (this._contactShadowMat) {
+            this._contactShadowMat.dispose();
+            this._contactShadowMat = null;
+          }
+        }
+      };
+

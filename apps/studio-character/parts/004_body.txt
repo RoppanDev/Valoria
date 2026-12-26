@@ -1,0 +1,443 @@
+<body>
+  <!-- =====================================================================
+       APP SHELL (4 ZONA ALA VALORIA MAP STUDIO)
+       ===================================================================== -->
+  <div id="app-shell">
+    <!-- ZONE 1: HEADER TIPIS -->
+    <header id="top-header"
+      class="flex items-center gap-2 px-2.5 border-b border-[var(--border)] bg-[var(--bg-panel)] select-none z-30">
+      <!-- Brand Crest SVG -->
+      <div class="flex items-center gap-2 shrink-0 pr-1">
+        <div
+          class="w-7 h-7 rounded-lg bg-gradient-to-br from-sky-500/30 to-indigo-500/30 border border-sky-400/40 flex items-center justify-center shadow-inner">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L4 6v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V6l-8-4z" />
+            <path d="M12 7v10M8.5 11.5L12 8l3.5 3.5" />
+          </svg>
+        </div>
+        <div class="leading-tight hide-sm">
+          <div class="text-[12px] font-bold tracking-tight text-slate-100 flex items-center gap-1.5">
+            Valoria <span class="text-sky-400">Character</span>
+          </div>
+          <div class="text-[9px] font-medium text-slate-400 tracking-wider uppercase -mt-0.5 flex items-center gap-1.5">
+            <span>Studio Pro</span>
+            <span id="save-dot" class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"
+              title="Status simpan"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="h-5 w-px bg-[var(--border)] hide-sm"></div>
+
+      <!-- File actions -->
+      <div class="flex items-center gap-1 shrink-0">
+        <label class="st-btn xs cursor-pointer" title="Buka file karakter .json (Ctrl+O)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+          <span class="hide-sm">Buka</span>
+          <input id="open-json" type="file" accept=".json" hidden>
+        </label>
+        <button id="btn-save-local" class="st-btn xs hide-sm" title="Simpan ke Browser (Ctrl+S)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" />
+            <path d="M17 21v-8H7v8M7 3v5h8" />
+          </svg>
+          Simpan
+        </button>
+      </div>
+
+      <!-- Center Mode Switcher Pill (Ala Map Studio: Layout / Kode & Tekstur / Animasi) -->
+      <div
+        class="mx-auto flex items-center p-0.5 rounded-xl bg-[#080c14] border border-[var(--border)] gap-0.5 shrink-0">
+        <button data-studio-mode="layout" class="st-btn xs border-transparent rounded-lg mode-btn active">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+          </svg>
+          <span>Layout</span>
+        </button>
+        <button data-studio-mode="asset" class="st-btn xs border-transparent rounded-lg mode-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M16 18l6-6-6-6M8 6l-6 6 6 6" />
+          </svg>
+          <span>Kode & Tekstur</span>
+        </button>
+        <button data-studio-mode="anim" class="st-btn xs border-transparent rounded-lg mode-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <span>Animasi</span>
+        </button>
+      </div>
+
+      <!-- Right actions -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-undo" class="st-btn icon xs" title="Undo (Ctrl+Z)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 14L4 9l5-5" />
+            <path d="M20 20v-7a4 4 0 00-4-4H4" />
+          </svg>
+        </button>
+        <button id="btn-redo" class="st-btn icon xs" title="Redo (Ctrl+Y)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 14l5-5-5-5" />
+            <path d="M4 20v-7a4 4 0 014-4h12" />
+          </svg>
+        </button>
+        <button id="btn-focus" class="st-btn xs amber" title="Focus Mode: Kode & Tekstur Fullscreen (F9)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3" />
+          </svg>
+          <span class="hide-sm">Focus</span>
+        </button>
+        <button id="btn-export-html" class="st-btn xs hide-sm" title="Export Preview Viewer Standalone (.html)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+          </svg>
+          HTML
+        </button>
+        <button id="btn-save-json" class="st-btn xs emerald" title="Export ke Game (.json, Ctrl+E)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Export</span>
+        </button>
+        <button id="btn-help" class="st-btn icon xs" title="Bantuan & Pintasan (?)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3M12 17h.01" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ZONE 2: VERTICAL TOOL RAIL -->
+    <nav id="tool-rail"
+      class="flex flex-col items-center py-2 gap-1 bg-[var(--bg-panel)] border-r border-[var(--border)] select-none z-20 overflow-y-auto">
+      <button data-gz="select" class="rail-btn" title="Orbit Kamera / Sembunyikan Gizmo (Q)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" />
+        </svg>
+      </button>
+      <button data-gz="translate" class="rail-btn active" title="Geser Part (G)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
+        </svg>
+      </button>
+      <button data-gz="rotate" class="rail-btn" title="Putar Part (R)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12a9 9 0 11-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+      </button>
+      <button data-gz="scale" class="rail-btn" title="Skala Part (S)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="15 3 21 3 21 9" />
+          <polyline points="9 21 3 21 3 15" />
+          <line x1="21" y1="3" x2="14" y2="10" />
+          <line x1="3" y1="21" x2="10" y2="14" />
+        </svg>
+      </button>
+
+      <div class="w-5 h-px bg-[var(--border)] my-1"></div>
+
+      <button id="rail-toggle-left" class="rail-btn active" title="Tampil/Sembunyi Asset Library (Ctrl+B)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <line x1="9" y1="3" x2="9" y2="21" />
+        </svg>
+      </button>
+      <button id="rail-toggle-right" class="rail-btn active" title="Tampil/Sembunyi Inspector (Ctrl+I)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <line x1="15" y1="3" x2="15" y2="21" />
+        </svg>
+      </button>
+      <button id="rail-toggle-bottom" class="rail-btn active" title="Tampil/Sembunyi Timeline Animasi (Ctrl+J)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <line x1="3" y1="15" x2="21" y2="15" />
+        </svg>
+      </button>
+
+      <div class="w-5 h-px bg-[var(--border)] my-1"></div>
+
+      <button id="rail-add-model" class="rail-btn" title="Duplikat / Tambah Model Custom (Ctrl+D)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="9" y="9" width="13" height="13" rx="2" />
+          <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+        </svg>
+      </button>
+      <button id="rail-reset-tf" class="rail-btn" title="Reset Transform Part Aktif">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      </button>
+      <button id="rail-del-model" class="rail-btn hover:!text-rose-400" title="Hapus Model Custom (Del)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6m5 0V4a1 1 0 011-1h2a1 1 0 011 1v2" />
+        </svg>
+      </button>
+
+      <div class="w-5 h-px bg-[var(--border)] my-1"></div>
+
+      <button id="rail-toggle-dummy" class="rail-btn" title="Toggle Musuh / Dummy Uji Serang & Block">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="7" r="4" />
+          <path d="M5.5 21a6.5 6.5 0 0113 0" />
+        </svg>
+      </button>
+      <button id="rail-focus-cam" class="rail-btn" title="Fokus Kamera ke Part Aktif (F)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2" />
+        </svg>
+      </button>
+      <button id="rail-tex-quick" class="rail-btn" title="Import Tekstur Cepat ke Item Aktif">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="18" height="18" rx="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <path d="M21 15l-5-5L5 21" />
+        </svg>
+      </button>
+    </nav>
+
+    <!-- ZONE 3: LEFT CONTEXTUAL DRAWER (ASSET LIBRARY / TEXTURE LIBRARY / PRESETS) -->
+    <aside id="left-drawer" class="flex flex-col bg-[var(--bg-panel)] border-r border-[var(--border)] min-h-0 z-20">
+      <div class="flex items-center justify-between px-3 py-2 border-b border-[var(--border)] shrink-0">
+        <span id="left-title" class="text-[10px] font-bold tracking-[0.12em] uppercase text-slate-300">Asset Library
+          3D</span>
+        <span id="left-count" class="badge badge-cyan">0 item</span>
+      </div>
+      <!-- Sub-tab switcher -->
+      <div class="grid grid-cols-3 gap-1 p-1.5 border-b border-[var(--border)] bg-[#0b101b] shrink-0">
+        <button data-ltab="assets" class="st-btn xs ltab-btn active">Aset 3D</button>
+        <button data-ltab="textures" class="st-btn xs ltab-btn">Tekstur</button>
+        <button data-ltab="presets" class="st-btn xs ltab-btn">Preset</button>
+      </div>
+      <!-- Dynamic drawer body -->
+      <div id="left-body" class="flex-1 overflow-y-auto p-2.5 space-y-2.5 min-h-0"></div>
+    </aside>
+
+    <!-- FOCUS MODE LEFT PANEL (Fullscreen Asset Code & Texture Studio) -->
+    <aside id="focus-panel" class="flex-col bg-[var(--bg-panel)] border-r border-[var(--border)] min-h-0 z-30">
+      <div
+        class="flex items-center justify-between px-3 py-2.5 border-b border-[var(--border)] bg-[#0b101b] shrink-0 gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-100 truncate">Focus • Kode & Tekstur
+            Studio</span>
+        </div>
+        <button id="btn-exit-focus" class="st-btn xs">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 14h6v6m10-10h-6V4m0 6l7-7M3 21l7-7" />
+          </svg>
+          Keluar Focus
+        </button>
+      </div>
+      <div
+        class="flex items-center gap-1.5 px-2.5 py-2 border-b border-[var(--border)] bg-[var(--bg-panel-2)] shrink-0">
+        <select id="focus-target" class="st-select flex-1 min-w-0"></select>
+        <select id="focus-mode" class="st-select w-[112px]">
+          <option value="model">Kode + Tekstur</option>
+          <option value="anim">Kode Animasi</option>
+        </select>
+      </div>
+      <div id="focus-body" class="flex-1 overflow-y-auto p-3 space-y-3 min-h-0"></div>
+    </aside>
+
+    <!-- ZONE 4: MAIN 3D VIEWPORT -->
+    <main id="viewport-wrap">
+      <!-- Floating Top-Left HUD Badge -->
+      <div class="absolute top-2.5 left-2.5 z-10 flex flex-wrap items-center gap-1.5 pointer-events-none">
+        <div class="glass-bar rounded-xl px-2.5 py-1.5 flex items-center gap-2 pointer-events-auto">
+          <span id="hud-mode-dot" class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></span>
+          <span id="hud-active-label" class="text-[11px] font-semibold text-slate-100">weapon › unarmed</span>
+          <span class="text-slate-600">|</span>
+          <span id="hud-tris" class="text-[10px] mono tabular text-sky-300">0Δ</span>
+        </div>
+      </div>
+
+      <!-- Floating Top-Right Viewport Tools -->
+      <div class="absolute top-2.5 right-2.5 z-10 flex flex-col items-end gap-1.5">
+        <div class="glass-bar rounded-xl p-1 flex items-center gap-1">
+          <select id="vp-theme"
+            class="st-select !py-1 !px-2 !text-[10px] !bg-transparent !border-transparent cursor-pointer"
+            title="Tema Latar & Pencahayaan">
+            <option value="blueprint">Blueprint</option>
+            <option value="studio">Studio</option>
+            <option value="sunset">Sunset</option>
+            <option value="bright">Terang</option>
+          </select>
+          <div class="w-px h-4 bg-[var(--border)]"></div>
+          <button id="vp-wire" class="st-btn ghost xs" title="Toggle Wireframe">Wire</button>
+          <button id="vp-floor" class="st-btn ghost xs active" title="Toggle Lantai Blueprint">Grid</button>
+          <button id="vp-dummy" class="st-btn ghost xs" title="Toggle Dummy Musuh">Musuh</button>
+        </div>
+        <div class="glass-bar rounded-xl p-1 hidden sm:flex items-center gap-0.5">
+          <button data-cam="front" class="st-btn ghost xs" title="Tampak Depan">Depan</button>
+          <button data-cam="back" class="st-btn ghost xs" title="Tampak Belakang">Blk</button>
+          <button data-cam="side" class="st-btn ghost xs" title="Tampak Samping">Smp</button>
+          <button data-cam="top" class="st-btn ghost xs" title="Tampak Atas">Atas</button>
+          <button data-cam="reset" class="st-btn ghost xs" title="Reset Kamera (F)">⟲</button>
+        </div>
+      </div>
+
+      <!-- Floating Bottom Contextual Quick Action Bar (Ala Valoria Map Studio) -->
+      <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 max-w-[calc(100%-16px)]">
+        <div class="glass-bar rounded-2xl px-1.5 py-1 flex items-center gap-0.5 overflow-x-auto">
+          <button data-qa="texture" class="st-btn ghost xs !text-sky-300" title="Import / Edit Tekstur item ini">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <path d="M21 15l-5-5L5 21" />
+            </svg>
+            Tekstur
+          </button>
+          <button data-qa="code" class="st-btn ghost xs !text-amber-300" title="Edit Kode bentuk & JSON item">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M16 18l6-6-6-6M8 6l-6 6 6 6" />
+            </svg>
+            Kode
+          </button>
+          <button data-qa="anim" class="st-btn ghost xs !text-emerald-300" title="Edit Kode Animasi">Animasi</button>
+          <div class="w-px h-4 bg-[var(--border)] mx-0.5 shrink-0"></div>
+          <button data-qa="translate" class="st-btn ghost xs">Geser</button>
+          <button data-qa="rotate" class="st-btn ghost xs">Putar</button>
+          <button data-qa="scale" class="st-btn ghost xs">Skala</button>
+          <button data-qa="reset" class="st-btn ghost xs">Reset</button>
+          <button data-qa="dup" class="st-btn ghost xs hide-sm">Duplikat</button>
+          <button data-qa="focus" class="st-btn ghost xs hide-sm">Fokus</button>
+          <button data-qa="del" class="st-btn ghost xs hover:!text-rose-400 hide-sm">Hapus</button>
+        </div>
+      </div>
+
+      <!-- Subtle Drag & Drop Texture Overlay hint -->
+      <div id="vp-drop-hint"
+        class="hidden absolute inset-3 z-20 rounded-2xl border-2 border-dashed border-sky-400 bg-sky-950/70 backdrop-blur-sm flex-col items-center justify-center gap-2 pointer-events-none">
+        <div class="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+            <polyline points="17 8 12 3 7 8" />
+            <line x1="12" y1="3" x2="12" y2="15" />
+          </svg>
+        </div>
+        <div class="text-sm font-bold text-sky-100">Lepaskan gambar untuk impor tekstur langsung</div>
+        <div id="vp-drop-target-text" class="text-[11px] text-sky-300">Akan diterapkan ke item yang sedang dipilih</div>
+      </div>
+    </main>
+
+    <!-- BOTTOM DOCKED ANIMATION TIMELINE -->
+    <footer id="bottom-drawer"
+      class="bg-[var(--bg-panel)] border-t border-[var(--border)] flex flex-col justify-between px-3 py-2 gap-1.5 z-20 overflow-hidden">
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5" id="anim-clips"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-[auto_1fr_auto] items-center gap-2.5">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-play-toggle" class="st-btn xs primary min-w-[68px]">▶ Play</button>
+          <button id="btn-stop" class="st-btn xs danger">■ Stop</button>
+          <label
+            class="flex items-center gap-1.5 text-[10px] text-slate-300 ml-1 cursor-pointer select-none whitespace-nowrap">
+            <input id="chk-target" type="checkbox" class="accent-sky-400 rounded">
+            <span>Musuh (Hit/Block)</span>
+          </label>
+        </div>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[10px] text-slate-400 shrink-0 mono tabular w-16" id="time-label">t 0.00s</span>
+          <input id="time-slider" type="range" min="0" max="4" step="0.01" value="0" class="st-range">
+        </div>
+        <div class="hidden sm:flex items-center gap-2 w-40">
+          <span class="text-[10px] text-slate-400 shrink-0">Speed</span>
+          <input id="spd-slider" type="range" min="0.1" max="3" step="0.05" value="1" class="st-range">
+          <span id="spd-label" class="text-[10px] mono tabular text-slate-300 w-7 text-right">1.0x</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- ZONE 5: RIGHT DRAWER (OUTLINER + INSPECTOR TABS) -->
+    <aside id="right-drawer" class="flex flex-col bg-[var(--bg-panel)] border-l border-[var(--border)] min-h-0 z-20">
+      <!-- Collapsible Outliner -->
+      <section id="outliner-section" class="flex flex-col shrink-0 border-b border-[var(--border)]"
+        style="height: var(--outliner-h);">
+        <div
+          class="flex items-center justify-between px-3 py-1.5 bg-[#0b101b] border-b border-[var(--border)] shrink-0">
+          <button id="btn-outliner-fold"
+            class="flex items-center gap-1.5 text-[10px] font-bold tracking-[0.12em] uppercase text-slate-300 hover:text-white">
+            <span id="outliner-caret" class="text-slate-500">▾</span>
+            Outliner Part
+          </button>
+          <span id="outliner-badge" class="text-[9px] text-slate-400 mono">13 node</span>
+        </div>
+        <div id="outliner-list" class="flex-1 overflow-y-auto p-1.5 space-y-0.5 min-h-0"></div>
+      </section>
+
+      <!-- Outliner/Inspector horizontal resizer -->
+      <div id="rz-outliner"></div>
+
+      <!-- Inspector Tab Strip -->
+      <div id="insp-tabs" class="grid grid-cols-6 gap-0.5 p-1.5 bg-[#0b101b] border-b border-[var(--border)] shrink-0">
+        <button data-tab="Objek" class="st-btn xs !px-1 !text-[10px] itab-btn active">Objek</button>
+        <button data-tab="Kode" class="st-btn xs !px-1 !text-[10px] itab-btn">&lt;/&gt;</button>
+        <button data-tab="Animasi" class="st-btn xs !px-1 !text-[10px] itab-btn">Anim</button>
+        <button data-tab="Efek" class="st-btn xs !px-1 !text-[10px] itab-btn">Efek</button>
+        <button data-tab="Enchant" class="st-btn xs !px-1 !text-[10px] itab-btn">Aura</button>
+        <button data-tab="Tubuh" class="st-btn xs !px-1 !text-[10px] itab-btn">Tubuh</button>
+        <button data-tab="Rig" class="st-btn xs !px-1 !text-[10px] itab-btn">Rig &amp; Anim</button>
+      </div>
+
+      <!-- Selected item banner -->
+      <div
+        class="flex items-center justify-between px-3 py-1.5 bg-[var(--bg-panel-2)] border-b border-[var(--border)] shrink-0">
+        <div class="min-w-0">
+          <div id="insp-title" class="text-[11px] font-bold text-sky-300 truncate">weapon › unarmed</div>
+          <div id="insp-subtitle" class="text-[9px] text-slate-400 truncate">Part aktif: weapon • Mode: absolute</div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0" id="insp-header-badges"></div>
+      </div>
+
+      <!-- Inspector body -->
+      <div id="inspector-body" class="flex-1 overflow-y-auto p-2.5 space-y-2.5 min-h-0"></div>
+    </aside>
+  </div>
+
+  <!-- Split Pane Resizers -->
+  <div class="resizer" id="rz-left"></div>
+  <div class="resizer" id="rz-right"></div>
+  <div class="resizer" id="rz-bottom"></div>
+  <div class="resizer" id="rz-focus"></div>
+
+  <!-- Toast Stack -->
+  <div id="toast-root"
+    class="fixed top-14 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-1.5 pointer-events-none"></div>
+
+  <!-- Custom Modal Overlay (Pengganti alert/confirm/prompt) -->
+  <div id="modal-root"
+    class="hidden fixed inset-0 z-[120] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="modal-card"
+      class="w-full max-w-md rounded-2xl bg-[var(--bg-panel)] border border-[var(--border-strong)] shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[#0b101b]">
+        <h3 id="modal-title" class="text-sm font-bold text-slate-100">Info</h3>
+        <button id="modal-close" class="st-btn ghost icon xs">✕</button>
+      </div>
+      <div id="modal-body" class="p-4 text-[12px] text-slate-300 space-y-3 max-h-[68vh] overflow-y-auto"></div>
+      <div id="modal-footer"
+        class="flex items-center justify-end gap-2 px-4 py-3 border-t border-[var(--border)] bg-[#0b101b]"></div>
+    </div>
+  </div>
+
+  <!-- Hidden file picker for quick texture upload -->
+  <input id="hidden-tex-file" type="file" accept="image/png,image/jpeg,image/webp,image/*" hidden>
+  <input id="hidden-sfx-file" type="file" accept="audio/*" hidden>
+
+  <!-- =====================================================================
+       DATA PAKET KARAKTER VALORIA (#pkg JSON UTUH 100%)
+       ===================================================================== -->

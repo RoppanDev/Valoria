@@ -1,0 +1,150 @@
+
+  <!-- =====================================================================
+       ENGINE STUDIO UTAMA
+       ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. HELPER DOM, TOAST & CUSTOM MODAL (TANPA alert/confirm/prompt!)
+    // =========================================================================
+    const $ = (s, root = document) => root.querySelector(s);
+    const $$ = (s, root = document) => Array.from(root.querySelectorAll(s));
+    const el = (tag, props = {}, ...children) => {
+      const node = document.createElement(tag);
+      for (const [k, v] of Object.entries(props || {})) {
+        if (k === 'style' && typeof v === 'object') Object.assign(node.style, v);
+        else if (k === 'dataset' && typeof v === 'object') Object.assign(node.dataset, v);
+        else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+        else if (v !== undefined && v !== null) node[k] = v;
+      }
+      for (const c of children) {
+        if (c === null || c === undefined || c === false) continue;
+        node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+      }
+      return node;
+    };
+
+    function toast(msg, kind = 'info', ms = 2400) {
+      const root = $('#toast-root');
+      const colors = {
+        info: 'border-sky-400/50 bg-slate-900/95 text-sky-100',
+        ok: 'border-emerald-400/50 bg-slate-900/95 text-emerald-100',
+        warn: 'border-amber-400/50 bg-slate-900/95 text-amber-100',
+        err: 'border-rose-400/60 bg-slate-900/95 text-rose-100'
+      };
+      const dot = { info: 'bg-sky-400', ok: 'bg-emerald-400', warn: 'bg-amber-400', err: 'bg-rose-400' };
+      const tEl = el('div', {
+        className: `toast-anim px-3 py-1.5 rounded-xl border shadow-xl text-[11px] font-medium flex items-center gap-2 backdrop-blur-md ${colors[kind] || colors.info}`
+      },
+        el('span', { className: `w-2 h-2 rounded-full ${dot[kind] || dot.info}` }),
+        el('span', { textContent: msg })
+      );
+      root.append(tEl);
+      setTimeout(() => {
+        tEl.style.transition = 'opacity 0.25s, transform 0.25s';
+        tEl.style.opacity = '0';
+        tEl.style.transform = 'translateY(-6px)';
+        setTimeout(() => tEl.remove(), 260);
+      }, ms);
+    }
+
+    function openModal({ title, content, buttons = [] }) {
+      return new Promise((resolve) => {
+        const root = $('#modal-root');
+        const body = $('#modal-body');
+        const foot = $('#modal-footer');
+        $('#modal-title').textContent = title;
+        body.innerHTML = '';
+        foot.innerHTML = '';
+        if (typeof content === 'string') body.innerHTML = content;
+        else if (content instanceof Node) body.append(content);
+        const close = (val) => {
+          root.classList.add('hidden');
+          document.removeEventListener('keydown', onKey);
+          resolve(val);
+        };
+        const onKey = (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); close(null); return; }
+          if (e.key !== 'Enter' || e.defaultPrevented || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || foot.contains(e.target)) return;
+          e.preventDefault();
+          if (foot.lastElementChild) foot.lastElementChild.click(); // tombol utama
+        };
+        document.addEventListener('keydown', onKey);
+        $('#modal-close').onclick = () => close(null);
+        root.onclick = (e) => { if (e.target === root) close(null); };
+        buttons.forEach((b) => {
+          foot.append(el('button', {
+            className: `st-btn ${b.cls || ''}`,
+            textContent: b.label,
+            onclick: () => close(typeof b.value === 'function' ? b.value() : b.value)
+          }));
+        });
+        root.classList.remove('hidden');
+        // Fokus ke tombol utama supaya Enter langsung = OK
+        if (!body.querySelector('input, textarea, select') && foot.lastElementChild) foot.lastElementChild.focus();
+      });
+    }
+
+    const modalConfirm = (title, msg, okLabel = 'Ya, Lanjutkan', danger = false) =>
+      openModal({
+        title,
+        content: el('p', { className: 'text-slate-300 leading-relaxed', textContent: msg }),
+        buttons: [
+          { label: 'Batal (Esc)', value: false },
+          { label: `${okLabel} (Enter)`, cls: danger ? 'danger' : 'primary', value: true }
+        ]
+      });
+
+    function modalPrompt(title, label, defaultValue = '', placeholder = '') {
+      const inp = el('input', {
+        type: 'text',
+        className: 'st-input w-full !py-2 !text-[12px]',
+        value: defaultValue,
+        placeholder
+      });
+      const wrap = el('div', { className: 'space-y-2' },
+        el('label', { className: 'block text-[11px] font-medium text-slate-300', textContent: label }),
+        inp
+      );
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+      inp.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        e.preventDefault();
+        const ok = $('#modal-footer').lastElementChild;
+        if (ok) ok.click();
+      });
+      return openModal({
+        title,
+        content: wrap,
+        buttons: [
+          { label: 'Batal', value: null },
+          { label: 'OK', cls: 'primary', value: () => inp.value.trim() }
+        ]
+      });
+    }
+
+    function copyTextSafe(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast('Disalin ke clipboard!', 'ok', 1600);
+      } catch (e) {
+        toast('Gagal menyalin teks', 'err');
+      }
+    }
+
+    function hexStr(v) {
+      if (typeof v === 'string') {
+        if (/^#[0-9a-f]{6}$/i.test(v)) return v;
+        if (/^#[0-9a-f]{3}$/i.test(v)) return '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+      }
+      return '#' + ((+v || 0) & 0xffffff).toString(16).padStart(6, '0');
+    }
+
+    const uid = (p = 'id') => `${p}_${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 6)}`;
+

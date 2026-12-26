@@ -1,0 +1,25 @@
+{
+  "output": "valoria_character_studio.html",
+  "parts": [
+    "001_doctype_html.txt",
+    "002_app_shell_grid_4_zona.txt",
+    "003_focus_mode_viewport_full_code.txt",
+    "004_body.txt",
+    "005_script_id_pkg.txt",
+    "006_DATA_jangan_dibuka.txt",
+    "007_engine_studio_utama.txt",
+    "008_2_konstanta_aura_default_0.txt",
+    "009_3_ekstensi_studio_mandiri_self.txt",
+    "010_4_state_studio_three_js.txt",
+    "011_5_kompilasi_rebuild_pose_history.txt",
+    "012_6_thumbnail_3d_generator_cached.txt",
+    "013_7_import_tekstur_realtime_generator.txt",
+    "014_8_reusable_ui_builders_sliders.txt",
+    "015_9_render_left_drawer_asset.txt",
+    "016_10_render_outliner_right_inspector.txt",
+    "017_11_focus_mode_panel_fullscreen.txt",
+    "018_13_save_load_export_json.txt",
+    "019_14_resizer_orbit_shortcuts_event.txt",
+    "020_15_animation_loop_dimulai_setelah.txt"
+  ]
+}

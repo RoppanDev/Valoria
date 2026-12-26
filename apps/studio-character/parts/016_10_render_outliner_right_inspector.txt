@@ -1,0 +1,644 @@
+    // =========================================================================
+    // 10. RENDER OUTLINER & RIGHT INSPECTOR
+    // =========================================================================
+    function renderOutliner() {
+      const list = $('#outliner-list');
+      list.innerHTML = '';
+      if (outlinerFolded) return;
+      OUTLINER_NODES.forEach(nd => {
+        const s = PART_TO_SLOT[nd.id] || 'torso';
+        const sk = `${s}:${d.loadout[s]}`;
+        const hasTf = d.transforms[nd.id] && (
+          d.transforms[nd.id].pos.some(v => Math.abs(v) > 0.001) ||
+          d.transforms[nd.id].rot.some(v => Math.abs(v) > 0) ||
+          d.transforms[nd.id].scale.some(v => Math.abs(v - 1) > 0.001)
+        );
+        const hasTex = !!(d.studio.tex[sk] && (d.studio.tex[sk].url || (d.studio.tex[sk].layers && d.studio.tex[sk].layers.length)));
+        const hasCode = !!d.studio.code[sk];
+        const exists = model && model.userData.editMeta && !!model.userData.editMeta[nd.id];
+
+        list.append(el('div', {
+          className: `outliner-row ${part === nd.id ? 'active' : ''} ${!exists ? 'opacity-45' : ''}`,
+          onclick: () => {
+            part = nd.id;
+            activeSlot = s;
+            activeLayerIdx = 0;
+            attachGizmo();
+            renderOutliner();
+            renderInspector();
+            updateHUD();
+          }
+        },
+          el('span', { className: 'text-[11px] shrink-0', textContent: nd.icon }),
+          el('span', { className: 'flex-1 truncate font-medium', textContent: nd.label }),
+          hasTex ? el('span', { className: 'badge badge-emerald !text-[7px] !px-1', textContent: 'T' }) : null,
+          hasCode ? el('span', { className: 'badge badge-amber !text-[7px] !px-1', textContent: '</>' }) : null,
+          hasTf ? el('span', { className: 'w-1.5 h-1.5 rounded-full bg-sky-400', title: 'Transform dimodifikasi' }) : null
+        ));
+      });
+    }
+
+    function updateTransformReadouts() {
+      const f = tf(part);
+      ['pos', 'rot', 'scale'].forEach(k => {
+        [0, 1, 2].forEach(i => {
+          const inp = $(`#tf-${k}-${i}`);
+          if (inp && document.activeElement !== inp) inp.value = f[k][i];
+        });
+      });
+    }
+
+    function setRightTab(tab) {
+      rightTab = tab;
+      document.body.classList.remove('no-right');
+      $('#rail-toggle-right').classList.add('active');
+      renderInspector();
+    }
+
+    // ---- Tab Rig & Anim + helper (khusus studio, tidak diekspor) ----
+    const rigUI = { skel: false, piv: false, xray: true, node: 'torso', pivot: 'hairSway' };
+    const helpers = new THREE.Group(); helpers.name = 'studioHelpersGroup';
+    let hp = null;
+    function clearHelpers() {
+      helpers.children.slice().forEach(o => { helpers.remove(o); o.geometry.dispose(); o.material.dispose(); });
+      hp = null;
+    }
+    function drawHelpers() {
+      if (!helpers.parent) scene.add(helpers);
+      const key = [rigUI.skel, rigUI.piv, rigUI.xray, rigUI.node, rightTab].join();
+      if (!model || (!rigUI.skel && !rigUI.piv && rightTab !== 'Rig')) { if (hp) clearHelpers(); return; }
+      const nodes = model.userData.nodes(), list = Object.values(nodes);
+      if (!hp || hp.model !== model || hp.key !== key) {
+        clearHelpers();
+        hp = { model, key, axes: [] };
+        const add = o => { o.material.depthTest = !rigUI.xray; o.material.transparent = true; o.renderOrder = 999; o.frustumCulled = false; helpers.add(o); return o; };
+        const pairs = [];
+        list.forEach(n => { let a = n.parent; while (a && a !== model && !list.includes(a)) a = a.parent; if (a && a !== model) pairs.push([a, n]); });
+        hp.pairs = pairs;
+        const geo = count => new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+        if (rigUI.skel) {
+          hp.lines = add(new THREE.LineSegments(geo(pairs.length * 2), new THREE.LineBasicMaterial({ color: 0x38bdf8 })));
+          hp.dots = add(new THREE.Points(geo(list.length), new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.035 })));
+        }
+        if (rigUI.piv) Object.entries(nodes).forEach(([n, o]) => {
+          if (/^(capeCloth|tasset|tabard|mailSkirt|hairSway)/.test(n)) hp.axes.push([add(new THREE.AxesHelper(0.12)), o]);
+        });
+        if (rightTab === 'Rig' && nodes[rigUI.node]) {
+          hp.sel = add(new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfbbf24 })));
+          hp.box = add(new THREE.BoxHelper(nodes[rigUI.node], 0xfbbf24));
+        }
+      }
+      model.updateMatrixWorld(true);
+      const v = new THREE.Vector3();
+      const put = (obj, arr) => { const a = obj.geometry.attributes.position; arr.forEach((n, i) => { n.getWorldPosition(v); a.setXYZ(i, v.x, v.y, v.z); }); a.needsUpdate = true; };
+      if (hp.lines) { put(hp.lines, hp.pairs.flat()); put(hp.dots, list); }
+      hp.axes.forEach(([h, o]) => { o.getWorldPosition(h.position); o.getWorldQuaternion(h.quaternion); });
+      if (hp.sel) { nodes[rigUI.node].getWorldPosition(hp.sel.position); hp.box.update(); }
+    }
+    // ---- Kode Karakter Full ----
+    const jointPos = () => {
+      const o = {};
+      ['head', 'armR', 'armL', 'forearmR', 'forearmL', 'legR', 'legL', 'shinR', 'shinL'].forEach(n => {
+        const x = model.userData.parts[n];
+        if (x) o[n] = (d.rig.positions && d.rig.positions[n]) || x.position.toArray().map(v => +v.toFixed(3));
+      });
+      return o;
+    };
+    const modelSrc = () => d.studio.bodyCode || bp.bodyCode(d.loadout);
+    const clipSrc = n => d.anims[n] !== undefined ? d.anims[n] : (bp.DEFAULT_ANIM_SOURCES[n] || '');
+    function fullCode() {
+      return ['// KODE KARAKTER FULL. Pertahankan baris penanda "//=== ...".',
+        '// Three.js r128, tanpa import. Arah muka +z. Nama sendi tidak boleh diganti.',
+        '// RIG: JSON posisi sendi [x, y, z] relatif ke induknya.',
+        '// MODEL: variabel THREE, model, ctx. Jangan pakai nama capeCloth, hairSway, tasset*, tabard*, mailSkirt.',
+        '// ANIM: variabel p, model, animTime, elapsed, state, ctx. Rotasi dalam radian. Buat gerak mengalir (ease, follow-through).',
+        '//=== RIG', JSON.stringify(jointPos(), null, 1),
+        '//=== MODEL', modelSrc(),
+        ...bp.ANIM_NAMES.flatMap(n => ['//=== ANIM ' + n, clipSrc(n)])].join('\n');
+    }
+    function reloadAll() { anim = d.anim.activeClip; animT = 0; bp = compilePackage(d); syncCustom(); thumbs.clear(); lastThumb.clear(); refreshAll(); }
+    function applyFull(text) {
+      const before = snapshot();
+      try {
+        const parts = text.split(/^\/\/=== *(.+?) *$/m), changed = [];
+        if (parts.length < 3) throw new Error('Penanda //=== tidak ditemukan');
+        for (let i = 1; i < parts.length; i += 2) {
+          const [kind, name] = parts[i].split(/\s+/), src = parts[i + 1].trim();
+          if (kind === 'RIG') {
+            const pos = JSON.parse(src), now = jointPos();
+            Object.entries(pos).forEach(([n, v]) => {
+              if (!now[n] || !Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite)) throw new Error('RIG tidak valid: ' + n);
+            });
+            d.rig.positions = pos;
+          } else if (kind === 'MODEL') {
+            new Function('THREE', 'node', 'model', 'ctx', src);
+            if (src !== modelSrc().trim()) d.studio.bodyCode = src;
+          } else if (kind === 'ANIM' && bp.ANIM_NAMES.includes(name)) {
+            new Function('p', 'model', 'animTime', 'elapsed', 'state', 'ctx', src);
+            if (src !== clipSrc(name).trim()) { d.anims[name] = src; changed.push(name); }
+          } else throw new Error('Bagian tidak dikenal: ' + parts[i]);
+        }
+        reloadAll();
+        if (bp.error) throw new Error(bp.error);
+        changed.forEach(n => {
+          [0, 0.4, 1].forEach(t => pose(model, n, t));
+          if (bp.animErrors[n]) throw new Error(n + ': ' + bp.animErrors[n]);
+        });
+        rigUI.full = ''; pushHistory(); renderInspector();
+        toast('Kode full diterapkan', 'ok');
+      } catch (e) {
+        // Gagal: kembalikan karakter lama, teks tetap disimpan untuk diperbaiki
+        rigUI.full = text; restoreSnapshot(before);
+        toast('Gagal: ' + e.message, 'err');
+      }
+    }
+
+    function renderRig(body) {
+      const nodes = model.userData.nodes();
+      if (!nodes[rigUI.node]) rigUI.node = 'torso';
+      const card = (title, ...kids) => body.append(el('div', { className: 'st-card space-y-1.5' },
+        el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: title }), ...kids));
+      const btn = (text, fn) => el('button', { className: 'st-btn xs', textContent: text, onclick: fn });
+      const check = (text, val, fn) => {
+        const box = el('input', { type: 'checkbox', checked: !!val });
+        box.onchange = () => fn(box.checked);
+        return el('label', { className: 'flex items-center gap-2 text-[11px] text-slate-300' }, box, el('span', { textContent: text }));
+      };
+      const select = (items, val, fn) => {
+        const sel = el('select', { className: 'w-full bg-[#090d16] border border-[var(--border)] rounded p-1 text-[11px]' },
+          ...items.map(n => el('option', { value: n, textContent: n })));
+        sel.value = val; sel.onchange = () => fn(sel.value);
+        return sel;
+      };
+      const badge = n => /^(capeCloth|tasset|tabard|mailSkirt|hairSway)/.test(n) ? 'Spring' : (model.userData.moved && model.userData.moved.has(nodes[n]) ? 'Anim' : 'Static');
+      const names = Object.values(nodes);
+      const depth = o => { let k = 0; for (let a = o.parent; a && a !== model; a = a.parent) if (names.includes(a)) k++; return k; };
+      const tree = Object.entries(nodes).filter(([, o]) => depth(o) === 0);
+      const rows = [];
+      const walk = ([n, o]) => {
+        const row = btn((n === rigUI.node ? '● ' : '') + n + (n === rigUI.node ? '  [' + badge(n) + ']' : ''), () => { rigUI.node = n; renderInspector(); });
+        row.style.cssText = 'display:block;width:100%;text-align:left;padding-left:' + (6 + depth(o) * 12) + 'px';
+        rows.push(row);
+        if (n === rigUI.node) rigUI.sync = () => { row.textContent = '● ' + n + '  [' + badge(n) + ']'; };
+        Object.entries(nodes).filter(([, c]) => depth(c) === depth(o) + 1 && (() => { let a = c.parent; while (a && !names.includes(a)) a = a.parent; return a === o; })()).forEach(walk);
+      };
+      tree.forEach(walk);
+      const rot = d.rig.nodeOffsets[rigUI.node] || {}, lim = d.rig.clampRigAngles ? 45 : 180;
+      card('Hierarki Skeleton', ...rows,
+        ...['rx', 'ry', 'rz'].map(a => makeSliderRow(a.toUpperCase() + '°', rot[a] || 0, -lim, lim, 1,
+          v => { (d.rig.nodeOffsets[rigUI.node] = d.rig.nodeOffsets[rigUI.node] || { rx: 0, ry: 0, rz: 0 })[a] = +v; markDirty(true); }, undefined, () => pushHistory())),
+        check('Batasi sudut (±45°)', d.rig.clampRigAngles, v => { d.rig.clampRigAngles = v; pushHistory(); renderInspector(); }),
+        btn('Reset Node', () => { delete d.rig.nodeOffsets[rigUI.node]; pushHistory(); renderInspector(); }),
+        btn('Reset Semua Offset', () => { d.rig.nodeOffsets = {}; pushHistory(); renderInspector(); }),
+        check('Tampilkan Skeleton', rigUI.skel, v => rigUI.skel = v),
+        check('Tampilkan Pivot Engsel', rigUI.piv, v => rigUI.piv = v),
+        check('Tembus Mesh (X-Ray)', rigUI.xray, v => rigUI.xray = v));
+      const pivots = ['capeCloth', 'tassetR', 'tassetL', 'tabardR', 'tabardL', 'mailSkirt', 'hairSway'].filter(n => nodes[n]);
+      if (!pivots.includes(rigUI.pivot)) rigUI.pivot = pivots[0];
+      const po = d.rig.pivotOffsets[rigUI.pivot] || {};
+      if (pivots.length) card('Kalibrasi Pivot Engsel',
+        select(pivots, rigUI.pivot, v => { rigUI.pivot = v; renderInspector(); }),
+        ...['x', 'y', 'z'].map(a => makeSliderRow(a.toUpperCase(), po[a] || 0, -0.15, 0.15, 0.005,
+          v => { (d.rig.pivotOffsets[rigUI.pivot] = d.rig.pivotOffsets[rigUI.pivot] || { x: 0, y: 0, z: 0 })[a] = +v; markDirty(true); }, v => (+v).toFixed(3), () => pushHistory())),
+        btn('Hitung Ulang Auto-Pivot', () => { delete d.rig.pivotOffsets[rigUI.pivot]; pushHistory(); renderInspector(); }));
+      const scrub = v => { const t = $('#time-slider'); t.value = v; t.dispatchEvent(new Event('input')); };
+      card('Animasi & Transisi',
+        select(bp.ANIM_NAMES, anim, v => { selectClip(v); renderInspector(); }),
+        el('div', { className: 'flex flex-wrap gap-1' }, ...['idle', 'walk', 'run'].map(n => btn(n, () => { selectClip(n); renderInspector(); }))),
+        btn('Play / Pause', () => $('#btn-play-toggle').click()),
+        check('Loop', d.anim.loop, v => { d.anim.loop = v; pushHistory(); }),
+        makeSliderRow('Speed', d.anim.speed, 0.1, 3, 0.05, v => { d.anim.speed = +v; $('#spd-slider').value = v; $('#spd-label').textContent = (+v).toFixed(1) + 'x'; }, undefined, () => pushHistory()),
+        makeSliderRow('Timeline', animT % +$('#time-slider').max, 0, +$('#time-slider').max, 0.01, scrub),
+        check('Smooth Blend', d.cloth.smoothAnimBlend, v => { d.cloth.smoothAnimBlend = v; pushHistory(); }),
+        makeSliderRow('Blend Duration', d.cloth.blendDuration, 0, 1, 0.01, v => { d.cloth.blendDuration = +v; }, undefined, () => pushHistory()),
+        makeSliderRow('Kelembutan', d.cloth.softness ?? 0.5, 0, 1, 0.05, v => { d.cloth.softness = +v; }, undefined, () => pushHistory()),
+        check('Anti-tembus paha', d.cloth.antiClip !== false, v => { d.cloth.antiClip = v; pushHistory(); }));
+      const ta = el('textarea', { className: 'w-full h-64 bg-[#090d16] border border-[var(--border)] rounded p-2 text-[10px] mono', spellcheck: false, value: rigUI.full || fullCode() });
+      ta.oninput = () => { rigUI.full = ta.value; };
+      card('Kode Karakter Full (rig + model + animasi)', ta,
+        btn('▶ Apply Semua', () => applyFull(ta.value)),
+        btn('Salin (buat AI)', () => copyTextSafe(ta.value)),
+        btn('Muat Ulang dari Model', () => { rigUI.full = ''; renderInspector(); }),
+        btn('Reset ke Bawaan', () => {
+          delete d.studio.bodyCode; delete d.rig.positions; bp.ANIM_NAMES.forEach(n => delete d.anims[n]);
+          rigUI.full = ''; reloadAll(); pushHistory();
+        }));
+    }
+
+    const fxEdit = { ev: 'swing', kind: 'vfx' };
+    const FX_EXAMPLES = {
+      vfx: [
+        "// fx.burst, fx.ring, fx.mesh + fx.add",
+        "fx.burst({ color: '#fbbf24', count: 24, size: 0.04, speed: 2.5, life: 0.5 });",
+        "fx.ring({ color: '#38bdf8', radius: 0.5, life: 0.35 });",
+        "",
+        "// bentuk 3D sendiri:",
+        "const m = fx.mesh(new THREE.OctahedronGeometry(0.12), '#f472b6');",
+        "fx.add(m, { life: 0.6, update: (dt, k) => {",
+        "  m.rotation.y += dt * 8;",
+        "  m.position.y += dt;",
+        "  m.material.opacity = 1 - k;",
+        "} });"
+      ].join('\n'),
+      sfx: [
+        "// tone({ type, from, to, dur, vol, delay })  type: sine square sawtooth triangle",
+        "// noise({ dur, vol, delay })",
+        "tone({ type: 'sawtooth', from: 700, to: 120, dur: 0.18, vol: 0.1 });",
+        "noise({ dur: 0.08, vol: 0.08 });",
+        "tone({ type: 'sine', from: 900, to: 1600, dur: 0.25, delay: 0.08 });"
+      ].join('\n')
+    };
+
+    function buildFxCodeUI() {
+      const { ev, kind } = fxEdit;
+      const store = d.studio[kind + 'Code'] || (d.studio[kind + 'Code'] = {});
+      const status = el('div', { className: 'text-[10px] mono text-emerald-300', textContent: store[ev] ? '✓ Kode aktif (menggantikan pengaturan di bawah)' : 'Kosong: memakai pengaturan di bawah' });
+      const ta = el('textarea', { className: 'st-code', style: { height: '170px' }, spellcheck: false, value: store[ev] || '' });
+      const run = () => {
+        if (ta.value.trim()) store[ev] = ta.value; else delete store[ev];
+        markDirty(true);
+        const err = bp.testCode(kind, ev, scene);
+        status.textContent = err ? '✕ ' + err : '✓ Diterapkan';
+      };
+      let timer;
+      ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 600); });
+      ta.addEventListener('change', () => { clearTimeout(timer); if (ta.value.trim()) store[ev] = ta.value; else delete store[ev]; pushHistory(); });
+      const pick = (prop, list) => el('select', { className: 'st-select flex-1', onchange: e => { fxEdit[prop] = e.target.value; renderInspector(); } },
+        ...list.map(x => el('option', { value: x, selected: fxEdit[prop] === x, textContent: x.toUpperCase() })));
+      return el('div', { className: 'st-card space-y-1.5' },
+        el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-amber-300', textContent: 'Kode Live VFX / SFX' }),
+        el('div', { className: 'flex gap-1' }, pick('kind', ['vfx', 'sfx']), pick('ev', ['swing', 'hit', 'miss', 'block'])),
+        el('div', { className: 'flex gap-1' },
+          el('button', { className: 'st-btn xs primary', textContent: '▶ Coba', onclick: () => { run(); pushHistory(); } }),
+          el('button', { className: 'st-btn xs', textContent: '📐 Contoh', onclick: () => { ta.value = FX_EXAMPLES[kind]; run(); pushHistory(); } }),
+          el('button', { className: 'st-btn danger xs', textContent: 'Hapus', onclick: () => { ta.value = ''; run(); pushHistory(); } })),
+        ta, status);
+    }
+
+    // Blok enchant di editor kode = sumber data panel (sinkron dua arah)
+    const ENCH_RE = /\/\/ >>> ENCHANT\nctx\.enchant\(\s*([^,\n]+?)\s*,([\s\S]*?)\);\n\/\/ <<< ENCHANT/;
+    function readEnchant(code) {
+      code = (code || '').replace(/\r/g, '');
+      const m = code.match(ENCH_RE);
+      if (!m) return /ctx\.enchant\s*\(|ENCHANT/.test(code) ? { error: 'Blok ENCHANT berubah format, panel tidak bisa membacanya.' } : { level: null, table: {} };
+      try {
+        return { level: m[1] === 'null' ? null : +m[1] || 0, table: new Function('return (' + m[2] + ')')() || {} };
+      } catch (e) { return { error: 'Blok ENCHANT: ' + e.message }; }
+    }
+    function writeEnchant(code, level, table) {
+      const rows = Object.keys(table).sort((a, b) => a - b).map(k => `  "${k}": ${JSON.stringify(table[k])}`).join(',\n');
+      const block = `// >>> ENCHANT\nctx.enchant(${level ?? 'null'}, {\n${rows}\n});\n// <<< ENCHANT`;
+      code = (code || '').replace(/\r/g, '');
+      return ENCH_RE.test(code) ? code.replace(ENCH_RE, () => block) : block + '\n' + code;
+    }
+    function contohEnchant(slot) {
+      const n = {};
+      bp.getMeshList(model, slot).forEach(m => { n[m.color] = (n[m.color] || 0) + 1; });
+      const asal = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || '#94a3b8';
+      const table = {};
+      for (let l = 1; l <= 15; l++) {
+        const c = l <= 4 ? asal : l <= 9 ? '#38bdf8' : l <= 12 ? '#a855f7' : '#fbbf24';
+        table[l] = {
+          primaryColor: c, secondaryColor: '#ffffff', glowColor: c,
+          emissiveIntensity: +(0.2 + l * 0.12).toFixed(2),
+          bladeAura: l >= 5, bladeAuraOpacity: +(0.15 + l * 0.02).toFixed(2), bladeAuraScale: +(1 + l * 0.03).toFixed(2),
+          particleType: l >= 4 ? 'spark' : 'none', particleRate: +Math.max(0.04, 0.3 - l * 0.018).toFixed(2), particleSize: +(0.02 + l * 0.002).toFixed(3),
+          orbitRings: l >= 7, ringCount: l >= 13 ? 3 : l >= 10 ? 2 : 1, ringRadius: 0.35, floorSeal: l >= 12
+        };
+      }
+      return table;
+    }
+
+    function renderInspector() {
+      $$('.itab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === rightTab));
+      const body = $('#inspector-body');
+      const y = body.scrollTop;
+      body.innerHTML = '';
+
+      const k = slotKey();
+      const meta = model && model.userData.editMeta ? model.userData.editMeta[part] : null;
+      $('#insp-title').textContent = `${SLOT_LABELS[activeSlot] || activeSlot} › ${d.loadout[activeSlot]}`;
+      $('#insp-subtitle').textContent = `Node: ${part} • Mode: ${meta ? meta.mode : '—'}`;
+      const hb = $('#insp-header-badges');
+      hb.innerHTML = '';
+      if (d.studio.tex[k]) hb.append(el('span', { className: 'badge badge-emerald', textContent: 'TEX' }));
+      if (d.studio.code[k]) hb.append(el('span', { className: 'badge badge-amber', textContent: 'CODE' }));
+      if (isCustomItem()) hb.append(el('span', { className: 'badge badge-purple', textContent: 'NEW' }));
+
+      if (rightTab === 'Rig') {
+        renderRig(body);
+      } else if (rightTab === 'Objek') {
+        // Quick Action Row
+        body.append(
+          el('div', { className: 'grid grid-cols-2 gap-1.5' },
+            el('button', {
+              className: 'st-btn primary',
+              textContent: '🎨 Import Tekstur',
+              onclick: () => setRightTab('Kode')
+            }),
+            el('button', {
+              className: 'st-btn amber',
+              textContent: '</> Edit Kode',
+              onclick: () => setRightTab('Kode')
+            }),
+            el('button', {
+              className: 'st-btn',
+              textContent: '+ Duplikat Model',
+              onclick: duplicateActiveModel
+            }),
+            el('button', {
+              className: 'st-btn danger',
+              textContent: isCustomItem() ? 'Hapus Custom' : 'Sembunyikan',
+              onclick: deleteActiveCustomModel
+            })
+          )
+        );
+
+        // Transform Card
+        const f = tf(part);
+        const tfCard = el('div', { className: 'st-card space-y-2' },
+          el('div', { className: 'flex items-center justify-between' },
+            el('span', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-300', textContent: `Transform (${part})` }),
+            el('button', {
+              className: 'st-btn ghost xs !text-sky-400',
+              textContent: 'Reset',
+              onclick: () => { resetPartTransform(); }
+            })
+          ),
+          ...[
+            ['pos', 'Posisi', 0.01, -2, 2],
+            ['rot', 'Rotasi (°)', 1, -180, 180],
+            ['scale', 'Skala', 0.05, 0.1, 4]
+          ].map(([key, lbl, step]) => el('div', { className: 'space-y-1' },
+            el('div', { className: 'text-[9px] text-slate-400 font-semibold', textContent: lbl }),
+            el('div', { className: 'grid grid-cols-3 gap-1.5' },
+              ...['X', 'Y', 'Z'].map((ax, i) => el('div', { className: 'flex items-center gap-1 bg-[#090d16] border border-[var(--border)] rounded-md px-1.5 py-0.5' },
+                el('span', { className: `text-[9px] font-bold ${i === 0 ? 'text-rose-400' : (i === 1 ? 'text-emerald-400' : 'text-sky-400')}`, textContent: ax }),
+                el('input', {
+                  id: `tf-${key}-${i}`, type: 'number', step, value: f[key][i],
+                  className: 'w-full bg-transparent text-[10px] mono tabular text-slate-100 outline-none min-w-0',
+                  oninput: (e) => {
+                    const v = parseFloat(e.target.value);
+                    if (!Number.isNaN(v)) { f[key][i] = v; pose(model, anim, animT); markDirty(true); }
+                  },
+                  onchange: () => pushHistory()
+                })
+              ))
+            )
+          ))
+        );
+        body.append(tfCard);
+
+        // Quick Item Info / Stats
+        const catName = SLOTS[activeSlot];
+        const def = !Array.isArray(catName) ? bp.BLUEPRINT_CATALOG[catName]?.[d.loadout[activeSlot]] : null;
+        if (def) {
+          const statCard = el('div', { className: 'st-card space-y-1.5' },
+            el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Statistik Item Aktif' }),
+            el('div', { className: 'grid grid-cols-2 gap-1.5 text-[10px]' },
+              def.cycle !== undefined ? el('div', { className: 'bg-[#090d16] rounded-lg px-2 py-1 border border-[var(--border)]' }, el('span', { className: 'text-slate-400', textContent: 'Cycle: ' }), el('b', { className: 'text-sky-300 mono', textContent: def.cycle + 's' })) : null,
+              def.tier !== undefined ? el('div', { className: 'bg-[#090d16] rounded-lg px-2 py-1 border border-[var(--border)]' }, el('span', { className: 'text-slate-400', textContent: 'Tier: ' }), el('b', { className: 'text-slate-100 uppercase', textContent: def.tier })) : null
+            )
+          );
+          body.append(statCard);
+        }
+
+        // Cloth & Wind Physics mini card
+        const clothCard = el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Fisika Jubah & Angin' }),
+          ...[['enableSmoothCloth', 'Fisika jubah aktif'], ['smoothAnimBlend', 'Transisi halus']].map(([key, label]) => {
+            const box = el('input', { type: 'checkbox', checked: !!d.cloth[key] });
+            box.onchange = () => { d.cloth[key] = box.checked; pushHistory(); };
+            return el('label', { className: 'flex items-center gap-2 text-[11px] text-slate-300' }, box, el('span', { textContent: label }));
+          }),
+          ...[['windStrength', 'Kekuatan Angin', 0, 1.5, 0.02], ['windSpeed', 'Kecepatan', 0, 6, 0.1], ['capeWaveAmp', 'Gelombang', 0, 0.45, 0.01],
+          ['capeStiffness', 'Kekakuan Jubah', 4, 60, 1], ['capeDamping', 'Redaman Jubah', 1, 16, 0.2], ['skirtFollow', 'Ikut Paha', 0, 1.2, 0.05],
+          ['hairSway', 'Ayunan Rambut', 0, 2, 0.05], ['blendDuration', 'Durasi Transisi', 0.05, 1, 0.01]].map(([key, label, min, max, step]) =>
+            makeSliderRow(label, d.cloth[key], min, max, step, v => { d.cloth[key] = +v; markDirty(true); }, undefined, () => pushHistory()))
+        );
+        body.append(clothCard);
+
+
+        // Quick Character Colors
+        const quickCol = el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Warna Kulit, Rambut & Mata' }),
+          el('div', { className: 'flex items-center justify-between gap-2' },
+            ...[['skinColor', 'Kulit'], ['hairColor', 'Rambut'], ['eyeColor', 'Mata']].map(([ck, cl]) =>
+              el('label', { className: 'flex items-center gap-1.5 text-[10px] text-slate-300' },
+                el('input', {
+                  type: 'color', className: 'st-color', value: hexStr(d.loadout[ck] ?? 0x222222),
+                  oninput: e => { d.loadout[ck] = e.target.value; rebuildSoon(); },
+                  onchange: () => { pushHistory(); }
+                }),
+                cl
+              )
+            )
+          )
+        );
+        body.append(quickCol);
+      } else if (rightTab === 'Kode') {
+        body.append(buildModelCodeStudioUI(activeSlot, false));
+      } else if (rightTab === 'Animasi') {
+        body.append(buildAnimCodeEditorUI(anim, false));
+      } else if (rightTab === 'Efek') {
+        body.append(el('div', { className: 'text-[10px] text-slate-400 leading-relaxed', textContent: 'Atur suara (SFX) & partikel (VFX) untuk event animasi. Aktifkan centang "Musuh (Hit/Block)" di Timeline bawah untuk uji kontak.' }));
+        const sfxOpts = ['none', 'swoosh', 'clang', 'thud', 'magic'];
+        body.append(buildFxCodeUI());
+        ['swing', 'hit', 'miss', 'block'].forEach(ev => {
+          const v = d.studio.vfx[ev] || { color: '#38bdf8', count: 10, size: 0.04, speed: 2, life: 0.4 };
+          const curSfx = d.studio.sfx[ev] || 'none';
+          const sfxInp = el('input', {
+            type: 'file', accept: 'audio/*', hidden: true,
+            onchange: (e) => {
+              const f = e.target.files[0]; if (!f) return;
+              const rd = new FileReader();
+              rd.onload = () => { d.studio.sfx[ev] = rd.result; pushHistory(); renderInspector(); toast(`SFX "${ev}" terpasang`, 'ok', 1400); };
+              rd.readAsDataURL(f);
+            }
+          });
+          const card = el('div', { className: 'st-card space-y-1.5' },
+            el('div', { className: 'flex items-center justify-between' },
+              el('span', { className: 'text-[10px] font-bold uppercase tracking-wider text-sky-300', textContent: ev }),
+              el('div', { className: 'flex items-center gap-1' },
+                el('button', { className: 'st-btn xs', textContent: '🔊 Test', onclick: () => bp.sound(d.studio.sfx[ev]) }),
+                el('button', {
+                  className: 'st-btn xs primary', textContent: '✦ Uji VFX', onclick: () => {
+                    d.studio.vfx[ev] = v;
+                    bp.testEvent(ev, model.parent, model);
+                  }
+                })
+              )
+            ),
+            el('div', { className: 'flex items-center gap-1.5' },
+              el('select', {
+                className: 'st-select flex-1',
+                onchange: (e) => { d.studio.sfx[ev] = e.target.value; bp.sound(e.target.value); pushHistory(); }
+              },
+                ...sfxOpts.map(o => el('option', { value: o, selected: curSfx === o, textContent: o })),
+                curSfx.startsWith('data:') ? el('option', { value: curSfx, selected: true, textContent: 'Audio Upload' }) : null
+              ),
+              el('button', { className: 'st-btn xs', textContent: 'Upload', onclick: () => sfxInp.click() }),
+              sfxInp
+            ),
+            el('div', { className: 'flex items-center justify-between gap-2' },
+              el('span', { className: 'text-[10px] text-slate-400', textContent: 'Warna Partikel' }),
+              el('input', {
+                type: 'color', className: 'st-color', value: hexStr(v.color),
+                oninput: e => { v.color = e.target.value; d.studio.vfx[ev] = v; },
+                onchange: () => pushHistory()
+              })
+            ),
+            makeSliderRow('Jumlah', v.count, 0, 40, 1, val => { v.count = val; d.studio.vfx[ev] = v; }, val => String(Math.round(val)), () => pushHistory()),
+            makeSliderRow('Ukuran', v.size, 0.01, 0.14, 0.005, val => { v.size = val; d.studio.vfx[ev] = v; }, val => val.toFixed(3), () => pushHistory()),
+            makeSliderRow('Kecepatan', v.speed, 0.4, 5, 0.1, val => { v.speed = val; d.studio.vfx[ev] = v; }, val => val.toFixed(1), () => pushHistory()),
+            makeSliderRow('Durasi', v.life, 0.1, 1.5, 0.05, val => { v.life = val; d.studio.vfx[ev] = v; }, val => val.toFixed(2) + 's', () => pushHistory())
+          );
+          body.append(card);
+        });
+      } else if (rightTab === 'Enchant') {
+        const store = d.studio.auraCode || (d.studio.auraCode = {});
+        const ak = `${activeSlot}:${d.loadout[activeSlot]}`;
+        const status = el('div', { className: 'text-[10px] mono text-emerald-300', textContent: 'Live: ketik lalu tunggu sebentar' });
+        const ta = el('textarea', { className: 'st-code', style: { height: '190px' }, spellcheck: false, value: store[ak] || '' });
+        const run = live => {
+          if (ta.value.trim()) store[ak] = ta.value; else delete store[ak];
+          markDirty(true);
+          if (live === true) { rebuildSoon(); return; }
+          const bad = syntaxError(ta.value);
+          if (bad) { status.textContent = '✕ ' + bad; return; }
+          bp.error = ''; rebuild();
+          status.textContent = bp.error ? '✕ ' + bp.error : '✓ Diterapkan';
+        };
+        let timer;
+        ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { run(); drawPanel(); }, 350); });
+        ta.addEventListener('change', () => pushHistory());
+        body.append(el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-amber-300', textContent: 'Aura / Efek per Kategori (kode)' }),
+          el('select', { className: 'st-select w-full', onchange: e => { activeSlot = e.target.value; part = NODE[activeSlot] || 'torso'; renderOutliner(); renderInspector(); } },
+            ...Object.keys(SLOTS).map(x => el('option', { value: x, selected: x === activeSlot, textContent: `${SLOT_LABELS[x]} › ${d.loadout[x]}` }))),
+          el('div', { className: 'flex gap-1' },
+            el('button', { className: 'st-btn xs primary', textContent: '📐 Contoh Aura', onclick: () => { ta.value = bp.template(model, activeSlot, 'aura'); run(); drawPanel(); pushHistory(); } }),
+            el('button', { className: 'st-btn danger xs', textContent: 'Hapus', onclick: () => { ta.value = ''; run(); drawPanel(); pushHistory(); } })),
+          el('div', { className: 'text-[10px] text-slate-400', textContent: 'Tambah aset 3D ke aset terpilih:' }),
+          el('div', { className: 'flex flex-wrap gap-1' },
+            ...['kristal', 'bola', 'cincin', 'halo', 'duri', 'sayap', 'partikel'].map(t => el('button', {
+              className: 'st-btn xs', textContent: '+ ' + t,
+              onclick: () => {
+                // Ditaruh di atas agar tetap jalan walau kode lama memakai return
+                ta.value = `ctx.aset3d('${t}', { ukuran: 1, kecepatan: 1 });\n` + ta.value;
+                run(); pushHistory();
+              }
+            }))),
+          ta, status,
+          el('div', { className: 'text-[10px] text-slate-500', textContent: 'Panel di bawah mengedit blok ENCHANT aset ini.' })
+        ));
+        const slot = activeSlot, isWeapon = slot === 'weapon';
+        const panel = el('div', { className: 'space-y-2' });
+        function drawPanel() {
+          panel.textContent = '';
+          const st = readEnchant(ta.value);
+          if (st.error) { panel.append(el('div', { className: 'st-card text-[10px] text-rose-300', textContent: st.error })); return; }
+          const lvl = isWeapon ? d.loadout.weaponUpgrade || 0 : st.level || 0;
+          let level = st.level;
+          const base = d.studio.aura[lvl] || AURA[lvl] || AURA[0];
+          const a = Object.assign({}, base, st.table[lvl]);
+          const save = () => { ta.value = writeEnchant(ta.value, level, st.table); run(true); };
+          const set = (key, v) => { (st.table[lvl] || (st.table[lvl] = {}))[key] = v; save(); };
+          const commit = (key, v) => { set(key, v); pushHistory(); drawPanel(); };
+          const hex = v => '#' + new THREE.Color(v).getHexString();
+
+          panel.append(el('div', { className: 'st-card space-y-2' },
+            el('div', { className: 'flex items-center justify-between' },
+              el('span', { className: 'text-[11px] font-bold text-amber-300', textContent: `Enchant ${SLOT_LABELS[slot]} › ${d.loadout[slot]}` }),
+              el('span', { className: 'badge badge-amber', textContent: `+${lvl}` })),
+            makeSliderRow('Level Enchant', lvl, 0, 15, 1, v => {
+              if (isWeapon) { d.loadout.weaponUpgrade = v; rebuildSoon(); }
+              else { level = v; save(); }
+            }, v => '+' + Math.round(v), () => { pushHistory(); drawPanel(); }),
+            el('button', {
+              className: 'st-btn xs primary', textContent: '⚡ Contoh +1 sampai +15', onclick: () => {
+                const show = lvl || 12;
+                if (isWeapon) d.loadout.weaponUpgrade = show; else level = show;
+                st.table = contohEnchant(slot); save(); pushHistory(); drawPanel();
+              }
+            })));
+          if (!lvl) { panel.append(el('div', { className: 'text-[10px] text-slate-500', textContent: 'Naikkan level ke +1 atau lebih untuk mengatur efeknya.' })); return; }
+
+          panel.append(el('div', { className: 'st-card space-y-2' },
+            el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: `Warna Aura +${lvl}` }),
+            el('div', { className: 'grid grid-cols-2 gap-2' },
+              ...[['primaryColor', 'Utama'], ['secondaryColor', 'Sekunder'], ['glowColor', 'Glow'], ...(isWeapon ? [['slashColor', 'Slash']] : [])].map(([k2, lbl]) =>
+                el('label', { className: 'flex items-center justify-between gap-2 text-[10px] text-slate-300 bg-[#090d16] px-2 py-1 rounded-lg border border-[var(--border)]' },
+                  lbl,
+                  el('input', { type: 'color', className: 'st-color', value: hex(a[k2] ?? 0xffffff), oninput: e => set(k2, e.target.value), onchange: () => pushHistory() })))),
+            el('div', { className: 'grid grid-cols-3 gap-1 pt-1' },
+              ...[['bladeAura', isWeapon ? 'Bilah' : 'Selubung'], ['orbitRings', 'Cincin'], ['floorSeal', 'Segel']].map(([k2, lbl]) =>
+                el('label', { className: 'flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer' },
+                  el('input', { type: 'checkbox', className: 'accent-amber-400', checked: !!a[k2], onchange: e => commit(k2, e.target.checked) }),
+                  lbl)))));
+
+          const row = (label, key, def, min, max, step, dec) => makeSliderRow(label, a[key] ?? def, min, max, step, v => set(key, v), v => v.toFixed(dec), () => pushHistory());
+          panel.append(el('div', { className: 'st-card space-y-1.5' },
+            el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Parameter Partikel & Cincin' }),
+            el('div', { className: 'flex items-center gap-2 pb-1' },
+              el('span', { className: 'text-[10px] text-slate-400 w-[86px]', textContent: 'Tipe Partikel' }),
+              el('select', { className: 'st-select flex-1', onchange: e => commit('particleType', e.target.value) },
+                ...['none', 'spark', 'frost', 'holy', 'flame', 'lightning', 'void', 'rune'].map(pt => el('option', { value: pt, selected: a.particleType === pt, textContent: pt })))),
+            row('Emissive', 'emissiveIntensity', 0, 0, 3, 0.05, 2),
+            row('Aura Opasitas', 'bladeAuraOpacity', 0, 0, 1, 0.02, 2),
+            row('Aura Skala', 'bladeAuraScale', 1.2, 0.8, 2.2, 0.02, 2),
+            row('Jeda Partikel', 'particleRate', 0.1, 0.03, 0.5, 0.01, 2),
+            row('Ukuran Partikel', 'particleSize', 0.035, 0.01, 0.12, 0.005, 3),
+            row('Jumlah Cincin', 'ringCount', 1, 0, 6, 1, 0),
+            row('Radius Cincin', 'ringRadius', 0.35, 0.1, 1, 0.02, 2)));
+        }
+        drawPanel();
+        body.append(panel);
+      } else if (rightTab === 'Tubuh') {
+        const bodyPreview = d.studio.bodyCode || bp.bodyCode(d.loadout);
+        const bodyTa = el('textarea', { className: 'st-code', style: { height: '260px' }, spellcheck: false, value: bodyPreview });
+        const bodyStatus = el('div', { className: 'text-[10px] mono text-slate-400', textContent: d.studio.bodyCode ? '✓ Memakai kode badan buatan lu' : 'Ini kode model asli. Ubah untuk mengganti bentuk.' });
+        const runBody = () => {
+          if (bodyTa.value.trim() && (d.studio.bodyCode || bodyTa.value !== bodyPreview)) d.studio.bodyCode = bodyTa.value;
+          markDirty(true);
+          const bad = syntaxError(bodyTa.value);
+          if (bad) { bodyStatus.textContent = '✕ ' + bad; return; }
+          bp.error = ''; rebuild(); renderLeftSoon();
+          bodyStatus.textContent = bp.error ? '✕ ' + bp.error : '✓ Diterapkan';
+        };
+        let bodyTimer;
+        bodyTa.addEventListener('input', () => { clearTimeout(bodyTimer); bodyTimer = setTimeout(runBody, Math.max(600, Math.min(1200, rbCost * 4))); });
+        bodyTa.addEventListener('change', () => pushHistory());
+        body.append(el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-amber-300', textContent: '</> Kode Badan Karakter' }),
+          bodyTa, bodyStatus,
+          el('div', { className: 'flex gap-1' },
+            el('button', { className: 'st-btn xs primary', textContent: '▶ Apply', onclick: () => { runBody(); pushHistory(); } }),
+            el('button', { className: 'st-btn xs', textContent: 'Salin (buat AI)', onclick: () => copyTextSafe(bodyTa.value) }),
+            el('button', { className: 'st-btn danger xs', textContent: 'Reset Badan', onclick: () => { delete d.studio.bodyCode; rebuild(); renderLeft(); pushHistory(); renderInspector(); } }))
+        ));
+        const prCard = el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Preset Proporsi' }),
+          el('div', { className: 'flex flex-wrap gap-1' },
+            ...Object.entries(BODY_PRESETS).map(([id, pr]) => el('button', {
+              className: `st-btn xs ${d.body.build === id ? 'active' : ''}`,
+              textContent: pr.label,
+              onclick: () => { d.body = { build: id, ...pr.vals }; rebuild(); pushHistory(); renderInspector(); }
+            }))
+          )
+        );
+        const slCard = el('div', { className: 'st-card space-y-1' },
+          el('div', { className: 'flex items-center justify-between pb-1' },
+            el('span', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Slider Proporsi Tubuh' }),
+            el('button', { className: 'st-btn ghost xs !text-sky-400', textContent: 'Reset', onclick: () => { d.body = { build: 'normal', ...BODY_PRESETS.normal.vals }; rebuild(); pushHistory(); renderInspector(); } })
+          ),
+          ...BODY_SLIDERS.map(([k2, lbl, mn, mx]) =>
+            makeSliderRow(lbl, d.body[k2] ?? 1, mn, mx, 0.01, v => { d.body[k2] = v; rebuildSoon(); }, v => v.toFixed(2), () => { pushHistory(); })
+          )
+        );
+        body.append(prCard, slCard);
+      }
+
+      body.scrollTop = y;
+    }
+

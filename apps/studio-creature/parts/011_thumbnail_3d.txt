@@ -1,0 +1,253 @@
+// ================= thumbnail 3D =================
+const thumbR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+thumbR.setSize(144, 144);
+const thumbs = new Map();
+function snapshotOf(obj) {
+  const sc = new THREE.Scene(); lights(sc); sc.add(obj);
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), r = Math.max(0.05, box.getSize(new THREE.Vector3()).length() / 2);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+  cam.position.set(c.x + r * 2.3, c.y + r * 1.1, c.z + r * 2.9); cam.lookAt(c);
+  thumbR.render(sc, cam);
+  return thumbR.domElement.toDataURL();
+}
+function thumbCreature(c) {
+  const key = JSON.stringify([c.model, c.parts, c.over, c.body, c.aura]);
+  if (!thumbs.has(key)) { const b = buildCreature(c); thumbs.set(key, snapshotOf(b.holder)); disposeTree(b.holder); }
+  return thumbs.get(key);
+}
+function thumbPart(node) {
+  const copy = node.clone(true), g = new THREE.Group();
+  node.getWorldQuaternion(copy.quaternion); node.getWorldScale(copy.scale); copy.position.set(0, 0, 0);
+  g.add(copy); return snapshotOf(g);
+}
+
+// ================= panel kiri =================
+function renderLeft() {
+  const box = $('#left-body'), top = box.scrollTop; box.textContent = '';
+  box.append(el('div', { className: 'wrap' }, btn('+ Hewan baru', () => addCreature('sheep'), 'primary'), btn('+ Tunggangan', () => addCreature('horse')), btn('Duplikat', () => addCreature(S.cur)),
+    btn(BUILTIN_IDS.includes(S.cur) ? 'Reset asli' : 'Hapus', removeOrReset, 'danger')));
+  CATS.forEach(([cat, label]) => {
+    const list = Object.values(S.creatures).filter(c => c.cat === cat);
+    if (!list.length) return;
+    box.append(el('div', { className: 'ttl', textContent: label }), el('div', { className: 'cards' }, list.map(c =>
+      el('button', { className: 'card' + (c.id === S.cur ? ' on' : ''), onclick: () => choose(c.id) }, el('img', { src: thumbCreature(c), alt: c.name }), el('span', { textContent: c.name })))));
+  });
+  const parts = Object.entries(cur.model.userData.parts).filter(([, n]) => n && n.isObject3D);
+  if (parts.length) box.append(el('div', { className: 'ttl', textContent: 'Aset bagian (3D)' }), el('div', { className: 'cards' }, parts.map(([name, n]) =>
+    el('button', { className: 'card' + (n.userData.path === selected ? ' on' : ''), onclick: () => { select(n.userData.path); renderLeft(); } }, el('img', { src: thumbPart(n), alt: name }), el('span', { textContent: name })))));
+  box.scrollTop = top;
+}
+function addCreature(from) {
+  const src = clone(S.creatures[from] || builtin(from));
+  let i = 1; while (S.creatures['makhluk' + i]) i++;
+  src.id = 'makhluk' + i; src.name = from === S.cur ? src.name + ' (salinan)' : 'Makhluk ' + i;
+  S.creatures[src.id] = src; commit(); choose(src.id);
+}
+function removeOrReset() {
+  const c = C(), base = BUILTIN_IDS.includes(c.id);
+  if (!confirm(base ? `Kembalikan ${c.name} ke kode asli?` : `Hapus ${c.name}?`)) return;
+  if (base) S.creatures[c.id] = builtin(c.id); else delete S.creatures[c.id];
+  commit(); choose(base ? c.id : 'horse');
+}
+function choose(id) {
+  S.cur = id; selected = ''; clip = 'idle'; t = 0;
+  if (mode === 'ride' && !C().ride.can) mode = 'solo';
+  particles.splice(0).forEach(drop);
+  rebuild(); frame(); save(); refresh();
+}
+
+// ================= bangun ulang =================
+let buildErrors = [];
+function rebuild() {
+  if (cur) { if (rider && rider.holder.parent) rider.holder.parent.remove(rider.holder); gizmo.detach(); scene.remove(cur.holder); disposeTree(cur.holder); LEGACY_FX.clear(); }
+  buildErrors = [];
+  cur = buildCreature(C(), buildErrors);
+  scene.add(cur.holder);
+  legacyKey = '';
+  if (!cur.at(selected)) selected = '';
+  poseCreature(); poseRider(0); attachGizmo();
+}
+
+// ================= inspector =================
+const TABS = ['Objek', 'Kode', 'Anim', 'Efek', 'Aura', 'Tubuh', 'Tunggang'];
+let tab = 'Objek', codeMode = 'model', codePart = '', fxKind = 'vfx', fxEvent = 'attack', riderEdit = 'ride_idle';
+// Editor kode live: apply() mengembalikan pesan error atau ''
+function liveCode(value, apply, height = 230) {
+  const status = el('div', { className: 'muted mono', textContent: 'Live: ketik, jeda sebentar, langsung diterapkan' });
+  const ta = el('textarea', { className: 'st-code', spellcheck: false, value, style: `height:${height}px` });
+  let timer, dirty = false;
+  const run = () => {
+    clearTimeout(timer);
+    if (!dirty) return;
+    let err; try { err = apply(ta.value); } catch (e) { err = e.message; }
+    status.textContent = err ? '✕ ' + err : '✓ Diterapkan';
+    status.style.color = err ? '#fda4af' : '#6ee7b7';
+    save();
+  };
+  ta.addEventListener('input', () => { dirty = true; clearTimeout(timer); timer = setTimeout(run, 600); });
+  ta.addEventListener('change', () => { run(); commit(); });
+  ta.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); } });
+  const set = v => { ta.value = v; dirty = true; run(); commit(); };
+  return { nodes: [ta, status], set, get: () => ta.value };
+}
+const syntax = (args, code) => { try { new Function(...args, code); return ''; } catch (e) { return e.message; } };
+const rebuildWithCheck = () => { rebuild(); return buildErrors.join(' | '); };
+function fullCode() {
+  const c = C(), out = ['// Pertahankan baris penanda "//=== ...".', '//=== MODEL', c.model];
+  if (c.legacy) out.push('//=== ANIMLAMA', c.anim);
+  else Object.entries(c.anims).forEach(([n, s]) => out.push('//=== ANIM ' + n, s));
+  out.push('//=== AURA', c.aura);
+  Object.entries(S.rider).forEach(([n, s]) => out.push('//=== PENUNGGANG ' + n, s));
+  return out.join('\n');
+}
+function applyFull(text) {
+  const sec = text.split(/^\/\/=== *(.+?) *$/m), c = C(), next = clone(c), nextRider = clone(S.rider);
+  if (sec.length < 3) return 'Penanda //=== tidak ditemukan';
+  for (let i = 1; i < sec.length; i += 2) {
+    const [kind, name] = sec[i].split(/\s+/), src = sec[i + 1].trim();
+    const err = syntax(['p', 'model', 'ctx'], src);
+    if (err) return sec[i] + ': ' + err;
+    if (kind === 'MODEL') next.model = src;
+    else if (kind === 'ANIMLAMA') next.anim = src;
+    else if (kind === 'ANIM' && name) next.anims[name] = src;
+    else if (kind === 'AURA') next.aura = src;
+    else if (kind === 'PENUNGGANG' && name in nextRider) nextRider[name] = src;
+    else return 'Bagian tidak dikenal: ' + sec[i];
+  }
+  S.creatures[c.id] = next; S.rider = nextRider;
+  return rebuildWithCheck();
+}
+function renderInspector() {
+  const c = C(), body = $('#insp-body'), keep = body.scrollTop;
+  $('#insp-head').textContent = `${c.name} › ${selected ? (cur.at(selected).name || 'mesh ' + selected) : 'seluruh model'}`;
+  const tabs = $('#insp-tabs'); tabs.textContent = '';
+  TABS.forEach(n => tabs.append(btn(n, () => { tab = n; renderInspector(); body.scrollTop = 0; }, tab === n ? 'on' : '')));
+  body.textContent = '';
+  ({ Objek: tabObject, Kode: tabCode, Anim: tabAnim, Efek: tabFx, Aura: tabAura, Tubuh: tabBody, Tunggang: tabRide })[tab](body, c);
+  body.scrollTop = keep;
+}
+function tabObject(body, c) {
+  const list = el('div', { id: 'outliner' });
+  cur.model.traverse(n => {
+    if (n.name === 'fx' || n.userData.path === undefined) return;
+    const depth = n.userData.path === '' ? 0 : n.userData.path.split('.').length;
+    list.append(el('div', { className: n.userData.path === selected ? 'on' : '', style: `padding-left:${6 + depth * 10}px`, textContent: (n === cur.model ? 'Model' : n.name || (n.isMesh ? 'mesh' : 'grup') + ' ' + n.userData.path), onclick: () => { select(n.userData.path); renderLeft(); } }));
+  });
+  body.append(card('Outliner', list));
+  if (!selected) { body.append(note('Klik bagian di viewport, outliner, atau aset 3D untuk mengedit posisi dan warnanya.')); return; }
+  const n = cur.at(selected), rest = cur.rest.find(x => x[0] === n) || [n, n.position, n.rotation, n.scale];
+  const tf = () => c.over.transforms[selected] || (c.over.transforms[selected] = { pos: rest[1].toArray(), rot: [rest[2].x, rest[2].y, rest[2].z], scale: rest[3].toArray() });
+  const vec = (title, key, arr, min, max, step) => card(title, ...['X', 'Y', 'Z'].map((ax, i) => slider(ax, arr[i], min, max, step, v => {
+    tf()[key][i] = v;
+    const o = key === 'pos' ? rest[1] : key === 'rot' ? rest[2] : rest[3];
+    o[ax.toLowerCase()] = v; poseCreature(); save();
+  }, commit)));
+  body.append(
+    vec('Posisi', 'pos', rest[1].toArray(), -2, 3, 0.01),
+    vec('Rotasi (radian)', 'rot', [rest[2].x, rest[2].y, rest[2].z], -3.14, 3.14, 0.01),
+    vec('Skala', 'scale', rest[3].toArray(), 0.05, 3, 0.01));
+  let mat = null; n.traverse(m => { if (!mat && m.isMesh && m.name !== 'fx' && m.material.color) mat = m.material; });
+  const setMat = (k, v) => { (c.over.materials[selected] || (c.over.materials[selected] = {}))[k] = v; rebuild(); save(); };
+  if (mat) body.append(card('Material',
+    el('label', { className: 'row muted' }, 'Warna', el('input', { type: 'color', className: 'st-color', value: hex(mat.color), oninput: e => setMat('color', e.target.value), onchange: commit })),
+    el('label', { className: 'row muted' }, 'Cahaya', el('input', { type: 'color', className: 'st-color', value: mat.emissive ? hex(mat.emissive) : '#000000', oninput: e => setMat('emissive', e.target.value), onchange: commit })),
+    ...[['emissiveIntensity', 'Intensitas', 0, 3], ['roughness', 'Kasar', 0, 1], ['metalness', 'Logam', 0, 1], ['opacity', 'Opasitas', 0.05, 1]].map(([k, l, a, b]) => slider(l, mat[k] ?? 0, a, b, 0.01, v => setMat(k, v), commit)),
+    el('label', { className: 'row muted' }, el('input', { type: 'checkbox', checked: !!mat.wireframe, onchange: e => { setMat('wireframe', e.target.checked); commit(); } }), 'Wireframe')));
+  body.append(el('div', { className: 'wrap' },
+    btn(n.visible ? 'Sembunyikan' : 'Tampilkan', () => { tf().visible = !n.visible; commit(); rebuild(); refresh(); }),
+    btn('Reset bagian ini', () => { delete c.over.transforms[selected]; delete c.over.materials[selected]; commit(); rebuild(); refresh(); }, 'danger')));
+}
+const PART_EXAMPLE = `// node = sendi yang dipilih
+ctx.cone(node, 0.05, 0.18, '#fef3c7', 0.08, 0.2, 0, 0, 0, -0.4);
+ctx.cone(node, 0.05, 0.18, '#fef3c7', -0.08, 0.2, 0, 0, 0, 0.4);`;
+function tabCode(body, c) {
+  const modes = [['part', 'Per bagian'], ['model', 'Badan / model'], ['full', 'Full code']];
+  body.append(el('div', { className: 'wrap' }, modes.map(([k, l]) => btn(l, () => { codeMode = k; renderInspector(); }, codeMode === k ? 'on' : ''))));
+  if (codeMode === 'part') {
+    const names = Object.keys(cur.model.userData.parts).filter(n => cur.model.userData.parts[n] && cur.model.userData.parts[n].isObject3D);
+    if (!names.includes(codePart)) codePart = names[0] || 'model';
+    const ed = liveCode(c.parts[codePart] || '', v => { const e = syntax(['THREE', 'node', 'model', 'ctx'], v); if (e) return e; if (v.trim()) c.parts[codePart] = v; else delete c.parts[codePart]; return rebuildWithCheck(); });
+    body.append(card('Tambahan kode per bagian',
+      el('select', { className: 'st-select', onchange: e => { codePart = e.target.value; renderInspector(); } }, (names.length ? names : ['model']).map(n => el('option', { value: n, textContent: n, selected: n === codePart }))),
+      el('div', { className: 'wrap' }, btn('Contoh', () => ed.set(PART_EXAMPLE), 'primary'), btn('Hapus', () => ed.set(''), 'danger')), ...ed.nodes));
+  } else if (codeMode === 'model') {
+    const ed = liveCode(c.model, v => { const e = syntax(['THREE', 'model', 'ctx'], v); if (e) return e; c.model = v; return rebuildWithCheck(); }, 420);
+    body.append(card(c.legacy ? 'Kode model (fungsi create…)' : 'Kode model', ...ed.nodes, note(c.legacy ? 'Kembalikan objek THREE.Group. Simpan sendi di group.userData.parts.' : 'ctx.part / box / ball / cone / cyl / addPart / getMat. Arah muka +z.')));
+  } else {
+    const ta = el('textarea', { className: 'st-code', spellcheck: false, value: fullCode(), style: 'height:430px' });
+    const status = el('div', { className: 'muted mono' });
+    body.append(card('Full code (model + animasi + aura + penunggang)', ta, el('div', { className: 'wrap' },
+      btn('▶ Terapkan', () => { const err = applyFull(ta.value); status.textContent = err ? '✕ ' + err : '✓ Diterapkan'; if (!err) { commit(); renderLeft(); } }, 'primary'),
+      btn('Salin', () => { ta.select(); document.execCommand('copy'); toast('Kode disalin'); })), status));
+  }
+}
+function tabAnim(body, c) {
+  if (c.legacy) {
+    const ed = liveCode(c.anim, v => { const e = syntax(['THREE'], v); if (e) return e; c.anim = v; legacyKey = ''; try { legacyAnim(c); } catch (x) { return x.message; } return ''; }, 430);
+    body.append(card('Animasi monster (satu fungsi untuk semua klip)', ...ed.nodes));
+    return;
+  }
+  const ed = liveCode(c.anims[clip] || '', v => { const e = syntax(['p', 'model', 'animTime', 'elapsed', 'state', 'ctx'], 'const t = animTime;\n' + v); if (e) return e; c.anims[clip] = v; poseCreature(); return animError; }, 320);
+  body.append(card('Animasi hewan › ' + clip, ...ed.nodes, note('Variabel: p (sendi), model, t, elapsed. Pose direset tiap frame, jadi pakai +=.')),
+    el('div', { className: 'wrap' }, btn('+ Klip baru', () => { const n = (prompt('Nama klip (huruf/angka/_):') || '').replace(/\W/g, ''); if (!n || c.anims[n]) return; c.anims[n] = '// ' + n + '\np.head.rotation.x += Math.sin(elapsed * 4) * 0.3;'; clip = n; commit(); refresh(); }, 'primary'),
+      !BASE_CLIPS.includes(clip) ? btn('Hapus klip', () => { delete c.anims[clip]; clip = 'idle'; commit(); refresh(); }, 'danger') : null));
+}
+const FX_EXAMPLE = {
+  vfx: `fx.burst({ color: '#fbbf24', count: 18, size: 0.035, speed: 1.6, life: 0.5 });
+fx.ring({ color: '#fde68a', radius: 0.6, life: 0.4 });`,
+  sfx: `// tone({type, from, to, dur, vol, delay})  noise({dur, vol, delay})
+tone({ type: 'sawtooth', from: 420, to: 180, dur: 0.25 });
+noise({ dur: 0.06, vol: 0.06 });`
+};
+function tabFx(body, c) {
+  const store = c[fxKind];
+  const ed = liveCode(store[fxEvent] || '', v => {
+    const args = fxKind === 'vfx' ? ['THREE', 'fx', 'event', 'scene'] : ['ac', 'tone', 'noise'], e = syntax(args, v); if (e) return e;
+    if (v.trim()) store[fxEvent] = v; else delete store[fxEvent];
+    return fire(fxEvent);
+  });
+  const sel = (val, list, on) => el('select', { className: 'st-select grow', onchange: e => { on(e.target.value); renderInspector(); } }, list.map(x => el('option', { value: x, textContent: x.toUpperCase(), selected: x === val })));
+  body.append(card('Kode live VFX / SFX',
+    el('div', { className: 'row' }, sel(fxKind, ['vfx', 'sfx'], v => fxKind = v), sel(fxEvent, EVENTS, v => fxEvent = v)),
+    el('div', { className: 'wrap' }, btn('▶ Coba', () => { const e = fire(fxEvent); if (!e && !store[fxEvent]) toast('Kodenya masih kosong'); }, 'primary'), btn('Contoh', () => ed.set(FX_EXAMPLE[fxKind])), btn('Hapus', () => ed.set(''), 'danger')),
+    ...ed.nodes),
+    note('attack & hit dipicu saat klip attack, step saat walk/run, hurt saat klip hit, interact saat Elus / Beri makan.'));
+}
+function tabAura(body, c) {
+  const ed = liveCode(c.aura, v => { const e = syntax(['THREE', 'model', 'ctx'], v); if (e) return e; c.aura = v; return rebuildWithCheck(); });
+  body.append(card('Aura / aset 3D (kode)',
+    el('div', { className: 'wrap' }, ['kristal', 'bola', 'cincin', 'halo', 'duri', 'sayap', 'partikel'].map(j => btn('+ ' + j, () => {
+      const part = selected && cur.at(selected).name ? `, part: '${cur.at(selected).name}'` : '';
+      ed.set(`ctx.aset3d('${j}', { warna: '#38bdf8', ukuran: 1, kecepatan: 1${part} });\n` + ed.get()); renderLeft();
+    }))),
+    btn('Hapus aura', () => { ed.set(''); renderLeft(); }, 'danger'), ...ed.nodes, note('Pilih bagian dulu kalau asetnya mau nempel di bagian itu.')));
+}
+function tabBody(body, c) {
+  const apply = (k, v) => { c.body[k] = v; rebuild(); save(); };
+  body.append(card('Proporsi', ...[['size', 'Ukuran total'], ['body', 'Badan'], ['head', 'Kepala'], ['neck', 'Leher'], ['legs', 'Kaki'], ['tail', 'Ekor']].map(([k, l]) => slider(l, c.body[k] || 1, 0.4, 2, 0.01, v => apply(k, v), () => { commit(); renderLeft(); }))),
+    btn('Reset proporsi', () => { c.body = {}; commit(); rebuild(); refresh(); }, 'danger'),
+    el('label', { className: 'row muted' }, 'Kategori', el('select', { className: 'st-select grow', onchange: e => { c.cat = e.target.value; commit(); renderLeft(); } }, CATS.map(([v, l]) => el('option', { value: v, textContent: l, selected: c.cat === v })))),
+    note('Proporsi kaki mengubah panjang kaki tanpa menggeser badan. Atur posisi badan di tab Objek kalau kaki melayang.'));
+}
+function tabRide(body, c) {
+  body.append(card('Karakter penunggang',
+    note(rider ? 'Termuat. Bawaan: CH-MP01. Muat valoria_character.json dari Studio Karakter supaya sama persis dengan karakter terbarumu.' : 'Gagal memuat: ' + riderError),
+    el('div', { className: 'wrap' }, btn('Muat karakter (.json)', () => $('#f-char').click(), 'primary'), btn('Pakai bawaan', () => { localStorage.removeItem(CHAR_KEY); loadRider(JSON.parse($('#charpkg').textContent)); rebuild(); refresh(); })),
+    btn('⬇ Kirim klip ke Studio Karakter (.json)', exportToCharacter)));
+  body.append(card('Pengaturan tunggangan',
+    el('label', { className: 'row muted' }, el('input', { type: 'checkbox', checked: c.ride.can, onchange: e => { c.ride.can = e.target.checked; if (!c.ride.can && mode === 'ride') mode = 'solo'; commit(); refresh(); } }), 'Bisa ditunggangi'),
+    ...[['x', 'Kiri/kanan'], ['y', 'Tinggi pelana'], ['z', 'Depan/blkg']].map(([k, l]) => slider(l, c.ride[k], -1, 1.5, 0.01, v => { c.ride[k] = v; save(); }, commit))));
+  const ed = liveCode(S.rider[riderEdit], v => { const e = syntax(['p', 'model', 'animTime', 'elapsed', 'state', 'ctx'], v); if (e) return e; S.rider[riderEdit] = v; poseRider(0); return riderError; }, 300);
+  body.append(card('Animasi karakter',
+    el('select', { className: 'st-select', onchange: e => { riderEdit = e.target.value; preview(riderEdit); } }, Object.keys(S.rider).map(n => el('option', { value: n, textContent: n, selected: n === riderEdit }))),
+    el('div', { className: 'wrap' }, btn('▶ Lihat klip ini', () => preview(riderEdit), 'primary'), btn('Reset klip', () => { ed.set(RIDER_CLIPS[riderEdit]); }, 'danger')),
+    ...ed.nodes, note('Variabel sama dengan Studio Karakter: p, model, animTime, elapsed, state, ctx.')));
+}
+function preview(name) {
+  if (name.startsWith('ride_')) {
+    if (!C().ride.can) return toast('Aktifkan "Bisa ditunggangi" dulu');
+    mode = 'ride'; clip = name.slice(5); t = 0; playing = true; frame(); refresh();
+  } else { interact(name); frame(); }
+}
+

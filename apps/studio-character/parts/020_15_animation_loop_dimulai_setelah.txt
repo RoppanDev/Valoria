@@ -1,0 +1,106 @@
+    // =========================================================================
+    // 15. ANIMATION LOOP (Dimulai setelah window.onload)
+    // =========================================================================
+    let lastNow = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
+      lastNow = now;
+      const spd = d.anim.speed;
+      elapsed += dt * spd;
+      if (playing && !isGizmoDrag) {
+        animT += dt * spd;
+        const c = clipCfg(anim), len = c ? c.dur : 4;
+        if (!d.anim.loop && animT >= len) { animT = len; playing = false; syncPlayBtn(); }
+        const mod = !d.anim.loop || (c && !c.loop) ? Math.min(animT, len) : animT % len;
+        $('#time-slider').value = mod;
+        $('#time-label').textContent = `t ${mod.toFixed(2)}s`;
+      }
+
+      if (model) {
+        pose(model, anim, animT);
+        if (!isGizmoDrag) model.userData.update(animT, dt, anim, d.cloth, d.rig);
+        // Efek ayunan pedang & hit dummy
+        const p = model.userData.parts;
+        const wpDef = bp.BLUEPRINT_CATALOG.weapons[d.loadout.weapon] || {};
+        const cc = clipCfg(anim), atk = bp.isAttack(anim);
+        const dur = cc ? cc.dur : (wpDef.cycle || 0.8) * 1.25;
+        const u = !atk ? 0 : (cc && !cc.loop ? Math.min(animT / dur, 0.999) : (animT % dur) / dur);
+        const swinging = atk && u > 0.34 && u < 0.72;
+        if (bp.updateTrail && p && p.weaponMesh) {
+          bp.updateTrail(model, swinging, elapsed, scene, wpDef.slashColor || 0x38bdf8);
+        }
+        if (foe.visible && simState.kontak && swinging && u > 0.48 && u < 0.56) {
+          foeShake = 1;
+        }
+      }
+
+      drawHelpers();
+      if (rightTab === 'Rig' && rigUI.sync) rigUI.sync();
+      if (bp && bp.updateEffects) bp.updateEffects(dt);
+      if (foe.visible) {
+        foeShake = Math.max(0, foeShake - dt * 5);
+        foe.position.x = Math.sin(elapsed * 55) * foeShake * 0.09;
+      }
+
+      cam.position.set(
+        Math.sin(orbit.a) * Math.cos(orbit.b) * orbit.r,
+        orbit.ty + Math.sin(orbit.b) * orbit.r,
+        Math.cos(orbit.a) * Math.cos(orbit.b) * orbit.r
+      );
+      cam.lookAt(0, orbit.ty, 0);
+      renderer.render(scene, cam);
+    }
+
+    // =========================================================================
+    // 16. INISIALISASI STUDIO SAAT WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      let restored = false;
+      try {
+        // Muat hasil Simpan bila cocok dengan file ini, selain itu pakai #pkg bawaan
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+          if (saved && saved.sig === pkgSig()) {
+            bp = compilePackage(saved.data);
+            build = new Function('return ' + saved.data.build)();
+            d = saved.data;
+            restored = true;
+          }
+        } catch (e) { console.warn('Simpanan lokal diabaikan:', e); }
+        if (!restored) {
+          d = JSON.parse($('#pkg').textContent);
+          bp = compilePackage(d);
+          build = new Function('return ' + d.build)();
+        }
+      } catch (err) {
+        console.error(err);
+        toast('Gagal inisialisasi paket karakter: ' + err.message, 'err', 5000);
+        return;
+      }
+
+      // Di layar kecil (tablet/mobile) sembunyikan side drawer di awal agar viewport lega
+      if (window.innerWidth <= 960) {
+        document.body.classList.add('no-left', 'no-right');
+        $('#rail-toggle-left').classList.remove('active');
+        $('#rail-toggle-right').classList.remove('active');
+      }
+
+      // Timeline animasi tertutup saat awal dibuka (Ctrl+J untuk menampilkan)
+      document.body.classList.add('no-bottom');
+      $('#rail-toggle-bottom').classList.remove('active');
+
+      applyViewportTheme('blueprint');
+      setupEvents();
+      resizeViewport();
+      refreshAll();
+      syncPlayBtn();
+      hist = [snapshot()];
+      markDirty(false);
+      if (restored) toast('Simpanan terakhir dipulihkan (lihat Bantuan untuk kembali ke bawaan)', 'ok', 3500);
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,88 @@
+// ================= animasi =================
+const clipNames = c => c.legacy ? LEGACY_CLIPS : [...BASE_CLIPS, ...Object.keys(c.anims).filter(n => !BASE_CLIPS.includes(n))];
+const fnCache = new Map();
+const compile = (args, code) => {
+  const k = args.join() + '\0' + code;
+  if (!fnCache.has(k)) { if (fnCache.size > 150) fnCache.clear(); fnCache.set(k, new Function(...args, code)); }
+  return fnCache.get(k);
+};
+let cur = null, clip = 'idle', t = 0, elapsed = 0, playing = true, speed = 1, animError = '';
+const legacyState = {};
+let legacyFn = null, legacyKey = '';
+function legacyAnim(c) {
+  if (legacyKey === c.anim) return legacyFn;
+  legacyKey = c.anim; legacyFn = null;
+  if (!c.anim.trim()) return null;
+  const names = [...c.anim.matchAll(/function\s+([\w$]+)\s*\(/g)].map(m => m[1]);
+  const name = names.find(n => n.startsWith('update') && n !== 'updateEffects') || names[names.length - 1];
+  const code = c.anim.replace(/(?:const|let|var)\s+effects\s*=\s*\[\s*\]\s*;?/, 'const effects = __fx;');
+  legacyFn = new Function('THREE', 'scene', '__fx', 'currentType', 'spawnAttackEffect', 'spawnHitEffect', 'spawnGoblinSlashEffect', 'updateEffects', code + '\nreturn ' + name + ';')
+    (THREE, scene, LEGACY_FX.effects, c.id, LEGACY_FX.spawnAttackEffect, LEGACY_FX.spawnHitEffect, LEGACY_FX.spawnGoblinSlashEffect, LEGACY_FX.updateEffects);
+  return legacyFn;
+}
+function poseCreature() {
+  const c = C(), m = cur.model;
+  if (gizmo.dragging) return;
+  m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
+  cur.rest.forEach(([n, p, r, s]) => { n.position.copy(p); n.rotation.copy(r); n.scale.copy(s); });
+  // saat mengedit dengan gizmo, tampilkan pose diam
+  if (tool !== 'select') return;
+  try {
+    if (c.legacy) { const fn = legacyAnim(c); if (fn) fn(m, clip, t, elapsed, legacyState); }
+    else {
+      const code = c.anims[clip];
+      if (code) compile(['p', 'model', 'animTime', 'elapsed', 'state', 'ctx'], 'const t = animTime;\n' + code)(m.userData.parts, m, t, elapsed, legacyState, {});
+    }
+    animError = '';
+  } catch (e) { animError = e.message; }
+}
+
+// ================= efek =================
+const particles = [], unit = new THREE.OctahedronGeometry(1);
+let ac;
+function runSfx(code) {
+  ac = ac || new AudioContext();
+  const env = (node, vol, at, dur) => { const g = ac.createGain(); g.gain.setValueAtTime(Math.max(0.001, vol), at); g.gain.exponentialRampToValueAtTime(0.001, at + dur); node.connect(g).connect(ac.destination); node.start(at); node.stop(at + dur); };
+  const tone = ({ type = 'sine', from = 440, to = from, dur = 0.2, vol = 0.1, delay = 0 } = {}) => { const o = ac.createOscillator(), at = ac.currentTime + delay; o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(Math.max(1, to), at + dur); env(o, vol, at, dur); };
+  const noise = ({ dur = 0.2, vol = 0.1, delay = 0 } = {}) => { const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(); s.buffer = b; env(s, vol, ac.currentTime + delay, dur); };
+  new Function('ac', 'tone', 'noise', code)(ac, tone, noise);
+}
+function runVfx(code, name) {
+  const size = new THREE.Box3().setFromObject(cur.holder).getSize(new THREE.Vector3());
+  const origin = new THREE.Vector3(0, name === 'step' ? 0.04 : size.y * 0.55, name === 'step' ? 0 : size.z * 0.55);
+  const push = q => { if (particles.length > 400) drop(particles.shift()); scene.add(q.m); particles.push(q); };
+  const mesh = (geo, color = '#38bdf8') => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.position.copy(origin); return m; };
+  const fx = {
+    origin, mesh,
+    add(m, { life = 0.5, update } = {}) { push({ m, age: 0, life, update }); return m; },
+    burst({ color = '#38bdf8', count = 12, size: s = 0.035, speed: v = 1.6, life = 0.45, gravity = 3, up = 0 } = {}) {
+      for (let i = 0; i < Math.min(count, 120); i++) {
+        const m = new THREE.Mesh(unit, mesh(undefined, color).material); m.position.copy(origin); m.scale.setScalar(s);
+        const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).normalize().multiplyScalar(v * (0.5 + Math.random())); d.y += up;
+        push({ m, d, gravity, size: s, age: 0, life });
+      }
+    },
+    ring({ color = '#38bdf8', radius = 0.5, life = 0.4 } = {}) {
+      const m = mesh(new THREE.TorusGeometry(1, 0.04, 6, 36), color); m.rotation.x = Math.PI / 2; m.scale.setScalar(0.01);
+      push({ m, age: 0, life, update: (dt, k) => { m.scale.setScalar(Math.max(0.01, radius * k)); m.material.opacity = 1 - k; } });
+    }
+  };
+  new Function('THREE', 'fx', 'event', 'scene', code)(THREE, fx, name, scene);
+}
+function drop(q) { scene.remove(q.m); if (q.m.geometry !== unit) q.m.geometry.dispose(); q.m.material.dispose(); }
+function fire(name) {
+  const c = C(), errs = [];
+  if (c.vfx[name]) try { runVfx(c.vfx[name], name); } catch (e) { errs.push('VFX: ' + e.message); }
+  if (c.sfx[name]) try { runSfx(c.sfx[name]); } catch (e) { errs.push('SFX: ' + e.message); }
+  if (errs.length) toast(errs.join(' | '));
+  return errs.join(' | ');
+}
+function stepParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const q = particles[i], k = (q.age += dt) / q.life;
+    if (k >= 1) { drop(q); particles.splice(i, 1); continue; }
+    if (q.d) { q.m.position.addScaledVector(q.d, dt); q.d.y -= q.gravity * dt; q.m.scale.setScalar(q.size * (1 - k)); q.m.material.opacity = 1 - k; }
+    else if (q.update) try { q.update(dt, k, q.m); } catch (e) { q.update = null; }
+  }
+}
+

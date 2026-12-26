@@ -1,0 +1,213 @@
+    // =========================================================================
+    // BAGIAN J: UI RENDERING (3D ASSET THUMBNAILS, BIOME PALETTE, INSPECTOR)
+    // =========================================================================
+    // ===================== MODUL ALBEDO & BIOMA (TAHAP 1) =====================
+    const BIOME_GRID_RES = 256, BIOME_SLUG_ROAD_FROM = 12;
+    const BIOME_REGISTRY = [...BIOME_PALETTE_NATURE, ...BIOME_PALETTE_ROAD].map((sw, id) => {
+      const category = id === 11 ? 'air' : id === 15 || id === 16 ? 'struktur' : id >= BIOME_SLUG_ROAD_FROM ? 'jalan' : 'alam';
+      const isExclude = id >= 11;
+      return { numericId: id, slug: sw.name.toLowerCase().replace(/ /g, '_'), label: sw.name, group: id >= BIOME_SLUG_ROAD_FROM ? 'jalan' : 'alam', category, isExclude,
+        color: sw.hex, source: 'builtin', tileMeters: 6, hasTexture: false, textureSlug: null, scatterEnabled: !isExclude };
+    });
+    const getBiomeById = (id) => BIOME_REGISTRY.find((b) => b.numericId === id) || BIOME_REGISTRY[0];
+    const getBiomeBySlug = (slug) => BIOME_REGISTRY.find((b) => b.slug === slug) || null;
+    function allocateCustomBiomeId() {
+      for (let i = 18; i <= 253; i++) if (!BIOME_REGISTRY.some((b) => b.numericId === i)) return i;
+      showToast('Slot tekstur custom penuh.', 'err'); return null;
+    }
+    function sanitizeBiomeSlug(raw) {
+      const base = 'custom_' + (String(raw).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'tekstur');
+      let slug = base, n = 2; while (getBiomeBySlug(slug)) slug = base + '_' + n++; return slug;
+    }
+
+    const biomeIdMap = new Uint8Array(BIOME_GRID_RES * BIOME_GRID_RES), roadExcludeMap = new Uint8Array(BIOME_GRID_RES * BIOME_GRID_RES);
+    const makeCanvas = (s) => Object.assign(document.createElement('canvas'), { width: s, height: s });
+    let albedoRes = 1024, baseTerrainCanvas = makeCanvas(1024), roadLayerCanvas = makeCanvas(1024), albedoCanvas = makeCanvas(1024);
+    const stampCanvas = makeCanvas(64), stampCtx = stampCanvas.getContext('2d');
+    let albedoTexture = null, albedoNeedsUpload = false, paintCache = null, lastPaintPx = null, syncedColors = null;
+    const biomeImages = new Map(), biomePatterns = new Map(), customRecords = new Map();
+
+    const worldToUV = (x, z) => ({ u: (x - (terrainMesh ? terrainMesh.position.x : 0)) / state.world.width + 0.5, v: (z - (terrainMesh ? terrainMesh.position.z : 0)) / state.world.depth + 0.5 });
+    function worldToBiomeIndex(x, z) {
+      const { u, v } = worldToUV(x, z), c = (n) => Math.max(0, Math.min(BIOME_GRID_RES - 1, Math.floor(n * BIOME_GRID_RES) || 0));
+      return c(v) * BIOME_GRID_RES + c(u);
+    }
+    function compositeTerrainAlbedo(rect) {
+      const r = rect || { x: 0, y: 0, w: albedoRes, h: albedoRes };
+      const x = Math.max(0, Math.floor(r.x)), y = Math.max(0, Math.floor(r.y)), w = Math.min(albedoRes, Math.ceil(r.x + r.w)) - x, h = Math.min(albedoRes, Math.ceil(r.y + r.h)) - y;
+      if (!(w > 0 && h > 0)) return;
+      const g = albedoCanvas.getContext('2d');
+      g.clearRect(x, y, w, h); g.drawImage(baseTerrainCanvas, x, y, w, h, x, y, w, h); g.drawImage(roadLayerCanvas, x, y, w, h, x, y, w, h);
+      markAlbedoDirty();
+    }
+    function markAlbedoDirty() { albedoNeedsUpload = true; paintCache = null; }
+    function flushAlbedoUpload() { if (albedoNeedsUpload && albedoTexture) { albedoTexture.needsUpdate = true; albedoNeedsUpload = false; } }
+    function ensureAlbedoTexture() {
+      if (albedoTexture) return albedoTexture;
+      // Renderer memakai keluaran linear (sama dengan warna vertex lama), sehingga encoding tekstur dibiarkan bawaan agar tidak menggelap.
+      albedoTexture = new THREE.CanvasTexture(albedoCanvas);
+      albedoTexture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      return albedoTexture;
+    }
+    function setAlbedoResolution(res) {
+      res = res === 2048 ? 2048 : 1024; if (res === albedoRes) return;
+      const resample = (src) => { const c = makeCanvas(res); c.getContext('2d').drawImage(src, 0, 0, res, res); return c; };
+      baseTerrainCanvas = resample(baseTerrainCanvas); roadLayerCanvas = resample(roadLayerCanvas); albedoCanvas = makeCanvas(res); albedoRes = res;
+      if (albedoTexture) albedoTexture.dispose(); albedoTexture = null; biomePatterns.clear();
+      if (terrainMesh) { terrainMesh.material.map = ensureAlbedoTexture(); terrainMesh.material.needsUpdate = true; }
+      rebuildRoadLayer(false); $('#sel-albedo-res').value = String(res);
+    }
+
+    // Menyalin perubahan warna vertex dari alat lama (jalan, sungai, generator) ke kanvas dasar
+    function syncLegacyColors() {
+      const n = TERRAIN_SEG + 1, full = !syncedColors;
+      const small = makeCanvas(n), img = small.getContext('2d').createImageData(n, n);
+      let x0 = n, y0 = n, x1 = -1, y1 = -1;
+      for (let i = 0; i < n * n; i++) {
+        const k = i * 3;
+        if (!full && Math.abs(syncedColors[k] - terrainColors[k]) + Math.abs(syncedColors[k + 1] - terrainColors[k + 1]) + Math.abs(syncedColors[k + 2] - terrainColors[k + 2]) < 0.004) continue;
+        for (let c = 0; c < 3; c++) img.data[i * 4 + c] = Math.round(Math.max(0, Math.min(1, terrainColors[k + c])) * 255);
+        img.data[i * 4 + 3] = 255;
+        const x = i % n, y = Math.floor(i / n); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      if (x1 < 0) return;
+      syncedColors = new Float32Array(terrainColors);
+      small.getContext('2d').putImageData(img, 0, 0);
+      const s = albedoRes / TERRAIN_SEG;
+      baseTerrainCanvas.getContext('2d').drawImage(small, -s / 2, -s / 2, n * s, n * s);
+      compositeTerrainAlbedo({ x: (x0 - 1) * s, y: (y0 - 1) * s, w: (x1 - x0 + 2) * s, h: (y1 - y0 + 2) * s });
+    }
+    // Hanya untuk migrasi proyek lama: tebak ID dari warna terdekat
+    function migrateBiomeIds() {
+      const rgb = BIOME_REGISTRY.slice(0, 18).map((b) => { const c = new THREE.Color(b.color); return [c.r, c.g, c.b]; });
+      for (let gz = 0; gz < BIOME_GRID_RES; gz++) for (let gx = 0; gx < BIOME_GRID_RES; gx++) {
+        const k = (Math.round((gz + 0.5) / BIOME_GRID_RES * TERRAIN_SEG) * (TERRAIN_SEG + 1) + Math.round((gx + 0.5) / BIOME_GRID_RES * TERRAIN_SEG)) * 3;
+        let best = 0, dist = Infinity;
+        rgb.forEach((c, id) => { const d = (c[0] - terrainColors[k]) ** 2 + (c[1] - terrainColors[k + 1]) ** 2 + (c[2] - terrainColors[k + 2]) ** 2; if (d < dist) { dist = d; best = id; } });
+        biomeIdMap[gz * BIOME_GRID_RES + gx] = best;
+      }
+    }
+
+    function fillPaintSource(g, ox, oy, w, h, patterns) {
+      const biome = state.brush.biomeId === null || state.brush.biomeId === undefined ? null : getBiomeById(state.brush.biomeId);
+      const img = biome && biome.hasTexture ? biomeImages.get(biome.slug) : null;
+      g.save(); g.translate(-ox, -oy);
+      if (img) {
+        let pat = patterns.get(biome.slug); if (!pat) { pat = g.createPattern(img, 'repeat'); patterns.set(biome.slug, pat); }
+        const tile = Math.max(8, Math.min(albedoRes, Math.max(0.5, Math.min(64, biome.tileMeters || 4)) / Math.max(1, state.world.width) * albedoRes));
+        const sx = tile / img.width, sy = tile * state.world.width / Math.max(1, state.world.depth) / img.height;
+        g.fillStyle = pat;
+        if (pat.setTransform && typeof DOMMatrix !== 'undefined') { pat.setTransform(new DOMMatrix().scale(sx, sy)); g.fillRect(ox, oy, w, h); }
+        else { g.scale(sx, sy); g.fillRect(ox / sx, oy / sy, w / sx, h / sy); }
+      } else { g.fillStyle = biome ? biome.color : state.brush.color; g.fillRect(ox, oy, w, h); }
+      g.restore();
+    }
+    function stampPaint(px, py, radius) {
+      const pad = Math.ceil(radius) + 2, size = pad * 2, ox = Math.floor(px) - pad, oy = Math.floor(py) - pad;
+      if (stampCanvas.width < size) { stampCanvas.width = stampCanvas.height = size; biomePatterns.clear(); }
+      const g = stampCtx;
+      g.clearRect(0, 0, stampCanvas.width, stampCanvas.height);
+      fillPaintSource(g, ox, oy, size, size, biomePatterns);
+      if (isShapedBrush()) {
+        // Bentuk non-lingkaran, alpha, noise, dan lereng dihitung per piksel
+        const cx = (px / albedoRes - 0.5) * state.world.width, cz = (py / albedoRes - 0.5) * state.world.depth, angle = brushAngle();
+        maskPixels(g, ox, oy, size, size, (x, z) => computeBrushWeight(x, z, cx, cz, angle), paintStrength());
+        baseTerrainCanvas.getContext('2d').drawImage(stampCanvas, 0, 0, size, size, ox, oy, size, size);
+        compositeTerrainAlbedo({ x: ox, y: oy, w: size, h: size });
+        return;
+      }
+      const hard = Math.max(0, Math.min(0.99, state.brush.hardness || 0)), alpha = Math.max(0.05, Math.min(1, state.brush.strength || 0.5));
+      const grad = g.createRadialGradient(px - ox, py - oy, radius * hard, px - ox, py - oy, radius);
+      grad.addColorStop(0, `rgba(255,255,255,${alpha})`); grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = grad; g.fillRect(0, 0, stampCanvas.width, stampCanvas.height); g.restore();
+      baseTerrainCanvas.getContext('2d').drawImage(stampCanvas, 0, 0, size, size, ox, oy, size, size);
+      compositeTerrainAlbedo({ x: ox, y: oy, w: size, h: size });
+    }
+    function writeBiomeIds(x, z) {
+      let id = state.brush.biomeId;
+      if (id === null || id === undefined) { if (!$('#chk-paint-override').checked) return; id = 254; }
+      if ((state.brush.strength || 0) < 0.25) return;
+      const hard = Math.max(0, Math.min(0.99, state.brush.hardness || 0)), r = state.brush.radius, reach = r * (hard + (1 - hard) * 0.55);
+      const cw = state.world.width / BIOME_GRID_RES, cd = state.world.depth / BIOME_GRID_RES;
+      for (let wz = z - reach; wz <= z + reach; wz += cd) for (let wx = x - reach; wx <= x + reach; wx += cw) {
+        const { u, v } = worldToUV(wx, wz);
+        if (u >= 0 && u < 1 && v >= 0 && v < 1 && Math.hypot(wx - x, wz - z) <= reach) biomeIdMap[worldToBiomeIndex(wx, wz)] = id;
+      }
+    }
+    function paintTerrainAt(pt, isFirst) {
+      const { u, v } = worldToUV(pt.x, pt.z), now = { x: u * albedoRes, y: v * albedoRes, wx: pt.x, wz: pt.z };
+      if (!Number.isFinite(now.x + now.y)) return;
+      const radius = Math.max(1, state.brush.radius / Math.max(1, state.world.width) * albedoRes);
+      const extent = state.brush.shape === 'box' ? Math.hypot(1, 1 / state.brush.boxAspect) : state.brush.shape === 'polygon' ? 1 / Math.cos(Math.PI / state.brush.polygonSides) : 1;
+      if (isFirst) brushFx.dir = null;
+      const from = isFirst || !lastPaintPx ? now : lastPaintPx;
+      const dist = Math.hypot(now.x - from.x, now.y - from.y), step = Math.max(1, radius * 0.25);
+      if (!isFirst && dist < step) return;
+      const count = Math.max(1, Math.min(128, Math.ceil(dist / step)));
+      for (let i = 1; i <= count; i++) {
+        const t = i / count;
+        brushFx.stamp++;
+        if (dist > 0.5) brushFx.dir = Math.atan2(now.wz - from.wz, now.wx - from.wx);
+        const wx = from.wx + (now.wx - from.wx) * t, wz = from.wz + (now.wz - from.wz) * t;
+        stampPaint(from.x + (now.x - from.x) * t, from.y + (now.y - from.y) * t, radius * (isShapedBrush() ? extent : 1));
+        if (isShapedBrush()) { const angle = brushAngle(), r = state.brush.radius * extent; writeMaskedIds(wx - r, wz - r, wx + r, wz + r, (x, z) => computeBrushWeight(x, z, wx, wz, angle), paintStrength()); }
+        else writeBiomeIds(wx, wz);
+      }
+      lastPaintPx = now; pointerState.sculptDirty = true;
+    }
+
+    function resetTerrainPaint(fillColor) {
+      baseTerrainCanvas.getContext('2d').clearRect(0, 0, albedoRes, albedoRes);
+      roadLayerCanvas.getContext('2d').clearRect(0, 0, albedoRes, albedoRes);
+      state.world.roads = []; roadEd.roadId = roadEd.nodeId = null; if (roadEd.group) drawRoadGizmo(); biomeIdMap.fill(0); roadExcludeMap.fill(0); syncedColors = null; lastPaintPx = null; paintCache = null; restoreToken++;
+      if (fillColor) { const c = new THREE.Color(fillColor); for (let i = 0; i < terrainColors.length; i += 3) terrainColors.set([c.r, c.g, c.b], i); }
+    }
+
+    // ---- Serialisasi ----
+    function bytesToBase64(a) { let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s); }
+    function base64ToBytes(str, target) { const s = atob(str); if (s.length !== target.length) return; for (let i = 0; i < s.length; i++) target[i] = s.charCodeAt(i); }
+    function paintSnapshot() {
+      if (!paintCache) paintCache = { image: baseTerrainCanvas.toDataURL('image/webp', 0.92), ids: bytesToBase64(biomeIdMap) };
+      return paintCache;
+    }
+    let restoreToken = 0;
+    function restorePaint(image, ids) {
+      if (ids) base64ToBytes(ids, biomeIdMap);
+      syncedColors = new Float32Array(terrainColors);
+      const img = new Image(), token = ++restoreToken;
+      img.onload = () => {
+        if (token !== restoreToken) return;
+        const g = baseTerrainCanvas.getContext('2d'); g.clearRect(0, 0, albedoRes, albedoRes); g.drawImage(img, 0, 0, albedoRes, albedoRes); compositeTerrainAlbedo();
+      };
+      img.src = image;
+    }
+    function getTerrainDataSnapshot() {
+      const p = paintSnapshot();
+      return { schemaVersion: 2, albedoRes, biomeGridRes: BIOME_GRID_RES, biomeIdMapBase64: p.ids, roadExcludeMapBase64: bytesToBase64(roadExcludeMap), baseTerrainDataUrl: p.image,
+        customBiomeMeta: BIOME_REGISTRY.filter((b) => b.source === 'custom').map((b) => ({ numericId: b.numericId, slug: b.slug, label: b.label, category: b.category, isExclude: b.isExclude, fallbackColor: b.color, defaultTileMeters: b.tileMeters })) };
+    }
+    function loadTerrainData(t) {
+      biomeIdMap.fill(0); roadExcludeMap.fill(0);
+      if (!t || !t.baseTerrainDataUrl) { syncedColors = null; migrateBiomeIds(); return; }
+      setAlbedoResolution(t.albedoRes);
+      // Petakan ID di berkas ke ID lokal; ID custom tanpa metadata jatuh ke 0
+      const remap = new Uint8Array(256); for (let i = 0; i < 256; i++) remap[i] = i < 18 || i >= 254 ? i : 0;
+      (Array.isArray(t.customBiomeMeta) ? t.customBiomeMeta : []).forEach((m) => {
+        if (!m || !Number.isInteger(m.numericId) || m.numericId < 18 || m.numericId > 253 || typeof m.slug !== 'string') return;
+        const color = String(m.fallbackColor || '#808080').toLowerCase(), label = String(m.label || m.slug).slice(0, 24);
+        // Cocokkan juga lewat label, sehingga salinan hasil impor sebelumnya dipakai ulang
+        const match = BIOME_REGISTRY.find((b) => b.source === 'custom' && b.color.toLowerCase() === color && (b.slug === m.slug || b.label === label));
+        if (match) { remap[m.numericId] = match.numericId; return; }
+        const id = BIOME_REGISTRY.some((b) => b.numericId === m.numericId) ? allocateCustomBiomeId() : m.numericId;
+        if (id === null) return;
+        registerCustomBiome({ ...m, label, fallbackColor: color, numericId: id, slug: getBiomeBySlug(m.slug) ? sanitizeBiomeSlug(label) : m.slug }, null);
+        remap[m.numericId] = id;
+      });
+      if (t.roadExcludeMapBase64) base64ToBytes(t.roadExcludeMapBase64, roadExcludeMap);
+      const ids = new Uint8Array(biomeIdMap.length);
+      if (t.biomeIdMapBase64) base64ToBytes(t.biomeIdMapBase64, ids);
+      for (let i = 0; i < ids.length; i++) ids[i] = remap[ids[i]];
+      paintCache = null; selectBiome(0);
+      restorePaint(t.baseTerrainDataUrl, bytesToBase64(ids)); renderBiomeSwatches();
+    }
+

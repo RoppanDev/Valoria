@@ -1,0 +1,24 @@
+{
+  "output": "valoria_map_studio.html",
+  "parts": [
+    "001_doctype_html.txt",
+    "002_body_class_h_screen_w.txt",
+    "003_script.txt",
+    "004_bagian_a_runtime_prert_maprt.txt",
+    "005_bagian_b_konstanta_palet_bioma.txt",
+    "006_bagian_c_builder_3d_termasuk.txt",
+    "007_bagian_d_state_global.txt",
+    "008_bagian_e_material_cache_helper.txt",
+    "009_bagian_f_terrain_heightmap_lubang.txt",
+    "010_bagian_g_collider_3d_sub.txt",
+    "011_bagian_h_overlays_gizmo_entitas.txt",
+    "012_bagian_i_sculpt_engine_lubang.txt",
+    "013_bagian_j_ui_rendering_3d.txt",
+    "014_kuas_studio_tahap_2_modul.txt",
+    "015_jalan_node_spline_tahap_2.txt",
+    "016_bagian_k_diagnostik_export_html.txt",
+    "017_script_src_https_cdnjs_cloudflare.txt",
+    "018_bagian_l_pencahayaan_kamera_interaksi.txt",
+    "019_function_initresizers.txt"
+  ]
+}

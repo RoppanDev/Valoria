@@ -1,0 +1,99 @@
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#0e1217;font-family:system-ui,sans-serif}canvas{display:block;width:100%;height:100%}#hud{position:fixed;top:12px;left:12px;background:#000a;color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;border:1px solid #ffffff22}#prompt{display:none;position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#3b0764ee;border:1px solid #a78bfa;color:#fff;padding:8px 18px;border-radius:99px;font-weight:600}</style></head>
+<body><div id="hud"><b>${payload.world.name}</b> • WASD Jalan • Shift Lari • <b>Spasi Lompat</b> • <b>E Buka Pintu</b><div id="surf" style="color:#ffd166;font-family:monospace">Tanah</div></div><div id="prompt">[E] Buka / Tutup</div>
+<script>
+const MAP_DATA = ${jsonStr};
+const groundTex = new THREE.TextureLoader().load(MAP_DATA.terrainData.baseTerrainDataUrl);
+const ValoriaCSG = (${createValoriaCSG.toString()})();
+const scene = new THREE.Scene(), sky = { bg: 0x6f9ec9, fog: 0x7ba8cf };
+scene.background = new THREE.Color(sky.bg); scene.fog = new THREE.FogExp2(sky.fog, MAP_DATA.world.fogDensity || 0.0042);
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.2, 550);
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = MAP_DATA.world.exposure || 0.82; document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x9ec0de, 0x3b4733, MAP_DATA.world.hemiIntensity || 0.56));
+const sun = new THREE.DirectionalLight(0xffe8c2, MAP_DATA.world.sunIntensity || 0.72); sun.position.set(70,90,52); sun.castShadow = true; scene.add(sun);
+const SEG = MAP_DATA.terrain.seg, W = MAP_DATA.world.width, D = MAP_DATA.world.depth, H = MAP_DATA.terrain.heights, C = MAP_DATA.terrain.colors, HL = MAP_DATA.terrain.holes || [];
+const tGeo = new THREE.PlaneGeometry(W, D, SEG, SEG); tGeo.rotateX(-Math.PI/2);
+const pos = tGeo.attributes.position, col = new Float32Array(pos.count*3);
+for(let i=0;i<pos.count;i++){ pos.setY(i,H[i]); col[i*3]=C[i*3]; col[i*3+1]=C[i*3+1]; col[i*3+2]=C[i*3+2]; }
+tGeo.setAttribute('color', new THREE.BufferAttribute(col,3));
+const idx=[]; for(let iz=0;iz<SEG;iz++) for(let ix=0;ix<SEG;ix++){ if(HL[iz*SEG+ix]===1)continue; const a=iz*(SEG+1)+ix,b=a+1,c=(iz+1)*(SEG+1)+ix,d=c+1; idx.push(a,c,b,b,c,d); }
+tGeo.setIndex(idx); tGeo.computeVertexNormals();
+scene.add(new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({ map:groundTex, roughness:0.96, side:THREE.DoubleSide })));
+if(MAP_DATA.world.waterEnabled){ const wm=new THREE.Mesh(new THREE.PlaneGeometry(W+20,D+20),new THREE.MeshStandardMaterial({color:MAP_DATA.world.waterColor||0x2b7cb3,transparent:true,opacity:0.78})); wm.rotation.x=-Math.PI/2; wm.position.y=MAP_DATA.world.waterLevel; scene.add(wm); }
+const getH=(x,z)=>{const gx=((x+W/2)/W)*SEG,gz=((z+D/2)/D)*SEG,ix=Math.floor(gx),iz=Math.floor(gz);if(HL[iz*SEG+ix]===1)return -25;const fx=Math.max(0,Math.min(1,gx-ix)),fz=Math.max(0,Math.min(1,gz-iz)),at=(a,b)=>H[Math.max(0,Math.min(SEG,b))*(SEG+1)+Math.max(0,Math.min(SEG,a))];return (at(ix,iz)*(1-fx)+at(ix+1,iz)*fx)*(1-fz)+(at(ix,iz+1)*(1-fx)+at(ix+1,iz+1)*fx)*fz;};
+const mc=new Map(), getMat=(h,o={})=>{const k=h+JSON.stringify(o);if(mc.has(k))return mc.get(k);const m=new THREE.MeshStandardMaterial({color:h,roughness:o.rough??0.85,metalness:o.metal??0.05,flatShading:!!o.flat,transparent:(o.op??1)<1,opacity:o.op??1,side:o.double?THREE.DoubleSide:THREE.FrontSide});if(o.emissive){m.emissive=new THREE.Color(o.emissive);m.emissiveIntensity=o.emInt??0.6;}mc.set(k,m);return m;};
+const addPart=(p,g,m,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const ms=new THREE.Mesh(g,m);ms.position.set(x,y,z);ms.rotation.set(rx,ry,rz);ms.castShadow=true;ms.receiveShadow=true;p.add(ms);return ms;};
+const createGableRoof=(w,h,d,m)=>{const s=new THREE.Shape();s.moveTo(-w/2,0);s.lineTo(0,h);s.lineTo(w/2,0);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:false});g.translate(0,0,-d/2);return new THREE.Mesh(g,m);};
+const CSG_HELP = { cutOpening: ValoriaCSG.cutOpening };
+const BUILDERS = {\n${buildersObj}\n};
+MAP_DATA.waterTris.forEach(v=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();scene.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x2d8bc4,transparent:true,opacity:0.8,side:THREE.DoubleSide,depthWrite:false})));});
+const waterAt=(x,z)=>{const ix=Math.floor((x/W+0.5)*SEG),iz=Math.floor((z/D+0.5)*SEG),c=ix>=0&&iz>=0&&ix<SEG&&iz<SEG?MAP_DATA.waterCells[iz*SEG+ix]:undefined;return Math.max(MAP_DATA.world.waterEnabled?MAP_DATA.world.waterLevel:-1e9,c===undefined?-1e9:c);};
+${swimStep.toString()}
+${waterFx.toString()}
+const fx={};
+${nameParts.toString()}
+${makeAnimDriver.toString()}
+const anims=[], cols=[];
+MAP_DATA.entities.forEach(e=>{
+  const al=[], ctx={addCollider:()=>{},getMat,addPart,createGableRoof,cutOpening:CSG_HELP.cutOpening,subtract:ValoriaCSG.subtract,union:ValoriaCSG.union,makeCutter:ValoriaCSG.makeCutterMesh,onAnim:f=>al.push(f),tint:e.tint,c1:e.tint,meta:e.meta||{}};
+  const make=()=>{al.length=0; let raw; try{const code=e.customCode||(MAP_DATA.assetCodeOverrides&&MAP_DATA.assetCodeOverrides[e.assetId]);raw=code?new Function('THREE','ctx','c1','c2',nameParts(code))(THREE,ctx,e.tint||'#c9beaa','#555'):BUILDERS[e.assetId]?BUILDERS[e.assetId](THREE,ctx,e.tint):new THREE.Group();}catch(err){raw=new THREE.Group();}
+  const own=al.slice(); return {group:raw&&raw.group?raw.group:raw, animate:(raw&&raw.animate)||(own.length?(dt,t,s)=>own.forEach(f=>f(dt,t,s)):null)}; };
+  const built=make(), grp=built.group, cfg=(MAP_DATA.assetAnimCfg||{})[e.assetId]; let fn=built.animate;
+  if(fn&&cfg&&Object.keys(cfg).length){const d=makeAnimDriver(make,grp,cfg); if(d.parts.length)fn=d;}
+  grp.position.set(...e.pos); grp.rotation.set(...e.rot); grp.scale.set(...e.scale); scene.add(grp);
+  const st=e.animState||{open:false};
+  if(fn)anims.push({ent:e,fn,st});
+  if(e.colMode&&e.colMode!=='none'&&e.colType!=='none') cols.push({name:e.name,mode:e.colMode,type:e.colType,x:e.pos[0]+(e.colOX||0),z:e.pos[2]+(e.colOZ||0),ry:-(e.rot[1]||0),hw:(e.colHW||1)*e.scale[0],hd:(e.colHD||1)*e.scale[2],minY:e.pos[1]+(e.colOY||0),maxY:e.pos[1]+(e.colOY||0)+(e.colH||1)*e.scale[1],step:e.colStep??0.35,ramp:!!e.colRamp,rail:!!e.colRail});
+  (e.subColliders||[]).forEach(sc=>{if(sc.mode==='none')return; const co=Math.cos(-(e.rot[1]||0)),si=Math.sin(-(e.rot[1]||0)); cols.push({name:sc.label||e.name,mode:sc.mode,type:sc.type||'aabb',x:e.pos[0]+(sc.ox*co-sc.oz*si)*e.scale[0],z:e.pos[2]+(sc.ox*si+sc.oz*co)*e.scale[2],ry:-((e.rot[1]||0)+(sc.ry||0)),when:sc.when,st,hw:(sc.hw||0.5)*e.scale[0],hd:(sc.hd||0.5)*e.scale[2],minY:e.pos[1]+(sc.oy||0),maxY:e.pos[1]+(sc.oy||0)+(sc.h||2)*e.scale[1],step:sc.step??0});});
+});
+function findInteractable(px,py,pz,yaw,list){
+  const fx=-Math.sin(yaw), fz=-Math.cos(yaw); let best=null, bestScore=-Infinity;
+  for(const t of list){
+    const dx=t.x-px, dz=t.z-pz, dist=Math.hypot(dx,dz);
+    if(dist>t.maxDist||Math.abs(t.y-(py+1))>t.maxH) continue;
+    const dot=dist<0.3?1:(dx*fx+dz*fz)/dist;
+    if(dot<0.65) continue;
+    const score=dot*2-dist/t.maxDist;
+    if(score>bestScore){bestScore=score;best=t;}
+  }
+  return best;
+}
+${walkCollide.toString()}
+${settleY.toString()}
+function target(){
+  const list=[];
+  anims.forEach(a=>{
+    const e=a.ent, doors=cols.filter(c=>c.when==='closed'&&c.st===a.st);
+    doors.forEach(c=>list.push({st:a.st,x:c.x,y:(c.minY+c.maxY)/2,z:c.z,maxDist:2.3,maxH:2.2}));
+    if(!doors.length) list.push({st:a.st,x:e.pos[0],y:e.pos[1]+1,z:e.pos[2],maxH:2.5,maxDist:2.5+Math.max((e.colHW||1)*e.scale[0],(e.colHD||1)*e.scale[2])});
+  });
+  return findInteractable(pl.x,pl.y,pl.z,pl.yaw,list);
+}
+const sp=MAP_DATA.entities.find(x=>x.assetId==='spawn_player'), pl={x:sp?sp.pos[0]:0,y:sp?sp.pos[1]:0,z:sp?sp.pos[2]:12,vy:0,yaw:0,pitch:0.08,onGround:true};
+const keys={}; addEventListener('keydown',e=>{keys[e.code]=true; if(e.code==='KeyE'){const near=target(); if(near)near.st.open=!near.st.open;}}); addEventListener('keyup',e=>keys[e.code]=false);
+let drag=false; addEventListener('pointerdown',()=>drag=true); addEventListener('pointerup',()=>drag=false);
+addEventListener('pointermove',e=>{if(!drag)return;pl.yaw-=e.movementX*0.005;pl.pitch=Math.max(-0.5,Math.min(1,pl.pitch+e.movementY*0.004));});
+let last=performance.now(), t=0;
+function loop(now){
+  requestAnimationFrame(loop); const dt=Math.min(0.05,(now-last)/1000); last=now; t+=dt;
+  anims.forEach(a=>a.fn(dt,t,a.st));
+  let f=0,s=0; if(keys.KeyW)f+=1; if(keys.KeyS)f-=1; if(keys.KeyD)s+=1; if(keys.KeyA)s-=1;
+  const spd=(keys.ShiftLeft?14:7.5)*(waterAt(pl.x,pl.z)-pl.y>0.3?0.55:1), l=Math.hypot(f,s)||1;
+  let x=pl.x+(Math.sin(pl.yaw)*(-f)+Math.cos(pl.yaw)*s)/l*spd*dt, z=pl.z+(Math.cos(pl.yaw)*(-f)-Math.sin(pl.yaw)*s)/l*spd*dt, sup=getH(x,z);
+  const r=walkCollide(cols,x,z,pl.y,pl.y+1.85,0.45,sup,'Tanah',getH);
+  pl.x=r.x; pl.z=r.z; const level=waterAt(pl.x,pl.z), swim=level-pl.y>1, fallVy=pl.vy; if(!swim&&keys.Space&&pl.onGround){pl.vy=8.4;pl.onGround=false;}
+  const v=swim?swimStep(pl,pl.vy,level,r.supportY,keys.Space,dt):settleY(pl.y,pl.vy,pl.onGround,r.supportY,dt); pl.y=v.y; pl.vy=v.velY; pl.onGround=v.onGround;
+  waterFx(fx,scene,pl,level,fallVy,!!(f||s),dt);
+  document.getElementById('prompt').style.display=target()?'block':'none';
+  camera.position.set(pl.x,pl.y+1.7,pl.z); camera.lookAt(pl.x-Math.sin(pl.yaw)*Math.cos(pl.pitch)*10,pl.y+1.7-Math.sin(pl.pitch)*10,pl.z-Math.cos(pl.yaw)*Math.cos(pl.pitch)*10);
+  renderer.render(scene,camera);
+}
+loop(performance.now());
+<\/script></body></html>`;
+    }
+
+    function exportHtmlDirect() {
+      downloadFile(generateStandalonePlayableHTML(), (state.world.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') || 'valoria') + '_game.html', 'text/html;charset=utf-8');
+      showToast('File HTML playable siap main berhasil diexport!', 'ok');
+    }
+

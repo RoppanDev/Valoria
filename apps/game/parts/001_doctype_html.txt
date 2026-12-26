@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Valoria Low-Poly — 3D Medieval Open World</title>
+  <!-- Font bergaya medieval modern & antarmuka numerik tajam -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Pustaka WebGL Three.js r128 stabil (tanpa URL tekstur atau model eksternal) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+  <style>
+    /* =========================================================================
+       1. Antarmuka Medieval Modern Minimalis (Perkamen & Emas)
+       ========================================================================= */
+    :root {
+      --bg-panel: rgba(24, 19, 15, 0.84);
+      --bg-panel-solid: #1e1813;
+      --bg-card: rgba(42, 33, 25, 0.88);
+      --border-gold: rgba(208, 168, 86, 0.58);
+      --border-gold-bright: #f0cf7b;
+      --text-parchment: #f4ebd8;
+      --text-muted: #c2b296;
+      --accent-gold: #e8be5a;
+      --accent-gold-deep: #b88a2e;
+      --hp-low: #9d2424;
+      --hp-high: #d94a38;
+      --stamina-low: #2b6e44;
+      --stamina-high: #52c46c;
+      --buff-blue: #4697e8;
+      --danger: #e85545;
+      --success: #58c973;
+      --shadow-deep: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-ui);
+      color: var(--text-parchment);
+      /* Latar langit biru siang bergradasi menyatu dengan kabut cakrawala FogExp2 */
+      background: linear-gradient(180deg, #74aee6 0%, #a5cef2 42%, #cbe2f5 72%, #dceaf6 100%);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    #game-canvas.pointer-locked {
+      cursor: crosshair;
+    }
+
+    /* Vinyet kerusakan layar ketika pemain terkena serangan */
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(200, 32, 24, 0) 48%, rgba(190, 28, 22, 0.52) 100%);
+      opacity: 0;
+      transition: opacity 0.16s ease-out;
+      z-index: 12;
+    }
+
+    /* Bidik tipis tengah layar saat Pointer Lock aktif */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    #crosshair.visible {
+      opacity: 0.85;
+    }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(248, 226, 166, 0.92);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+      border-radius: 2px;
+    }
+    #crosshair::before {
+      width: 2px;
+      height: 14px;
+      left: 6px;
+      top: 0;
+    }
+    #crosshair::after {
+      height: 2px;
+      width: 14px;
+      top: 6px;
+      left: 0;
+    }
+
+    /* Lapisan angka damage & bar HP monster terproyeksi 3D */
+    #world-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .enemy-hp-wrap {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .enemy-hp-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #fff6e0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+      white-space: nowrap;
+    }
+
+    .enemy-hp-bar {
+      width: 56px;
+      height: 6px;
+      background: rgba(15, 11, 9, 0.82);
+      border: 1px solid rgba(220, 185, 110, 0.65);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .enemy-hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #b82924, #ef5c43);
+      transition: width 0.12s linear;
+    }
+
+    .floating-text {
+      position: absolute;
+      font-weight: 800;
+      font-size: 15px;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.92);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.95s ease-out forwards;
+      white-space: nowrap;
+      z-index: 11;
+    }
+
+    .floating-text.dmg { color: #ffe08a; font-size: 16px; }
+    .floating-text.buff-dmg { color: #ff9c47; font-size: 18px; }
+    .floating-text.player-hurt { color: #ff6b63; font-size: 16px; }
+    .floating-text.gold { color: #ffd952; font-size: 15px; }
+    .floating-text.heal { color: #69e88c; font-size: 15px; }
+    .floating-text.block { color: #d8ecff; font-size: 15px; }
+    .floating-text.parry { color: #6cf2ff; font-size: 19px; letter-spacing: 0.04em; }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+      20% { opacity: 1; transform: translate(-50%, -85%) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -175%) scale(0.95); }
+    }
+
+    /* Gaya umum panel kaca perkamen gelap berbingkai emas lembut */
+    .med-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: var(--radius-md);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: var(--shadow-deep), inset 0 1px 0 rgba(255, 232, 178, 0.15);
+    }
+
+    /* Lapisan HUD utama */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #hud.active {
+      opacity: 1;
+    }
+
+    /* Kiri atas: Status Pemain (HP, Stamina, Gold, Buff, Perisai) */
+    #hud-stats {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      padding: 12px 14px;
+      min-width: 228px;
+      max-width: calc(100vw - 120px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .gold-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(232, 190, 90, 0.14);
+      border: 1px solid rgba(232, 190, 90, 0.52);
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      color: #ffd96a;
+    }
+
+    .shield-pips {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .pip {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      border: 1px solid rgba(208, 168, 86, 0.55);
+      background: rgba(255, 255, 255, 0.06);
+      transform: rotate(45deg);
+      margin: 0 2px;
+      transition: all 0.25s ease;
+    }
+    .pip.filled {
+      background: linear-gradient(135deg, #e3b34f, #a37424);
+      border-color: #fff0be;
+      box-shadow: 0 0 6px rgba(232, 190, 90, 0.6);
+    }
+
+    .bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-parchment);
+      letter-spacing: 0.02em;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      background: rgba(12, 9, 7, 0.78);
+      border: 1px solid rgba(208, 168, 86, 0.45);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-track.slim {
+      height: 7px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.14s ease-out;
+    }
+
+    #hp-fill {
+      background: linear-gradient(90deg, var(--hp-low), var(--hp-high));
+      box-shadow: inset 0 1px 0 rgba(255, 205, 190, 0.45);
+    }
+
+    #stamina-fill {
+      background: linear-gradient(90deg, var(--stamina-low), var(--stamina-high));
+      transition: width 0.14s ease-out, filter 0.15s ease;
+    }
+
+    #stamina-fill.sprinting {
+      background: linear-gradient(90deg, #d99b26, #ffe066);
+      filter: drop-shadow(0 0 6px rgba(255, 224, 102, 0.7));
+    }
+
+    #stamina-fill.blocking {
+      background: linear-gradient(90deg, #3c7dc2, #8fd6ff);
+      filter: drop-shadow(0 0 6px rgba(120, 210, 255, 0.75));
+    }
+
+    #stamina-fill.guard-broken {
+      background: linear-gradient(90deg, #8c2323, #eb6146);
+    }
+
+    #buff-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .buff-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff3d1;
+      background: linear-gradient(135deg, rgba(186, 98, 28, 0.85), rgba(118, 52, 16, 0.88));
+      border: 1px solid rgba(248, 196, 108, 0.8);
+      border-radius: 999px;
+    }
+
+    /* Tengah atas: Kompas arah Desa & Monster */
+    #compass-wrap {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      pointer-events: none;
+    }
+
+    #compass-strip {
+      position: relative;
+      width: 208px;
+      height: 30px;
+      overflow: hidden;
+      border: 0;
+      background: transparent;
+    }
+
+    .compass-tick {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 800;
+      color: rgba(255,255,255,.72);
+      text-shadow: 0 2px 5px rgba(0,0,0,.95), 0 0 2px #000;
+      white-space: nowrap;
+    }
+    .compass-tick.cardinal {
+      color: #fff;
+      font-size: 14px;
+      text-shadow: 0 2px 6px #000, 0 0 2px #000;
+    }
+    .compass-tick.marker-village {
+      color: #ffe08a;
+      font-size: 12px;
+    }
+    .compass-tick.marker-enemy {
+      color: #ff7766;
+      font-size: 11px;
+    }
+
+    #compass-zone {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Kanan atas: Tombol utility & F3 Debug */
+    #hud-actions { display:none !important;
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      height: 36px;
+      min-width: 36px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: var(--radius-sm);
+      color: var(--text-parchment);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.16s ease;
+    }
+
+    .icon-btn:hover, .icon-btn.active {
+      background: rgba(68, 52, 34, 0.92);
+      border-color: var(--border-gold-bright);
+      color: #fff2cf;
+      transform: translateY(-1px);
+    }
+
+    /* Panel Debug Culling (F3) */
+    #debug-panel {
+      position: absolute;
+      top: 58px;
+      right: 14px;
+      width: 248px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+      font-size: 11.5px;
+    }
+    #debug-panel.visible {
+      display: flex;
+    }
+
+    .debug-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--accent-gold);
+      border-bottom: 1px solid rgba(208, 168, 86, 0.35);
+      padding-bottom: 5px;
+      letter-spacing: 0.04em;
+    }
+
+    .debug-grid-stats {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .debug-label { color: var(--text-muted); }
+    .debug-val { font-weight: 700; color: #f6ead2; text-align: right; }
+    .debug-val.good { color: #6be388; }
+    .debug-val.warn { color: #ffd46a; }
+
+    /* Visualisasi 8x8 grid chunk frustum culling */
+    #chunk-map-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(208, 168, 86, 0.25);
+    }
+    #chunk-minimap {
+      width: 128px;
+      height: 128px;
+      border-radius: 6px;
+      border: 1px solid rgba(208, 168, 86, 0.55);
+      background: #14100d;
+      display: block;
+    }
+    .chunk-legend {
+      display: flex;
+      gap: 8px;
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+    .leg-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+
+    /* Slot senjata 1-4 bawah tengah */
+    #weapon-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 7px;
+      padding: 5px;
+      pointer-events: auto;
+      max-width: calc(100vw - 24px);
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .weapon-slot {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      padding: 7px;
+      border-radius: 11px;
+      background: rgba(13, 17, 20, 0.68);
+      border: 1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .weapon-slot:hover {
+      border-color: rgba(235, 198, 108, 0.8);
+      transform: translateY(-2px);
+    }
+
+    .weapon-slot.active {
+      background: rgba(255, 211, 112, .19);
+      border: 1.5px solid #ffd36e;
+      box-shadow: 0 0 12px rgba(255,211,112,.22), inset 0 0 10px rgba(255,211,112,.08);
+      transform: translateY(-2px);
+    }
+
+    .weapon-slot.locked {
+      opacity: 0.52;
+      filter: grayscale(0.45);
+    }
+
+    .slot-key {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .slot-status {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #ffd96a;
+    }
+
+    .slot-icon {
+      width: 30px;
+      height: 30px;
+    }
+
+    .slot-name {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--text-parchment);
+      text-align: center;
+      line-height: 1.1;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .slot-dmg {
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+
+    /* Prompt interaksi kontekstual dekat kios Toko */
+    #interact-prompt {
+      position: absolute;
+      bottom: 112px;
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff2cf;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+    }
+    #interact-prompt.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .key-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      background: linear-gradient(180deg, #f2d079, #c49231);
+      color: #21170e;
+      font-weight: 800;
+      font-size: 12px;
+      border-radius: 6px;
+      box-shadow: 0 2px 0 #7a5817;
+    }
+
+    /* Notifikasi Toast */
+    #toast-container {
+      position: fixed;
+      top: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 60;
+      width: min(92vw, 380px);
+    }
+
+    .toast {
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: rgba(24, 18, 14, 0.92);
+      border: 1px solid var(--border-gold);
+      color: var(--text-parchment);
+      box-shadow: var(--shadow-deep);
+      animation: toastPop 2.4s ease forwards;
+      text-align: center;
+    }
+    .toast.success { border-color: rgba(88, 201, 115, 0.85); color: #bdf5c9; }
+    .toast.error { border-color: rgba(232, 85, 69, 0.85); color: #ffc6c0; }
+
+    @keyframes toastPop {
+      0% { opacity: 0; transform: translateY(-10px) scale(0.95); }
+      12% { opacity: 1; transform: translateY(0) scale(1); }
+      84% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-8px); }
+    }
+
+    /* Modal Umum (Shop, Death, Help) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(14, 10, 7, 0.62);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    /* Start Screen mengambang ringan di atas latar dunia 3D hidup */
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: clamp(24px, 5vh, 52px) 20px clamp(20px, 4vh, 42px);
+      background: linear-gradient(180deg, rgba(16, 12, 9, 0.32) 0%, rgba(16, 12, 9, 0.08) 45%, rgba(16, 12, 9, 0.62) 100%);
+      z-index: 45;
+      transition: opacity 0.45s ease;
+    }
+    #start-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card {
+      text-align: center;
+      padding: 18px 28px;
+      max-width: 600px;
+    }
+
+    .title-eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #f4d88c;
+      font-weight: 700;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 5vw, 48px);
+      font-weight: 800;
+      color: #fff3d4;
+      letter-spacing: 0.05em;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.72), 0 0 28px rgba(232, 190, 90, 0.35);
+      line-height: 1.1;
+    }
+
+    .title-sub {
+      margin-top: 8px;
+      font-size: 14px;
+      color: #efe4ce;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.88);
+    }
+
+    .start-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .btn-primary {
+      padding: 14px 36px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #21160b;
+      background: linear-gradient(180deg, #f5d784 0%, #d4a13c 55%, #b58225 100%);
+      border: 2px solid #fff0be;
+      border-radius: 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 22px rgba(232, 190, 90, 0.35);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.08);
+    }
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .controls-hint-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 16px;
+      max-width: 780px;
+    }
+
+    .hint-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--text-parchment);
+    }
+
+    .hint-chip kbd {
+      padding: 2px 6px;
+      background: rgba(255, 240, 204, 0.16);
+      border: 1px solid rgba(232, 190, 90, 0.52);
+      border-radius: 4px;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 10.5px;
+      color: #ffe299;
+    }
+
+    /* Modal Shop Desa Medieval */
+    #shop-panel {
+      width: min(94vw, 760px);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .shop-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(208, 168, 86, 0.4);
+      background: linear-gradient(180deg, rgba(64, 48, 30, 0.72), rgba(28, 22, 16, 0.55));
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .shop-title-wrap h2 {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: #f6dc96;
+      letter-spacing: 0.04em;
+    }
+    .shop-title-wrap p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .shop-header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .shop-npc-greeting {
+      padding: 9px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: #efe2c6;
+      background: rgba(20, 15, 11, 0.62);
+      border-bottom: 1px solid rgba(208, 168, 86, 0.24);
+      font-style: italic;
+    }
+
+    .shop-npc-badge {
+      flex-shrink: 0;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-style: normal;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #21160b;
+      background: linear-gradient(180deg, #f0cf7b, #c29132);
+    }
+
+    .shop-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .shop-section h3 {
+      font-family: var(--font-display);
+      font-size: 14px;
+      letter-spacing: 0.05em;
+      color: var(--accent-gold);
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(208, 168, 86, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .shop-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .shop-item {
+      background: var(--bg-card);
+      border: 1px solid rgba(182, 146, 80, 0.38);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.16s ease;
+    }
+    .shop-item:hover {
+      border-color: rgba(235, 198, 108, 0.72);
+    }
+
+    .shop-item-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .shop-item-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #fff2d6;
+    }
+
+    .shop-item-desc {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .shop-btn {
+      flex-shrink: 0;
+      padding: 8px 12px;
+      min-width: 88px;
+      border-radius: 8px;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(240, 207, 123, 0.8);
+      background: linear-gradient(180deg, #e7bf5e, #b8852b);
+      color: #20150b;
+      transition: all 0.15s ease;
+    }
+    .shop-btn:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+    .shop-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+    .shop-btn.secondary {
+      background: rgba(88, 201, 115, 0.18);
+      border-color: rgba(88, 201, 115, 0.7);
+      color: #bdf5c9;
+    }
+    .shop-btn.equipped {
+      background: rgba(232, 190, 90, 0.18);
+      border-color: rgba(232, 190, 90, 0.65);
+      color: #f6dc96;
+      cursor: default;
+    }
+
+    .shop-footer {
+      display: flex;
+      justify-content: flex-end;
+      padding: 12px 20px;
+      border-top: 1px solid rgba(208, 168, 86, 0.3);
+      background: rgba(18, 14, 10, 0.55);
+    }
+
+    /* Modal Gugur & Bantuan */
+    .small-modal {
+      width: min(92vw, 420px);
+      padding: 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .small-modal h2 {
+      font-family: var(--font-display);
+      font-size: 24px;
+      color: #ff9c8a;
+    }
+    .small-modal.help h2 {
+      color: #f6dc96;
+    }
+    .stats-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: left;
+      font-size: 12.5px;
+      background: rgba(12, 9, 7, 0.48);
+      border: 1px solid rgba(208, 168, 86, 0.3);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    /* Kontrol sentuh khusus layar mobile / tablet */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+    }
+    #touch-controls.enabled {
+      display: block;
+    }
+
+    #joystick-zone {
+      position: absolute;
+      bottom: 98px;
+      left: 16px;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: rgba(24, 19, 15, 0.48);
+      border: 2px solid rgba(232, 190, 90, 0.5);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joystick-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(240, 207, 123, 0.9), rgba(180, 128, 40, 0.9));
+      border: 2px solid #fff3d4;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    /* Tata letak lengkung ergonomis khusus jempol kanan di HP */
+    #touch-buttons {
+      position: absolute;
+      bottom: 96px;
+      right: 14px;
+      width: 142px;
+      height: 186px;
+      pointer-events: none;
+    }
+
+    .touch-action-btn {
+      position: absolute;
+      border-radius: 50%;
+      color: #fff6e6;
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      line-height: 1;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .touch-action-btn svg {
+      pointer-events: none;
+    }
+
+    .touch-action-btn:active {
+      transform: scale(0.92);
+      filter: brightness(1.12);
+    }
+
+    .touch-action-btn.attack {
+      right: 0;
+      bottom: 0;
+      width: 68px;
+      height: 68px;
+      font-size: 10px;
+      background: linear-gradient(180deg, rgba(218, 86, 62, 0.9), rgba(142, 34, 24, 0.94));
+      border: 2px solid #ffd5a8;
+    }
+
+    .touch-action-btn.jump {
+      right: 68px;
+      bottom: 68px;
+      width: 54px;
+      height: 54px;
+      font-size: 9px;
+      background: linear-gradient(180deg, rgba(64, 146, 212, 0.9), rgba(34, 82, 138, 0.94));
+      border: 2px solid #c7e7ff;
+    }
+
+    .touch-action-btn.block {
+      right: 76px;
+      bottom: 2px;
+      width: 56px;
+      height: 56px;
+      font-size: 8.5px;
+      background: linear-gradient(180deg, rgba(96, 118, 142, 0.92), rgba(42, 54, 68, 0.96));
+      border: 2px solid #d4e8ff;
+    }
+
+    .touch-action-btn.block.active {
+      background: linear-gradient(180deg, rgba(92, 198, 240, 0.96), rgba(34, 108, 168, 0.98));
+      border-color: #ecfbff;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(108, 224, 255, 0.8), 0 6px 14px rgba(0, 0, 0, 0.45);
+      transform: scale(0.95);
+    }
+
+    .touch-action-btn.sprint {
+      right: 4px;
+      bottom: 78px;
+      width: 52px;
+      height: 52px;
+      font-size: 9px;
+      background: linear-gradient(180deg, rgba(58, 72, 62, 0.86), rgba(30, 38, 32, 0.92));
+      border: 2px solid rgba(196, 212, 182, 0.72);
+    }
+
+    .touch-action-btn.sprint.active {
+      background: linear-gradient(180deg, rgba(235, 190, 74, 0.95), rgba(168, 114, 24, 0.96));
+      border-color: #fff6cf;
+      color: #21160b;
+      box-shadow: 0 0 16px rgba(242, 200, 88, 0.65), 0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .touch-action-btn.shop {
+      right: 68px;
+      bottom: 132px;
+      width: 48px;
+      height: 48px;
+      font-size: 8.5px;
+      background: linear-gradient(180deg, rgba(230, 188, 86, 0.92), rgba(154, 110, 32, 0.96));
+      border: 2px solid #fff0be;
+      color: #21160b;
+      display: none;
+    }
+    .touch-action-btn.shop.visible {
+      display: inline-flex;
+    }
+
+    /* Responsivitas mobile */
+    @media (max-width: 768px) {
+      #hud-stats {
+        min-width: 170px;
+        padding: 9px 11px;
+        gap: 6px;
+      }
+      #compass-wrap {
+        display: none;
+      }
+      .shop-body {
+        grid-template-columns: 1fr;
+      }
+      #weapon-bar {
+        bottom: 10px;
+        padding: 6px;
+        gap: 6px;
+      }
+      .weapon-slot {
+        width: 66px;
+        height: 66px;
+        padding: 4px;
+      }
+      .slot-name { font-size: 8.5px; }
+      #interact-prompt {
+        bottom: 288px;
+        padding: 6px 12px;
+        font-size: 12px;
+      }
+      #debug-panel {
+        width: 224px;
+        top: 54px;
+      }
+      #hud-actions { display:none !important;
+        gap: 5px;
+      }
+      .icon-btn {
+        height: 33px;
+        min-width: 33px;
+        padding: 0 7px;
+        font-size: 11px;
+      }
+    }
+
+    /* Hotbar minimal: ikon item saja, tanpa harga, damage, atau label slot. */
+    #weapon-bar .slot-key, #weapon-bar .slot-status,
+    #weapon-bar .slot-name, #weapon-bar .slot-dmg { display: none !important; }
+    #weapon-bar .weapon-slot svg { width: 30px; height: 30px; max-width: 100%; max-height: 100%; }
+    #weapon-bar .weapon-slot.locked { opacity: .42; filter: grayscale(.7); }

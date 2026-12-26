@@ -1,0 +1,499 @@
+    // =========================================================================
+    function initResizers() {
+      const root = document.documentElement.style;
+      const half = () => Math.max(260, innerWidth * 0.6);
+      const setup = (handle, cssVar, key, target, axis, sign, limits) => {
+        const h = $(handle), prop = axis === 'x' ? 'clientX' : 'clientY';
+        const apply = (v) => { const [min, max] = limits(); const n = Math.round(Math.min(max, Math.max(min, v))); root.setProperty(cssVar, n + 'px'); return n; };
+        try { const saved = parseFloat(localStorage.getItem(key)); if (saved) apply(saved); } catch (e) {}
+        let drag = null;
+        h.onpointerdown = (e) => {
+          if (e.button !== 0) return;
+          e.preventDefault(); e.stopPropagation(); h.setPointerCapture(e.pointerId);
+          const box = $(target).getBoundingClientRect(), size = axis === 'x' ? box.width : box.height;
+          drag = { from: e[prop], size, last: null };
+          h.classList.add('drag'); document.body.classList.add('resizing');
+        };
+        h.onpointermove = (e) => { if (drag) drag.last = apply(drag.size + (e[prop] - drag.from) * sign); };
+        h.onpointerup = h.onpointercancel = h.onlostpointercapture = () => {
+          if (!drag) return;
+          if (drag.last !== null) { try { localStorage.setItem(key, drag.last); } catch (e) {} }
+          drag = null; h.classList.remove('drag'); document.body.classList.remove('resizing');
+        };
+        h.ondblclick = () => { root.removeProperty(cssVar); try { localStorage.removeItem(key); } catch (e) {} };
+      };
+      setup('#rz-left', '--lw', 'valoria_panel_left_w', '#code-panel-left', 'x', 1, () => [260, half()]);
+      setup('#rz-right', '--rw', 'valoria_panel_right_w', '#right-drawer', 'x', -1, () => [260, half()]);
+      setup('#rz-anim', '--ah', 'valoria_panel_anim_h', '#fc-anim-sec', 'y', -1, () => [80, Math.max(80, innerHeight - 260)]);
+      setup('#rz-assets', '--aw', 'valoria_panel_assets_w', '#left-drawer', 'x', 1, () => [260, half()]);
+      setup('#rz-saved', '--sh', 'valoria_panel_saved_h', '#ca-saved-list', 'y', 1, () => [36, innerHeight * 0.4]);
+      if (window.ResizeObserver) new ResizeObserver(onResize).observe($('#viewport-container'));
+    }
+
+    // BAGIAN M: EVENT WIRING LENGKAP
+    // =========================================================================
+    function bindUIEvents() {
+      $$('[data-menu]').forEach((btn) => btn.onclick = (e) => {
+        e.stopPropagation(); const dd = document.getElementById(btn.dataset.menu), r = btn.getBoundingClientRect();
+        const hid = dd.classList.contains('hidden'); $$('.menu-dropdown').forEach((d) => d.classList.add('hidden'));
+        if (hid) { dd.style.left = Math.min(r.left, innerWidth - 265) + 'px'; dd.style.top = r.bottom + 'px'; dd.classList.remove('hidden'); }
+      });
+      document.addEventListener('click', () => $$('.menu-dropdown').forEach((d) => d.classList.add('hidden')));
+
+      $$('[data-action]').forEach((b) => b.onclick = () => {
+        const a = b.dataset.action;
+        if (a === 'open-html-game') $('#inp-open-html-file').click();
+        else if (a === 'load-valoria-default') populateDesaValoria();
+        else if (a === 'new-blank-map') { resetTerrainPaint(getBiomeById(0).color); state.world.rivers = []; state.world.waterBasins = []; state.entities.slice().forEach((e) => removeEntityById(e.id)); terrainHeights.fill(0); terrainHoles.fill(0); rebuildTerrainIndexBuffer(); updateTerrainGeometry(true); addEntity('spawn_player', [0, 0, 8]); refreshOutliner(); pushHistory(); }
+        else if (a === 'save-local') { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeProject())); showToast('Proyek tersimpan di browser!', 'ok'); }
+        else if (a === 'open-import') setModalOpen('modal-import', true);
+        else if (a === 'download-project') downloadFile(JSON.stringify(serializeProject(), null, 2), 'valoria_map.vmap.json', 'application/json');
+        else if (a === 'open-custom-asset') setModalOpen('modal-custom-asset', true);
+        else if (a === 'open-code-asset') focusFromSelection();
+        else if (a === 'export-html-direct') exportHtmlDirect();
+        else if (a === 'open-export') { setModalOpen('modal-export', true); refreshExportPreview(); runMapValidator(); }
+        else if (a === 'undo') restoreHistory(state.historyIdx - 1);
+        else if (a === 'redo') restoreHistory(state.historyIdx + 1);
+        else if (a === 'duplicate-selected') duplicateSelected();
+        else if (a === 'delete-selected') deleteSelected();
+        else if (a === 'snap-ground') snapSelectedToGround();
+        else if (a === 'focus-selected') focusSelected();
+      });
+
+      const refreshExportPreview = () => {
+        const txt = currentExportTab === 'html' ? generateStandalonePlayableHTML() : JSON.stringify(serializeProject(), null, $('#exp-opt-minify').checked ? 0 : 2);
+        $('#exp-output').value = txt; $('#exp-stats-badge').textContent = `Ukuran: ${(txt.length / 1024).toFixed(1)} KB`;
+      };
+      $('#btn-open-export').onclick = () => { setModalOpen('modal-export', true); refreshExportPreview(); runMapValidator(); };
+      $('#btn-quick-export-html').onclick = exportHtmlDirect;
+      $('#btn-exp-refresh').onclick = refreshExportPreview;
+      $('#btn-exp-copy').onclick = () => copyToClipboard($('#exp-output').value);
+      $('#btn-exp-download').onclick = () => currentExportTab === 'html' ? exportHtmlDirect() : downloadFile($('#exp-output').value, 'valoria_map.json', 'application/json');
+      $('#btn-exp-download-vmap').onclick = () => downloadFile(JSON.stringify(serializeProject(), null, 2), 'valoria_project.vmap.json', 'application/json');
+      $$('.exp-tab').forEach((b) => b.onclick = () => {
+        currentExportTab = b.dataset.exptab;
+        $$('.exp-tab').forEach((t) => { t.classList.toggle('border-studio-accent', t === b); t.classList.toggle('text-white', t === b); });
+        $('#exp-pane-code').classList.toggle('hidden', currentExportTab === 'check'); $('#exp-pane-check').classList.toggle('hidden', currentExportTab !== 'check'); refreshExportPreview();
+      });
+
+      $('#btn-open-html').onclick = () => $('#inp-open-html-file').click();
+      $('#btn-toggle-assets').onclick = () => $('#left-drawer').classList.toggle('hidden');
+      $('#btn-toggle-inspector').onclick = () => $('#right-drawer').classList.toggle('hidden');
+      $('#btn-shortcuts').onclick = () => setModalOpen('modal-shortcuts', true);
+      $$('[data-close]').forEach((b) => b.onclick = () => setModalOpen(b.dataset.close, false));
+
+      $$('.mode-tab').forEach((b) => b.onclick = () => setAppMode(b.dataset.mode));
+      $('#btn-exit-walk').onclick = () => setAppMode('layout');
+      $$('.tool-btn').forEach((b) => b.onclick = () => setTool(b.dataset.tool));
+      $('#rail-snap-ground').onclick = snapSelectedToGround; $('#rail-duplicate').onclick = duplicateSelected; $('#rail-delete').onclick = deleteSelected; $('#rail-focus').onclick = focusSelected;
+      $('#btn-undo').onclick = () => restoreHistory(state.historyIdx - 1); $('#btn-redo').onclick = () => restoreHistory(state.historyIdx + 1);
+
+      // Pencahayaan
+      const syncExp = (v) => { state.world.exposure = +v; syncLightSliders(); applyLightingAndExposure(); };
+      $('#inp-top-exposure').oninput = (e) => syncExp(e.target.value); $('#w-exposure').oninput = (e) => syncExp(e.target.value);
+      $('#w-sun-int').oninput = (e) => { state.world.sunIntensity = +e.target.value; syncLightSliders(); applyLightingAndExposure(); };
+      $('#w-hemi-int').oninput = (e) => { state.world.hemiIntensity = +e.target.value; syncLightSliders(); applyLightingAndExposure(); };
+      $('#w-fog').oninput = (e) => { state.world.fogDensity = +e.target.value; syncLightSliders(); applyLightingAndExposure(); };
+      $('#btn-w-reset-light').onclick = () => applySkyPreset('day');
+      $$('.sky-btn').forEach((b) => b.onclick = () => applySkyPreset(b.dataset.sky));
+
+      // PELEBARAN MAP REALTIME (FIXED!)
+      const triggerResize = () => resizeWorldMap(+$('#w-resize-w').value, +$('#w-resize-d').value, $('#w-resize-mode').value);
+      $('#btn-w-resize-apply').onclick = triggerResize;
+      $('#w-resize-w').onchange = () => { if ($('#w-resize-live').checked) triggerResize(); };
+      $('#w-resize-d').onchange = () => { if ($('#w-resize-live').checked) triggerResize(); };
+      $$('.msize-pre-btn').forEach((b) => b.onclick = () => {
+        const s = +b.dataset.msize; $('#w-resize-w').value = s; $('#w-resize-d').value = s; triggerResize();
+      });
+      $('#w-name').onchange = (e) => state.world.name = e.target.value;
+      $('#w-cull').onchange = (e) => { state.world.cullRadius = Math.max(30, +e.target.value || 95); buildOverlays(); };
+
+      // KONTROL AIR GLOBAL TERPISAH (SCULPT + WORLD INSPECTOR SYNC!)
+      const syncWater = () => {
+        if (waterMesh) {
+          waterMesh.visible = !!state.world.waterEnabled;
+          waterMesh.position.y = state.world.waterLevel;
+          waterMesh.material.color.set(state.world.waterColor || '#2b7cb3');
+        }
+        $('#w-water-on').checked = !!state.world.waterEnabled; $('#s-water-on').checked = !!state.world.waterEnabled;
+        $('#w-water-y').value = state.world.waterLevel; $('#s-water-y').value = state.world.waterLevel;
+        $('#s-water-y-lbl').textContent = state.world.waterLevel.toFixed(1);
+      };
+      $('#w-water-on').onchange = (e) => { state.world.waterEnabled = e.target.checked; syncWater(); showToast(e.target.checked ? 'Layer Air Global diaktifkan.' : 'Layer Air Global dimatikan (tanah tetap kering!).', 'info'); };
+      $('#s-water-on').onchange = (e) => { state.world.waterEnabled = e.target.checked; syncWater(); };
+      $('#w-water-y').oninput = (e) => { state.world.waterLevel = +e.target.value; syncWater(); };
+      $('#s-water-y').oninput = (e) => { state.world.waterLevel = +e.target.value; syncWater(); };
+      $('#w-water-col').oninput = (e) => { state.world.waterColor = e.target.value; syncWater(); };
+      $('#btn-w-water-dip').onclick = () => { state.world.waterLevel = -4.5; syncWater(); showToast('Tinggi air diturunkan ke -4.5m.', 'ok'); };
+
+      // Safe zone
+      ['w-sz-name', 'w-sz-x', 'w-sz-z', 'w-sz-r'].forEach((id) => document.getElementById(id).oninput = () => {
+        state.world.safeZone.name = $('#w-sz-name').value; state.world.safeZone.x = +$('#w-sz-x').value || 0;
+        state.world.safeZone.z = +$('#w-sz-z').value || 0; state.world.safeZone.radius = Math.max(5, +$('#w-sz-r').value || 34);
+        rebuildSafeZoneOverlay();
+      });
+
+      // Overlays & Edit Collider 3D
+      $('#btn-wire-toggle').onclick = () => applyWireframeState(!state.wireframe);
+      $('#btn-snap-toggle').onclick = (e) => { state.snapEnabled = !state.snapEnabled; e.target.classList.toggle('bg-studio-accent', state.snapEnabled); };
+      $('#sel-grid-snap').onchange = (e) => state.gridSnap = +e.target.value;
+      $('#chk-ground-follow').onchange = (e) => state.autoGround = e.target.checked;
+      $('#ov-chunks').onclick = (e) => { state.overlays.chunks = !state.overlays.chunks; chunkGridGroup.visible = state.overlays.chunks; e.target.classList.toggle('bg-sky-500/25', state.overlays.chunks); };
+      $('#ov-colliders').onclick = (e) => { state.overlays.colliders = !state.overlays.colliders; colliderRoot.visible = state.overlays.colliders; e.target.classList.toggle('bg-amber-500/25', state.overlays.colliders); };
+      $('#ov-col-edit').onclick = () => toggleColEditMode(!state.colEdit.active);
+      $('#p-col-edit3d').onclick = () => toggleColEditMode(!state.colEdit.active);
+      $('#btn-ce-done').onclick = () => toggleColEditMode(false);
+      $('#ov-safezone').onclick = (e) => { state.overlays.safezone = !state.overlays.safezone; safeZoneMesh.visible = state.overlays.safezone; e.target.classList.toggle('bg-emerald-500/25', state.overlays.safezone); };
+      $('#ov-cull').onclick = (e) => { state.overlays.cull = !state.overlays.cull; cullRingMesh.visible = state.overlays.cull; e.target.classList.toggle('bg-amber-500/25', state.overlays.cull); };
+      $('#ov-grid').onclick = (e) => { state.overlays.grid = !state.overlays.grid; fineGridHelper.visible = state.overlays.grid; e.target.classList.toggle('bg-studio-hover', state.overlays.grid); };
+
+      // Camera preset
+      $('#cam-btn-ortho').onclick = () => { state.isOrtho = !state.isOrtho; updateCameraFromOrbit(); };
+      // Kompas: klik bola = lihat dari sumbu itu (klik lagi = sisi sebaliknya), drag = putar kamera
+      let axisDrag = null;
+      axisCanvas.style.cursor = 'pointer'; axisCanvas.style.touchAction = 'none';
+      axisCanvas.onpointerdown = (e) => { e.stopPropagation(); axisCanvas.setPointerCapture(e.pointerId); axisDrag = { x: e.clientX, y: e.clientY, moved: 0 }; };
+      axisCanvas.onpointermove = (e) => {
+        if (!axisDrag || state.mode === 'preview') return;
+        const dx = e.clientX - axisDrag.x, dy = e.clientY - axisDrag.y;
+        axisDrag.x = e.clientX; axisDrag.y = e.clientY; axisDrag.moved += Math.abs(dx) + Math.abs(dy);
+        if (axisDrag.moved < 4) return;
+        state.isOrtho = false; camOrbit.theta -= dx * 0.02; camOrbit.phi = Math.max(0.1, Math.min(Math.PI * 0.49, camOrbit.phi - dy * 0.02)); updateCameraFromOrbit();
+      };
+      axisCanvas.onpointerup = (e) => {
+        const d = axisDrag; axisDrag = null;
+        if (!d || d.moved >= 4 || state.mode === 'preview') return;
+        const r = axisCanvas.getBoundingClientRect(), x = (e.clientX - r.left) * axisCanvas.width / r.width, y = (e.clientY - r.top) * axisCanvas.height / r.height;
+        const ball = (axisCanvas.userBalls || []).slice().reverse().find((b) => Math.hypot(b.x - x, b.y - y) <= 20);
+        if (!ball) return;
+        state.isOrtho = false;
+        if (ball.l === 'Y') camOrbit.phi = 0.1;
+        else {
+          let th = ball.l === 'X' ? Math.PI / 2 : 0;
+          if (Math.cos(camOrbit.theta - th) > 0.99 && camOrbit.phi > 1.4) th += Math.PI;
+          camOrbit.theta = th; camOrbit.phi = Math.PI * 0.49;
+        }
+        updateCameraFromOrbit();
+      };
+      $('#cam-btn-top').onclick = () => { state.isOrtho = false; camOrbit.phi = 0.08; camOrbit.radius = 85; updateCameraFromOrbit(); };
+      $('#cam-btn-front').onclick = () => { state.isOrtho = false; camOrbit.theta = 0; camOrbit.phi = 1.32; updateCameraFromOrbit(); };
+      $('#cam-btn-iso').onclick = () => { state.isOrtho = false; camOrbit.theta = Math.PI * 0.24; camOrbit.phi = Math.PI * 0.34; camOrbit.radius = 52; updateCameraFromOrbit(); };
+
+      // Tabs & Live Code
+      $$('.insp-tab').forEach((b) => b.onclick = () => switchInspectorTab(b.dataset.insp));
+      $('#p-btn-open-code-tab').onclick = () => switchInspectorTab('code');
+      $('#lc-btn-apply').onclick = applyLiveAssetCode;
+      $('#lc-btn-popout').onclick = focusFromSelection;
+      $('#lc-btn-reset').onclick = () => {
+        if (!currentCodeEntityRef) return;
+        currentCodeEntityRef.customCode = null; delete assetCodeOverrides[currentCodeEntityRef.assetId];
+        assetThumbCache.delete(currentCodeEntityRef.assetId); mountEntityMesh(currentCodeEntityRef);
+        $('#lc-textarea').value = getEditableCodeForEntity(currentCodeEntityRef); renderAssetLibrary(); showToast('Kode dikembalikan ke default!', 'ok');
+      };
+      $('#lc-textarea').addEventListener('input', () => {
+        if (!$('#lc-auto-live').checked) return;
+        clearTimeout(codeDebounceTimer); codeDebounceTimer = setTimeout(applyLiveAssetCode, 380);
+      });
+
+      // Inspector Animasi Button
+      const toggleSelAnim = () => {
+        const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (!en) return;
+        en.animState.open = !en.animState.open; refreshInspectorUI();
+        showToast(`${en.name}: ${en.animState.open ? 'Animasi Dibuka!' : 'Animasi Ditutup!'}`, 'ok');
+      };
+      $('#p-btn-toggle-anim').onclick = toggleSelAnim;
+      $('#mob-btn-interact').onclick = () => { if (walkState.nearAnimEnt) walkState.nearAnimEnt.animState.open = !walkState.nearAnimEnt.animState.open; };
+      $('#walk-interact-prompt').onclick = () => { if (walkState.nearAnimEnt) walkState.nearAnimEnt.animState.open = !walkState.nearAnimEnt.animState.open; };
+
+      // Inspector Sub-Collider & Field Editing
+      $('#p-subcol-sel').onchange = (e) => { state.colEdit.subIdx = +e.target.value; const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (en) updateColliderHelper(en); refreshInspectorUI(); };
+      $('#p-subcol-add').onclick = () => {
+        const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (!en) return;
+        en.subColliders = en.subColliders || [];
+        en.subColliders.push({ label: 'Dinding Tambahan', mode: 'solid_wall', type: 'aabb', ox: 0, oy: 0, oz: 0, hw: 1, hd: 0.35, h: 2.8, step: 0 });
+        state.colEdit.subIdx = en.subColliders.length - 1;
+        updateColliderHelper(en); refreshInspectorUI(); refreshOutliner();
+        showToast('Sub-collider box baru ditambahkan!', 'ok');
+      };
+      $('#p-subcol-del').onclick = () => {
+        const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (!en || state.colEdit.subIdx < 0) return;
+        en.subColliders.splice(state.colEdit.subIdx, 1); state.colEdit.subIdx = -1;
+        updateColliderHelper(en); refreshInspectorUI(); refreshOutliner();
+      };
+      const applyColEdit = () => {
+        const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (!en) return;
+        const tgt = getActiveColliderTarget(en);
+        if (tgt.isSub) {
+          Object.assign(tgt.obj, { mode: $('#p-col-mode').value, type: $('#p-col-type').value, h: +$('#p-col-h').value || 1, ox: +$('#p-col-ox').value || 0, oy: +$('#p-col-oy').value || 0, oz: +$('#p-col-oz').value || 0, hw: +$('#p-col-hw').value || 0.5, hd: +$('#p-col-hd').value || 0.5, step: +$('#p-col-step').value || 0, ramp: $('#p-col-ramp').checked, rail: $('#p-col-rail').checked });
+        } else {
+          Object.assign(en, { colMode: $('#p-col-mode').value, colType: $('#p-col-type').value, colH: +$('#p-col-h').value || 1, colOX: +$('#p-col-ox').value || 0, colOY: +$('#p-col-oy').value || 0, colOZ: +$('#p-col-oz').value || 0, colHW: +$('#p-col-hw').value || 0.5, colHD: +$('#p-col-hd').value || 0.5, colStep: +$('#p-col-step').value || 0, colRamp: $('#p-col-ramp').checked, colRail: $('#p-col-rail').checked });
+        }
+        updateColliderHelper(en); refreshInspectorUI();
+      };
+      ['p-col-mode', 'p-col-type', 'p-col-h', 'p-col-ox', 'p-col-oy', 'p-col-oz', 'p-col-hw', 'p-col-hd', 'p-col-step', 'p-col-ramp', 'p-col-rail'].forEach((id) => document.getElementById(id).onchange = applyColEdit);
+      $('#p-col-autofit').onclick = () => { const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (en) autoFitColliderFromMesh(en); };
+      $$('.col-pre-btn').forEach((b) => b.onclick = () => {
+        const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (!en) return;
+        const p = b.dataset.cpre;
+        if (p === 'bench') { en.colMode = 'solid_walkable'; en.colType = 'aabb'; en.colH = 0.62; en.colOY = 0; en.colStep = 0.25; en.colRamp = false; en.colRail = false; state.colEdit.subIdx = -1; }
+        else if (p === 'bridge') { en.colMode = 'walkable_deck'; en.colType = 'aabb'; en.colH = 0.38; en.colOY = 0.71; en.colStep = 0.9; en.colRamp = true; en.colRail = true; state.colEdit.subIdx = -1; }
+        else if (p === 'doorframe') {
+          en.colMode = 'none'; en.colType = 'none'; en.colH = 0; en.colOX = 0; en.colOY = 0; en.colOZ = 0; en.colRamp = false; en.colRail = false;
+          en.subColliders = [
+            { label: 'Kiri Pintu', mode: 'solid_wall', type: 'aabb', ox: -1.9, oy: 0, oz: 0, hw: 1.0, hd: 0.3, h: 3.4, step: 0 },
+            { label: 'Kanan Pintu', mode: 'solid_wall', type: 'aabb', ox: 1.9, oy: 0, oz: 0, hw: 1.0, hd: 0.3, h: 3.4, step: 0 }
+          ];
+          state.colEdit.subIdx = 0;
+        } else if (p === 'wall') { en.colMode = 'solid_wall'; en.colType = 'aabb'; en.colH = 3.2; en.colOY = 0; en.colStep = 0; en.colRamp = false; en.colRail = false; state.colEdit.subIdx = -1; }
+        updateColliderHelper(en); refreshInspectorUI(); showToast(`Preset collider "${p}" diterapkan!`, 'ok');
+      });
+
+      // Inspector transform & quick bar
+      const applyTransform = () => {
+        const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (!en) return;
+        en.name = $('#p-name').value;
+        en.pos = [+$('#p-px').value, +$('#p-py').value, +$('#p-pz').value];
+        en.rot = [(+$('#p-rx').value) * Math.PI / 180, (+$('#p-ry').value) * Math.PI / 180, (+$('#p-rz').value) * Math.PI / 180];
+        en.scale = [Math.max(0.1, +$('#p-sx').value), Math.max(0.1, +$('#p-sy').value), Math.max(0.1, +$('#p-sz').value)];
+        const m = entityMeshMap.get(en.id); if (m) { m.position.set(...en.pos); m.rotation.set(...en.rot); m.scale.set(...en.scale); }
+        updateColliderHelper(en); refreshSelectionVisuals(); refreshOutliner();
+      };
+      ['p-name', 'p-px', 'p-py', 'p-pz', 'p-rx', 'p-ry', 'p-rz', 'p-sx', 'p-sy', 'p-sz'].forEach((id) => document.getElementById(id).onchange = applyTransform);
+      $('#p-tint').onchange = (e) => { const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (en) { en.tint = e.target.value; mountEntityMesh(en); } };
+      $('#p-tint-clear').onclick = () => { const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (en) { en.tint = null; mountEntityMesh(en); refreshInspectorUI(); } };
+      $('#p-btn-ground').onclick = snapSelectedToGround; $('#p-btn-dup').onclick = duplicateSelected; $('#p-btn-del').onclick = deleteSelected;
+      $('#p-btn-lock').onclick = () => { const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (en) { en.locked = !en.locked; showToast(en.locked ? 'Objek dikunci.' : 'Kunci dibuka.', 'info'); } };
+
+      $$('[data-q]').forEach((b) => b.onclick = () => {
+        const q = b.dataset.q;
+        if (q === 'anim') toggleSelAnim(); else if (q === 'col3d') toggleColEditMode(!state.colEdit.active);
+        else if (q === 'code') switchInspectorTab('code'); else if (q === 'move' || q === 'rotate' || q === 'scale') setTool(q);
+        else if (q === 'ground') snapSelectedToGround(); else if (q === 'dup') duplicateSelected();
+        else if (q === 'focus') focusSelected(); else if (q === 'del') deleteSelected();
+      });
+
+      // Asset library filters & modals
+      $('#asset-search').oninput = renderAssetLibrary; $('#outliner-search').oninput = refreshOutliner;
+      $$('.cat-pill').forEach((b) => b.onclick = () => {
+        state.assetCat = b.dataset.cat; $$('.cat-pill').forEach((p) => { p.classList.toggle('bg-studio-accent', p === b); p.classList.toggle('text-white', p === b); });
+        renderAssetLibrary();
+      });
+      $('#btn-open-code-asset').onclick = focusFromSelection;
+      $('#btn-add-custom').onclick = () => setModalOpen('modal-custom-asset', true);
+      $('#btn-launch-code-editor').onclick = () => { setModalOpen('modal-custom-asset', false); focusFromSelection(); };
+
+      // SCULPT BUTTONS & TOOLS (FIXED HIGHLIGHT!)
+      $$('.sculpt-btn').forEach((b) => b.onclick = () => setSculptBrush(b.dataset.brush));
+      $$('.mprof-btn').forEach((b) => b.onclick = () => { state.brush.mountainProfile = b.dataset.mprof; $$('.mprof-btn').forEach((x) => x.classList.toggle('is-active', x === b)); });
+      $$('.tmode-btn').forEach((b) => b.onclick = () => {
+        state.brush.tunnelMode = b.dataset.tmode; pointerState.tunnelPtA = null;
+        $$('.tmode-btn').forEach((x) => x.classList.toggle('is-active', x === b));
+        $('#tunnel-help-txt').innerHTML = b.dataset.tmode === 'tunnel' ? '<b>Terowongan A→B:</b> klik sisi masuk (A) lalu sisi keluar (B) untuk membangun gua tembus nyata!' : b.dataset.tmode === 'fill' ? '<b>Tutup Lubang:</b> klik area berlubang untuk memulihkan permukaan tanah.' : '<b>Bor Lubang:</b> klik/tahan untuk memotong segitiga tanah menjadi lubang kawah/gua.';
+      });
+      $('#inp-brush-rad').oninput = (e) => { state.brush.radius = +e.target.value; $('#lbl-brush-rad').textContent = state.brush.radius + ' m'; };
+      $('#inp-brush-str').oninput = (e) => { state.brush.strength = +e.target.value; $('#lbl-brush-str').textContent = state.brush.strength.toFixed(2); };
+      $('#inp-brush-hard').oninput = (e) => { state.brush.hardness = +e.target.value; $('#lbl-brush-hard').textContent = state.brush.hardness.toFixed(2); };
+      $('#inp-mtn-max').oninput = (e) => { state.brush.mountainMax = +e.target.value; $('#lbl-mtn-max').textContent = state.brush.mountainMax + ' m'; };
+      $('#inp-val-depth').oninput = (e) => { state.brush.valleyDepth = +e.target.value; $('#lbl-val-depth').textContent = state.brush.valleyDepth + ' m'; };
+      $('#inp-plat-h').oninput = (e) => { state.brush.plateauHeight = +e.target.value; $('#lbl-plat-h').textContent = state.brush.plateauHeight.toFixed(1) + ' m'; };
+      $('#inp-terrace-step').oninput = (e) => { state.brush.terraceStep = +e.target.value; $('#lbl-terrace-step').textContent = state.brush.terraceStep.toFixed(2) + ' m'; };
+      $('#inp-ramp-w').oninput = (e) => { state.brush.rampWidth = +e.target.value; $('#lbl-ramp-w').textContent = state.brush.rampWidth + ' m'; };
+      $('#inp-road-w').oninput = (e) => { state.brush.roadWidth = +e.target.value; $('#lbl-road-w').textContent = state.brush.roadWidth + ' m'; };
+      $('#sel-road-style').onchange = (e) => state.brush.roadStyle = e.target.value;
+      $('#chk-road-edge').onchange = (e) => state.brush.roadEdge = e.target.checked;
+      $('#chk-road-dash').onchange = (e) => state.brush.roadDash = e.target.checked;
+      $('#inp-tun-h').oninput = (e) => { state.brush.tunnelHeight = +e.target.value; $('#lbl-tun-h').textContent = state.brush.tunnelHeight.toFixed(1) + ' m'; };
+      $('#btn-ramp-reset').onclick = () => { pointerState.rampPtA = null; showToast('Titik A tanjakan direset.', 'info'); };
+      $('#btn-road-reset').onclick = () => { pointerState.roadPtA = null; showToast('Titik A jalan direset.', 'info'); };
+      $('#btn-tunnel-reset-pt').onclick = () => { pointerState.tunnelPtA = null; showToast('Titik A terowongan direset.', 'info'); };
+      $('#btn-tunnel-clear-holes').onclick = () => { terrainHoles.fill(0); rebuildTerrainIndexBuffer(); pushHistory(); showToast('Semua lubang terrain berhasil ditutup!', 'ok'); };
+      $('#btn-terrain-flatten-all').onclick = () => { terrainHeights.fill(0); updateTerrainGeometry(true); pushHistory(); showToast('Semua tanah diratakan ke Y=0.', 'ok'); };
+      $('#btn-terrain-hills').onclick = () => {
+        const hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+        for (let iz = 0; iz <= TERRAIN_SEG; iz++) for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
+          const x = -hw + (ix / TERRAIN_SEG) * state.world.width, z = -hd + (iz / TERRAIN_SEG) * state.world.depth, r = Math.hypot(x, z);
+          if (r > hw * 0.45) { const k = (r - hw * 0.45) / (hw * 0.45); terrainHeights[iz * (TERRAIN_SEG + 1) + ix] += k * k * 8.5; }
+        }
+        updateTerrainGeometry(true); pushHistory(); showToast('Bukit pinggiran otomatis dibuat!', 'ok');
+      };
+      $('#btn-snap-all-ground').onclick = () => { state.entities.forEach((e) => { if (!e.locked && e.assetId !== 'bridge_wood' && e.assetId !== 'tunnel_arch' && e.assetId !== 'waterfall_cliff') { e.pos[1] = getTerrainHeight(e.pos[0], e.pos[2]); const m = entityMeshMap.get(e.id); if (m) m.position.y = e.pos[1]; updateColliderHelper(e); } }); showToast('Semua objek (kecuali yang dikunci/jembatan/terowongan/air terjun) ditempel ke tanah.', 'ok'); };
+
+      // Sungai Spline controls
+      $('#btn-river-new').onclick = () => {
+        const id = 'rv_' + Date.now().toString(36);
+        const rv = { id, name: 'Sungai Baru', width: 8, depth: 2.2, bankSlope: 4.5, waterLevel: -0.9, closed: false, autoColor: true, bankColor: '#b8a172', bedColor: '#485250', points: [] };
+        state.world.rivers.push(rv); state.activeRiverId = id; state.riverAddMode = true; renderRiverListUI();
+        $('#river-editor-fields').classList.remove('hidden'); showToast('Klik di tanah untuk menambahkan titik jalur sungai!', 'info');
+      };
+      $('#btn-rv-add-pt').onclick = () => { state.riverAddMode = !state.riverAddMode; state.waterFillMode = false; syncWaterButtons(); };
+      $('#btn-water-fill').onclick = () => { state.waterFillMode = !state.waterFillMode; state.riverAddMode = false; syncWaterButtons(); };
+      $('#btn-water-empty').onclick = () => { state.world.waterBasins = []; pushHistory(); };
+      $('#btn-rv-clear-pt').onclick = () => { const rv = state.world.rivers.find((r) => r.id === state.activeRiverId); if (rv) { rv.points.pop(); pushHistory(); renderRiverListUI(); } };
+      $('#btn-rv-carve').onclick = () => {
+        const rv = state.world.rivers.find((r) => r.id === state.activeRiverId); if (!rv) return;
+        rv.name = $('#rv-name').value; rv.width = +$('#rv-width').value || 8; rv.depth = +$('#rv-depth').value || 2;
+        rv.bankSlope = +$('#rv-slope').value || 4; rv.waterLevel = +$('#rv-watery').value;
+        rv.closed = $('#rv-closed').checked; rv.autoColor = $('#rv-autocol').checked;
+        rv.bankColor = $('#rv-bank-col').value; rv.bedColor = $('#rv-bed-col').value;
+        carveRiverIntoTerrain(rv); renderRiverListUI(); pushHistory(); showToast('Sungai digali & disinkronkan!', 'ok');
+      };
+      $('#btn-rv-delete').onclick = () => {
+        state.world.rivers = state.world.rivers.filter((r) => r.id !== state.activeRiverId);
+        state.activeRiverId = null; $('#river-editor-fields').classList.add('hidden'); pushHistory(); renderRiverListUI();
+      };
+
+      // CUSTOM CODE + CSG BOOLEAN CUT + ANIMATION MODAL
+      $('#ca-sel-example').onchange = (e) => {
+        const k = e.target.value; if (!BUILTIN_BUILDERS[k]) return;
+        $('#ca-code-input').value = getFnBodyString(BUILTIN_BUILDERS[k]); applyFocusCode();
+      };
+      $('#ca-btn-new').onclick = startNewAsset;
+      $('#ca-name').oninput = () => { if (focus && focus.autoId) $('#ca-id').value = uniqueId($('#ca-name').value); };
+      $('#ca-id').oninput = () => { if (focus) focus.autoId = false; };
+      $('#ca-btn-delete').onclick = () => {
+        const id = $('#ca-id').value;
+        showConfirm('Hapus aset custom', 'Aset dan objeknya di map akan dihapus.', () => {
+          customCodeAssets = customCodeAssets.filter((a) => a.id !== id); delete assetCodeOverrides[id]; compiledFactoryCache.delete(id);
+          if (focus.ent && focus.ent.assetId === id) focus.ent = null;
+          state.entities.filter((e) => e.assetId === id).forEach((e) => removeEntityById(e.id));
+          persistCustomCode(); renderAssetLibrary(); renderCaSavedList(); startNewAsset();
+        });
+      };
+      $('#ca-btn-save').onclick = () => {
+        const spec0 = applyFocusCode(); if (!spec0) return;
+        const typed = $('#ca-id').value.trim();
+        const id = focus.autoId || !typed ? uniqueId(typed || $('#ca-name').value) : typed;
+        if (!$('#ca-id').readOnly && isBuiltinId(id)) return setCodeStatus(false, '✕ ID sudah dipakai aset bawaan.');
+        $('#ca-id').value = id; assetAnimCfg[id] = focus.cfg;
+        const code = $('#ca-code-input').value;
+        const spec = { id, name: $('#ca-name').value.trim() || 'Aset CSG', cat: $('#ca-cat').value, col: $('#ca-color').value,
+          ...spec0, subColliders: spec0.defaultSubColliders, hasAnim: /animate|onAnim/.test(code), code };
+        const builtin = isBuiltinId(id);
+        if (!builtin) {
+          const ex = customCodeAssets.findIndex((a) => a.id === id);
+          if (ex >= 0) customCodeAssets[ex] = spec; else customCodeAssets.push(spec);
+        }
+        compiledFactoryCache.delete(id); assetCodeOverrides[id] = code; assetThumbCache.delete(id);
+        if (focus.ent && focus.ent.assetId === id) focus.ent.customCode = null;
+        state.entities.forEach((e) => {
+          if (e.assetId !== id || e.customCode) return;
+          Object.assign(e, { colMode: spec.colMode, colType: spec.colType, colHW: spec.hw, colHD: spec.hd, colH: spec.h,
+            colOX: spec.colOX, colOY: spec.colOY, colOZ: spec.colOZ, colStep: spec.colStep, colRamp: spec.colRamp, colRail: spec.colRail,
+            subColliders: JSON.parse(JSON.stringify(spec.subColliders || [])) });
+          mountEntityMesh(e);
+        });
+        state.colEdit.subIdx = -1; focus.autoId = false; lockId(true);
+        if (!builtin) { state.activeAssetId = id; $('#ca-btn-delete').classList.remove('hidden'); }
+        isolateFocus(); renderAssetLibrary(); renderCaSavedList(); resetFocusPose();
+        if (persistCustomCode()) showToast(`"${spec.name}" tersimpan ke Library`, 'ok');
+      };
+      $('#fc-apply').onclick = applyFocusCode;
+      $('#fc-exit').onclick = exitFocusMode;
+      $('#fc-reset').onclick = resetFocusPose;
+      $('#btn-focus-wire').onclick = () => applyWireframeState(!state.wireframe);
+
+      // Primitif & GLB Import
+      $$('.prim-btn').forEach((b) => b.onclick = () => {
+        const p = b.dataset.prim, name = $('#cust-name').value || 'Primitif', col = $('#cust-color').value;
+        const id = 'prim_' + p + '_' + Date.now().toString(36);
+        customPrefabs.push({ id, name, cat: 'custom', col, primitive: p, colType: 'aabb', colMode: p === 'floor' ? 'walkable_deck' : 'solid_walkable', hw: p === 'floor' ? 2.5 : 1, hd: p === 'floor' ? 2.5 : 1, h: p === 'floor' ? 0.25 : 2 });
+        state.activeAssetId = id; setTool('place'); renderAssetLibrary(); setModalOpen('modal-custom-asset', false);
+      });
+      $('#inp-glb-file').onchange = (e) => {
+        const f = e.target.files[0]; if (!f || !THREE.GLTFLoader) return showToast('GLTFLoader tidak tersedia.', 'err');
+        new THREE.GLTFLoader().load(URL.createObjectURL(f), (gltf) => {
+          const id = 'glb_' + Date.now().toString(36); gltfBlobMap.set(id, gltf.scene);
+          customPrefabs.push({ id, name: f.name.replace(/\.(glb|gltf)$/i, ''), cat: 'custom', col: '#a855f7', colType: 'aabb', colMode: 'solid_walkable', hw: 1.5, hd: 1.5, h: 2.5 });
+          state.activeAssetId = id; setTool('place'); renderAssetLibrary(); setModalOpen('modal-custom-asset', false);
+          showToast('Model GLB dimuat!', 'ok');
+        });
+      };
+
+      // Import JSON & Validator
+      $('#inp-import-file').onchange = async (e) => { if (e.target.files[0]) $('#inp-import-text').value = await e.target.files[0].text(); };
+      $('#btn-do-import').onclick = () => { try { loadProjectData(JSON.parse($('#inp-import-text').value)); setModalOpen('modal-import', false); } catch (e) { showToast('JSON error: ' + e.message, 'err'); } };
+      $('#btn-run-check').onclick = runMapValidator;
+      $('#btn-quick-autofix').onclick = () => { if (!state.entities.some((e) => e.assetId === 'spawn_player')) addEntity('spawn_player', [0, 0, 10]); runMapValidator(); showToast('Auto-Fix selesai.', 'ok'); };
+      $$('.walk-touch').forEach((b) => { const k = b.dataset.wk; b.ontouchstart = (e) => { e.preventDefault(); walkState.keys[k] = true; }; b.ontouchend = () => walkState.keys[k] = false; });
+
+      addEventListener('keydown', onKeyDown);
+      addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'w') walkState.keys.w = false; if (k === 'a') walkState.keys.a = false;
+        if (k === 's') walkState.keys.s = false; if (k === 'd') walkState.keys.d = false;
+        if (k === 'shift') walkState.keys.shift = false; if (k === ' ') walkState.keys.jump = false;
+      });
+      addEventListener('resize', onResize);
+      $('#btn-focus-mode').onclick = focusFromSelection;
+      $('#btn-focus-exit').onclick = exitFocusMode;
+      $('#btn-focus-apply').onclick = applyFocusCode;
+      $('#btn-focus-collapse').onclick = () => { document.body.classList.toggle('code-collapsed'); resizeAfterFocus(); };
+    }
+
+    function initStudio() {
+      const cv = $('#viewport-canvas'); axisCanvas = $('#axis-gizmo-canvas'); axisCtx = axisCanvas.getContext('2d');
+      scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(50, 1, 0.25, 800);
+      orthoCam = new THREE.OrthographicCamera(-50, 50, 50, -50, 0.5, 500);
+      renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+      hemiLight = new THREE.HemisphereLight(0x9ec0de, 0x3b4733, 0.56); scene.add(hemiLight);
+      sunLight = new THREE.DirectionalLight(0xffe8c2, 0.72); sunLight.castShadow = true; sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.left = -105; sunLight.shadow.camera.right = 105; sunLight.shadow.camera.top = 105; sunLight.shadow.camera.bottom = -105;
+      sunLight.shadow.bias = -0.0005; scene.add(sunLight);
+
+      entityRoot = new THREE.Group(); scene.add(entityRoot);
+      colliderRoot = new THREE.Group(); colliderRoot.visible = state.overlays.colliders; scene.add(colliderRoot);
+      selectionBoxesGroup = new THREE.Group(); scene.add(selectionBoxesGroup);
+      riverMeshesGroup = new THREE.Group(); scene.add(riverMeshesGroup);
+      colEditHandlesRoot = new THREE.Group(); colEditHandlesRoot.visible = false; scene.add(colEditHandlesRoot);
+      buildGizmo();
+
+      try {
+        const s = localStorage.getItem(CUSTOM_CODE_KEY);
+        if (s) { const p = JSON.parse(s); if (Array.isArray(p.assets)) customCodeAssets = p.assets; if (p.overrides) assetCodeOverrides = p.overrides; if (p.anim) assetAnimCfg = p.anim; }
+      } catch (e) {}
+
+      applySkyPreset('day'); syncWorldUI(); renderBiomeSwatches(); populateDesaValoria(); renderAssetLibrary();
+      try { state.lockRotY = localStorage.getItem('valoria_lock_rot_y') === '1'; } catch (e) {}
+      $('#btn-lock-y').onclick = () => {
+        state.lockRotY = !state.lockRotY; updateGizmoShape();
+        try { localStorage.setItem('valoria_lock_rot_y', state.lockRotY ? '1' : '0'); } catch (e) {}
+      };
+      bindViewportEvents(); bindUIEvents(); initTerrainPaintUI(); initRoadEditor(); initBrushStudio(); initResizers(); onResize(); animateLoop();
+    }
+
+    let prevTime = performance.now();
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+      const now = performance.now(), dt = Math.min(0.05, (now - prevTime) / 1000); prevTime = now; animTime += dt;
+
+      // Jalankan seluruh animasi live objek di scene (Pintu, Kincir, Peti, Kristal, Api!)
+      entityAnimMap.forEach((fn, id) => {
+        const en = state.entities.find((x) => x.id === id);
+        if (en && !(focus && focus.ent === en)) { try { fn(dt, animTime, en.animState || { open: false }); } catch (e) {} }
+      });
+
+      if (focus && focus.playing && focus.driver) {
+        focus.time += dt;
+        try { focus.driver(dt, focus.time, focus.ent ? focus.ent.animState : focus.st, focus.playing); }
+        catch (e) { focus.playing = null; setCodeStatus(false, '✕ Animasi: ' + e.message); renderAnimList(); }
+      }
+
+      syncSelectionRealtime();
+      flushAlbedoUpload();
+      updateBrushCursor();
+
+      if (state.appMode === 'studio') {
+        if (state.mode === 'preview') stepWalkMode(dt);
+        renderer.render(scene, state.isOrtho ? orthoCam : camera);
+      }
+      if (colliderRoot.visible) colliderRoot.children.forEach((g) => g.children.forEach((c) => { const en = c.userData.doorEnt; if (en) c.visible = !(en.animState && en.animState.open); }));
+    }
+
+    window.onload = function () { initStudio(); };
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1335 @@
+<script>
+function createSlimeModel() {
+      const group = new THREE.Group();
+
+      const outerGeo = new THREE.SphereGeometry(0.55, 10, 8);
+      outerGeo.scale(1.08, 0.78, 1.08);
+      const outerMat = new THREE.MeshStandardMaterial({
+        color: 0x45c46b,
+        roughness: 0.18,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.76,
+        flatShading: true
+      });
+      const body = new THREE.Mesh(outerGeo, outerMat);
+      body.position.y = 0.38;
+      body.castShadow = true;
+      body.receiveShadow = true;
+
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.22, 0),
+        new THREE.MeshStandardMaterial({ color: 0x1a7538, roughness: 0.5, flatShading: true })
+      );
+      core.position.y = 0.36;
+
+      const eyeGeo = new THREE.SphereGeometry(0.06, 6, 6);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x141714 });
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(0.18, 0.46, 0.48);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = -0.18;
+
+      group.add(body, core, eyeL, eyeR);
+      return group;
+    }
+
+    /**
+     * Membuat model monster Golem Batu low-poly versi upgrade sesuai konsep:
+     * tanduk melengkung, bahu batu berduri + lumut, inti kristal & retakan cyan menyala,
+     * rahang bertaring garang, tangan raksasa berpaku, dan rig userData.parts untuk animasi.
+     * @returns {THREE.Group}
+     */
+    function createStoneGolemModel() {
+      const group = new THREE.Group();
+
+      // Palet material low-poly
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0x7e8284,
+        roughness: 0.9,
+        metalness: 0.06,
+        flatShading: true
+      });
+      const darkStoneMat = new THREE.MeshStandardMaterial({
+        color: 0x55595e,
+        roughness: 0.94,
+        metalness: 0.08,
+        flatShading: true
+      });
+      const hornMat = new THREE.MeshStandardMaterial({
+        color: 0x9b9e98,
+        roughness: 0.84,
+        flatShading: true
+      });
+      const mossMat = new THREE.MeshStandardMaterial({
+        color: 0x4b7834,
+        roughness: 0.96,
+        flatShading: true
+      });
+      const cavityMat = new THREE.MeshStandardMaterial({
+        color: 0x14171b,
+        roughness: 1.0,
+        flatShading: true
+      });
+      const energyMat = new THREE.MeshStandardMaterial({
+        color: 0x5cf6ff,
+        emissive: 0x00d9ff,
+        emissiveIntensity: 1.6,
+        roughness: 0.2,
+        flatShading: true
+      });
+
+      // Helper membuat garis retakan energi cyan
+      function addCrack(parent, x, y, z, w, h, d, rx, ry, rz) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), energyMat);
+        mesh.position.set(x, y, z);
+        mesh.rotation.set(rx || 0, ry || 0, rz || 0);
+        parent.add(mesh);
+        return mesh;
+      }
+
+      // Helper membuat rumpun lumut low-poly
+      function addMossPatch(parent, x, y, z, scale) {
+        const patch = new THREE.Group();
+        patch.position.set(x, y, z);
+        const s = scale || 1;
+        const offsets = [
+          [0, 0, 0, 0.14],
+          [0.11, -0.04, 0.05, 0.1],
+          [-0.1, -0.03, 0.04, 0.09],
+          [0.03, -0.08, 0.1, 0.08]
+        ];
+        offsets.forEach(([ox, oy, oz, r]) => {
+          const clump = new THREE.Mesh(new THREE.DodecahedronGeometry(r * s, 0), mossMat);
+          clump.scale.set(1.25, 0.52, 1.0);
+          clump.position.set(ox * s, oy * s, oz * s);
+          clump.rotation.set(ox * 2, oz * 3, oy * 2);
+          patch.add(clump);
+        });
+        parent.add(patch);
+        return patch;
+      }
+
+      // --- 1. BADAN (TORSO), INTI KRISTAL, RETAKAN ENERGI, DURI PUNGGUNG & PINGGUL ---
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.set(0, 1.95, 0);
+
+      // Dada utama berbidang lebar
+      const chestCore = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), stoneMat);
+      chestCore.scale.set(1.22, 0.86, 0.78);
+      chestCore.position.set(0, 0.16, 0.0);
+      chestCore.castShadow = true;
+      chestCore.receiveShadow = true;
+      torsoGroup.add(chestCore);
+
+      // Lempeng dada kiri & kanan (pectoral armor)
+      [-1, 1].forEach((side) => {
+        const pec = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.58, 0.34), stoneMat);
+        pec.position.set(side * 0.52, 0.24, 0.52);
+        pec.rotation.set(-0.08, side * -0.26, side * -0.14);
+        pec.castShadow = true;
+        torsoGroup.add(pec);
+
+        // Lumut di bagian atas trapezius/dada atas
+        addMossPatch(torsoGroup, side * 0.72, 0.62, 0.32, 1.0);
+        addMossPatch(torsoGroup, side * 0.78, 0.38, 0.48, 0.8);
+
+        // Duri punggung batu besar di atas bahu belakang
+        const backSpike1 = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.62, 5), hornMat);
+        backSpike1.position.set(side * 0.62, 0.78, -0.34);
+        backSpike1.rotation.set(-0.42, 0, side * -0.36);
+        backSpike1.castShadow = true;
+        torsoGroup.add(backSpike1);
+
+        const backSpike2 = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 4), stoneMat);
+        backSpike2.position.set(side * 0.36, 0.74, -0.46);
+        backSpike2.rotation.set(-0.62, 0, side * -0.18);
+        torsoGroup.add(backSpike2);
+
+        // Retakan energi cyan menjalar dari inti ke dada & bahu
+        addCrack(torsoGroup, side * 0.44, 0.42, 0.69, 0.08, 0.48, 0.06, 0, side * -0.28, side * -0.48);
+        addCrack(torsoGroup, side * 0.62, 0.16, 0.64, 0.44, 0.075, 0.06, 0, side * -0.32, side * 0.14);
+        addCrack(torsoGroup, side * 0.36, -0.24, 0.56, 0.065, 0.34, 0.06, 0.12, side * -0.2, side * 0.45);
+      });
+
+      // Perut berotot batu bertumpuk & menyempit ke pinggang
+      const absUpper = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.36, 0.74), darkStoneMat);
+      absUpper.position.set(0, -0.34, 0.04);
+      absUpper.castShadow = true;
+      torsoGroup.add(absUpper);
+
+      [-0.22, 0.22].forEach((ox) => {
+        const abPlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.16), stoneMat);
+        abPlate.position.set(ox, -0.34, 0.42);
+        abPlate.castShadow = true;
+        torsoGroup.add(abPlate);
+      });
+
+      // Sabuk / lingkar pinggang batu & pinggul
+      const waistBand = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.54, 0.2, 8), darkStoneMat);
+      waistBand.scale.set(1.12, 1, 0.85);
+      waistBand.position.set(0, -0.58, 0.02);
+      waistBand.castShadow = true;
+      torsoGroup.add(waistBand);
+
+      const pelvis = new THREE.Mesh(new THREE.DodecahedronGeometry(0.54, 0), stoneMat);
+      pelvis.scale.set(1.14, 0.68, 0.82);
+      pelvis.position.set(0, -0.82, 0.0);
+      pelvis.castShadow = true;
+      torsoGroup.add(pelvis);
+
+      // Inti kristal diamond cyan besar di tengah dada
+      const coreCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), energyMat);
+      coreCrystal.scale.set(0.84, 1.18, 0.62);
+      coreCrystal.position.set(0, 0.16, 0.72);
+      torsoGroup.add(coreCrystal);
+
+      // Bingkai serpihan batu di sekitar inti kristal
+      [0, 1, 2, 3].forEach((i) => {
+        const angle = (i * Math.PI) / 2 + Math.PI / 4;
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.12), darkStoneMat);
+        rim.position.set(Math.cos(angle) * 0.28, 0.16 + Math.sin(angle) * 0.34, 0.66);
+        rim.rotation.z = angle;
+        torsoGroup.add(rim);
+      });
+
+      group.add(torsoGroup);
+
+      // --- 2. KEPALA, TANDUK MELENGKUNG, ALIS GARANG, MATA CYAN & RAHANG BERTARING ---
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 2.75, 0.16);
+
+      // Leher batu tebal
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.28, 7), darkStoneMat);
+      neck.position.set(0, -0.18, -0.04);
+      headGroup.add(neck);
+
+      // Tengkorak kepala batu
+      const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), stoneMat);
+      skull.scale.set(1.06, 0.96, 0.96);
+      skull.position.set(0, 0.14, 0.0);
+      skull.castShadow = true;
+      headGroup.add(skull);
+
+      // Rongga mulut gelap agar taring menonjol tajam
+      const mouthCavity = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.26, 0.26), cavityMat);
+      mouthCavity.position.set(0, -0.1, 0.28);
+      headGroup.add(mouthCavity);
+
+      // Rahang bawah maju & tebal
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.46), stoneMat);
+      jaw.position.set(0, -0.26, 0.22);
+      jaw.castShadow = true;
+      headGroup.add(jaw);
+
+      // Pilar pipi kiri & kanan
+      [-1, 1].forEach((side) => {
+        const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, 0.34), stoneMat);
+        cheek.position.set(side * 0.3, -0.06, 0.22);
+        cheek.castShadow = true;
+        headGroup.add(cheek);
+
+        // Pelat telinga / samping kepala
+        const earPlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.22, 0.22), darkStoneMat);
+        earPlate.position.set(side * 0.46, 0.06, 0.02);
+        headGroup.add(earPlate);
+
+        // Alis tebal menukik ke dalam (ekspresi sangar)
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.11, 0.2), darkStoneMat);
+        brow.position.set(side * 0.16, 0.24, 0.38);
+        brow.rotation.set(0.14, side * -0.18, side * 0.26);
+        brow.castShadow = true;
+        headGroup.add(brow);
+
+        // Mata cyan menyala sipit miring
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.065, 0.08), energyMat);
+        eye.position.set(side * 0.16, 0.15, 0.42);
+        eye.rotation.z = side * 0.24;
+        headGroup.add(eye);
+
+        // Tanduk batu melengkung 3 segmen
+        const hornGroup = new THREE.Group();
+        hornGroup.position.set(side * 0.36, 0.36, 0.02);
+
+        const h1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.28, 6), hornMat);
+        h1.position.set(side * 0.1, 0.06, 0);
+        h1.rotation.z = side * -1.05;
+        h1.castShadow = true;
+        hornGroup.add(h1);
+
+        const h2 = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.1, 0.3, 6), hornMat);
+        h2.position.set(side * 0.24, 0.22, -0.02);
+        h2.rotation.z = side * -0.45;
+        h2.castShadow = true;
+        hornGroup.add(h2);
+
+        const h3 = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.3, 6), hornMat);
+        h3.position.set(side * 0.29, 0.46, -0.04);
+        h3.rotation.z = side * 0.14;
+        h3.castShadow = true;
+        hornGroup.add(h3);
+
+        headGroup.add(hornGroup);
+      });
+
+      // Gigi / taring batu atas & bawah
+      [-0.18, -0.06, 0.06, 0.18].forEach((tx, idx) => {
+        const isOuter = idx === 0 || idx === 3;
+        const lowerTooth = new THREE.Mesh(
+          new THREE.ConeGeometry(isOuter ? 0.058 : 0.042, isOuter ? 0.18 : 0.11, 4),
+          hornMat
+        );
+        lowerTooth.position.set(tx, -0.11, 0.37);
+        headGroup.add(lowerTooth);
+
+        const upperTooth = new THREE.Mesh(
+          new THREE.ConeGeometry(isOuter ? 0.052 : 0.04, isOuter ? 0.14 : 0.095, 4),
+          hornMat
+        );
+        upperTooth.position.set(tx * 0.9, -0.01, 0.36);
+        upperTooth.rotation.x = Math.PI;
+        headGroup.add(upperTooth);
+      });
+
+      group.add(headGroup);
+
+      // --- 3. LENGAN RAKSASA (PIVOT DI BAHU), DURI BAHU, LUMUT & KEPALAN BERPAKU ---
+      function createGolemArm(side) {
+        const armGroup = new THREE.Group();
+        armGroup.position.set(side * 1.38, 2.38, 0.02);
+
+        // Bahu batu besar (pauldron)
+        const shoulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 0), stoneMat);
+        shoulder.scale.set(1.06, 0.98, 0.98);
+        shoulder.position.set(side * 0.02, 0.06, 0);
+        shoulder.castShadow = true;
+        shoulder.receiveShadow = true;
+        armGroup.add(shoulder);
+
+        // 3 duri batu besar di bahu
+        const mainSpike = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.56, 5), hornMat);
+        mainSpike.position.set(side * 0.24, 0.58, -0.04);
+        mainSpike.rotation.z = side * -0.45;
+        mainSpike.castShadow = true;
+        armGroup.add(mainSpike);
+
+        const sideSpike = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 4), stoneMat);
+        sideSpike.position.set(side * 0.54, 0.26, 0.04);
+        sideSpike.rotation.z = side * -1.12;
+        sideSpike.castShadow = true;
+        armGroup.add(sideSpike);
+
+        const frontSpike = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.28, 4), hornMat);
+        frontSpike.position.set(side * 0.24, 0.22, 0.44);
+        frontSpike.rotation.set(1.0, 0, side * -0.35);
+        armGroup.add(frontSpike);
+
+        // Lumut menempel di bahu
+        addMossPatch(armGroup, side * 0.05, 0.48, 0.14, 1.15);
+        addMossPatch(armGroup, side * -0.18, 0.38, 0.32, 0.85);
+
+        // Lengan atas kekar
+        const upperArm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), darkStoneMat);
+        upperArm.scale.set(0.95, 1.38, 0.95);
+        upperArm.position.set(side * 0.12, -0.46, 0.0);
+        upperArm.rotation.z = side * 0.12;
+        upperArm.castShadow = true;
+        armGroup.add(upperArm);
+
+        // Retakan energi cyan di lengan atas
+        addCrack(armGroup, side * 0.24, -0.46, 0.28, 0.06, 0.42, 0.055, 0, side * -0.22, side * 0.14);
+
+        // Lengan bawah (gauntlet raksasa)
+        const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.72, 0.58), stoneMat);
+        forearm.position.set(side * 0.16, -0.96, 0.1);
+        forearm.rotation.set(-0.18, 0, side * 0.06);
+        forearm.castShadow = true;
+        forearm.receiveShadow = true;
+        armGroup.add(forearm);
+
+        // Retakan energi cyan di lengan bawah
+        addCrack(armGroup, side * 0.22, -0.94, 0.39, 0.07, 0.48, 0.06, -0.18, 0, side * -0.1);
+
+        // Duri siku / lengan bawah
+        const elbowSpike1 = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.36, 4), hornMat);
+        elbowSpike1.position.set(side * 0.46, -0.78, -0.02);
+        elbowSpike1.rotation.set(-0.2, 0, side * -0.68);
+        elbowSpike1.castShadow = true;
+        armGroup.add(elbowSpike1);
+
+        const elbowSpike2 = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.26, 4), stoneMat);
+        elbowSpike2.position.set(side * 0.49, -1.04, 0.06);
+        elbowSpike2.rotation.z = side * -1.25;
+        armGroup.add(elbowSpike2);
+
+        // Kepalan tangan batu raksasa + buku jari + paku buku jari
+        const fistGroup = new THREE.Group();
+        fistGroup.position.set(side * 0.16, -1.42, 0.16);
+
+        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.4, 0.48), darkStoneMat);
+        palm.castShadow = true;
+        fistGroup.add(palm);
+
+        const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.26, 0.22), stoneMat);
+        fingers.position.set(0, -0.18, 0.18);
+        fingers.castShadow = true;
+        fistGroup.add(fingers);
+
+        const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.28), stoneMat);
+        thumb.position.set(side * -0.26, -0.08, 0.2);
+        thumb.rotation.z = side * 0.25;
+        fistGroup.add(thumb);
+
+        // 3 paku buku jari kecil
+        [-0.17, 0, 0.17].forEach((kx) => {
+          const knuckleSpike = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 4), hornMat);
+          knuckleSpike.position.set(kx, -0.04, 0.28);
+          knuckleSpike.rotation.x = Math.PI / 2 - 0.15;
+          fistGroup.add(knuckleSpike);
+        });
+
+        armGroup.add(fistGroup);
+        return armGroup;
+      }
+
+      const armL = createGolemArm(1);
+      const armR = createGolemArm(-1);
+      group.add(armL, armR);
+
+      // --- 4. KAKI KEKAR (PIVOT DI PINGGUL) & TELAPAK KAKI BERKUKU BATU ---
+      function createGolemLeg(side) {
+        const legGroup = new THREE.Group();
+        legGroup.position.set(side * 0.52, 1.05, 0);
+
+        const thigh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), stoneMat);
+        thigh.scale.set(0.95, 1.24, 0.96);
+        thigh.position.set(side * 0.04, -0.24, 0.02);
+        thigh.rotation.z = side * -0.08;
+        thigh.castShadow = true;
+        legGroup.add(thigh);
+
+        const kneeCap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), darkStoneMat);
+        kneeCap.position.set(side * 0.04, -0.5, 0.22);
+        kneeCap.castShadow = true;
+        legGroup.add(kneeCap);
+
+        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.48), stoneMat);
+        shin.position.set(side * 0.04, -0.72, -0.02);
+        shin.castShadow = true;
+        legGroup.add(shin);
+
+        // Telapak kaki rata tepat menyentuh y = 0 (-0.94 - 0.11 = -1.05 -> 1.05 - 1.05 = 0)
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.72), darkStoneMat);
+        foot.position.set(side * 0.04, -0.94, 0.14);
+        foot.castShadow = true;
+        foot.receiveShadow = true;
+        legGroup.add(foot);
+
+        // 3 jari kaki batu
+        [-0.17, 0, 0.17].forEach((ox) => {
+          const toe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.2), stoneMat);
+          toe.position.set(side * 0.04 + ox, -0.99, 0.52);
+          toe.castShadow = true;
+          legGroup.add(toe);
+        });
+
+        return legGroup;
+      }
+
+      const legL = createGolemLeg(1);
+      const legR = createGolemLeg(-1);
+      group.add(legL, legR);
+
+      // Simpan referensi bagian tubuh untuk animasi prosedural
+      group.userData.parts = {
+        torso: torsoGroup,
+        head: headGroup,
+        armL,
+        armR,
+        legL,
+        legR,
+        stoneMat,
+        energyMat
+      };
+
+      return group;
+    }
+
+    /**
+     * Membuat model monster Goblin low-poly versi upgrade sesuai konsep:
+     * rambut mohawk berduri, telinga panjang bertindik anting, mata kuning menyala,
+     * seringai bertaring, armor bahu berduri, sabuk kulit bertaring & kantong,
+     * rig siku (forearmR/forearmL) YXZ, dan pedang belati bergerigi.
+     * @returns {THREE.Group}
+     */
+    function createGoblinModel() {
+      const group = new THREE.Group();
+
+      // Palet material low-poly
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0x7aa346, roughness: 0.78, flatShading: true });
+      const leatherMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9, flatShading: true });
+      const furMat = new THREE.MeshStandardMaterial({ color: 0x78563c, roughness: 0.95, flatShading: true });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x6f7780, metalness: 0.65, roughness: 0.4, flatShading: true });
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xbac3cc, metalness: 0.8, roughness: 0.28, flatShading: true });
+      const hairMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.95, flatShading: true });
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0xe6dac3, roughness: 0.72, flatShading: true });
+      const mouthMat = new THREE.MeshStandardMaterial({ color: 0x1d1414, roughness: 1.0, flatShading: true });
+      const eyeMat = new THREE.MeshStandardMaterial({
+        color: 0xffe066,
+        emissive: 0xffb31a,
+        emissiveIntensity: 1.5,
+        roughness: 0.25,
+        flatShading: true
+      });
+
+      // --- 1. BADAN, ROMPI KULIT, SABUK BERTARING, KANTONG & CAWAT ---
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.set(0, 0.72, 0);
+
+      const torsoCore = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), skinMat);
+      torsoCore.scale.set(1.0, 1.15, 0.74);
+      torsoCore.position.y = 0.04;
+      torsoCore.castShadow = true;
+      torsoGroup.add(torsoCore);
+
+      // Rompi kulit kasar & kerah bulu
+      const vest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.32), leatherMat);
+      vest.position.set(0, 0.08, 0);
+      vest.castShadow = true;
+      torsoGroup.add(vest);
+
+      const furCollar = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26, 0), furMat);
+      furCollar.scale.set(1.18, 0.42, 0.88);
+      furCollar.position.set(0, 0.24, 0);
+      torsoGroup.add(furCollar);
+
+      // Tali silang dada + gesper besi
+      const chestStrap = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.35), leatherMat);
+      chestStrap.position.set(0, 0.07, 0.01);
+      chestStrap.rotation.z = -0.58;
+      torsoGroup.add(chestStrap);
+
+      const chestBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.06), metalMat);
+      chestBuckle.position.set(0.02, 0.07, 0.19);
+      torsoGroup.add(chestBuckle);
+
+      // Sabuk pinggang kulit tebal + gesper besi
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.27, 0.11, 8), leatherMat);
+      belt.scale.set(1.06, 1, 0.78);
+      belt.position.set(0, -0.17, 0);
+      belt.castShadow = true;
+      torsoGroup.add(belt);
+
+      const beltBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.06), metalMat);
+      beltBuckle.position.set(0, -0.17, 0.21);
+      torsoGroup.add(beltBuckle);
+
+      // Kantong kulit samping & taring hiasan di sabuk
+      [-1, 1].forEach((side) => {
+        const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.12), leatherMat);
+        pouch.position.set(side * 0.28, -0.19, 0.02);
+        torsoGroup.add(pouch);
+
+        const tuskCharm = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.13, 4), boneMat);
+        tuskCharm.position.set(side * 0.13, -0.25, 0.19);
+        tuskCharm.rotation.set(Math.PI, 0, side * -0.15);
+        torsoGroup.add(tuskCharm);
+      });
+
+      // Kain cawat compang-camping depan & belakang
+      [0.14, -0.14].forEach((zOff, idx) => {
+        const flap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 4), leatherMat);
+        flap.scale.set(1.1, 1, 0.38);
+        flap.position.set(0, -0.34, zOff);
+        flap.rotation.x = idx === 0 ? Math.PI - 0.14 : Math.PI + 0.14;
+        flap.castShadow = true;
+        torsoGroup.add(flap);
+      });
+
+      group.add(torsoGroup);
+
+      // --- 2. KEPALA, MOHAWK, TELINGA BERTINDIK, MATA & TARING ---
+      const headGroup = new THREE.Group();
+      // Posisi relatif terhadap torsoGroup (0.72 + 0.52 = 1.24) agar kepala ikut bergerak saat badan memutar/membungkuk
+      headGroup.position.set(0, 0.52, 0.04);
+
+      const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), skinMat);
+      skull.scale.set(1.06, 0.98, 0.96);
+      skull.position.set(0, 0.12, 0);
+      skull.castShadow = true;
+      headGroup.add(skull);
+
+      // Rambut mohawk hitam berduri menyapu ke belakang
+      const mohawkSpecs = [
+        [0, 0.44, 0.12, 0.1, 0.24, -0.12],
+        [0, 0.48, 0.02, 0.11, 0.3, -0.36],
+        [0, 0.44, -0.1, 0.1, 0.28, -0.68],
+        [0, 0.36, -0.22, 0.085, 0.24, -1.02],
+        [0, 0.26, -0.3, 0.07, 0.2, -1.28]
+      ];
+      mohawkSpecs.forEach(([x, y, z, r, h, rx]) => {
+        const spike = new THREE.Mesh(new THREE.ConeGeometry(r, h, 4), hairMat);
+        spike.scale.set(0.62, 1, 1.15);
+        spike.position.set(x, y, z);
+        spike.rotation.x = rx;
+        spike.castShadow = true;
+        headGroup.add(spike);
+      });
+
+      // Alis menukik & mata kuning menyala
+      [-1, 1].forEach((side) => {
+        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.055, 0.1), skinMat);
+        brow.position.set(side * 0.12, 0.21, 0.28);
+        brow.rotation.set(0.1, side * -0.18, side * 0.34);
+        headGroup.add(brow);
+
+        const eye = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 0.05), eyeMat);
+        eye.position.set(side * 0.12, 0.15, 0.28);
+        eye.rotation.z = side * 0.28;
+        headGroup.add(eye);
+      });
+
+      // Hidung runcing Goblin
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.056, 0.18, 4), skinMat);
+      nose.position.set(0, 0.07, 0.33);
+      nose.rotation.x = Math.PI / 2 + 0.35;
+      headGroup.add(nose);
+
+      // Mulut menyeringai & deretan taring tajam
+      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.11, 0.12), mouthMat);
+      mouth.position.set(0, -0.05, 0.25);
+      headGroup.add(mouth);
+
+      [-0.1, -0.05, 0, 0.05, 0.1].forEach((tx, idx) => {
+        const isFang = idx === 0 || idx === 4;
+        const lowerT = new THREE.Mesh(
+          new THREE.ConeGeometry(isFang ? 0.024 : 0.018, isFang ? 0.072 : 0.046, 4),
+          boneMat
+        );
+        lowerT.position.set(tx, -0.07, 0.295);
+        headGroup.add(lowerT);
+
+        const upperT = new THREE.Mesh(
+          new THREE.ConeGeometry(0.018, isFang ? 0.056 : 0.04, 4),
+          boneMat
+        );
+        upperT.position.set(tx, -0.02, 0.295);
+        upperT.rotation.x = Math.PI;
+        headGroup.add(upperT);
+      });
+
+      // Helper telinga panjang runcing lengkap dengan anting cincin besi
+      function createEar(side) {
+        const earGroup = new THREE.Group();
+        earGroup.position.set(side * 0.29, 0.15, -0.02);
+
+        const earBlade = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.42, 4), skinMat);
+        earBlade.scale.set(1, 1, 0.42);
+        earBlade.position.set(side * 0.18, 0.06, 0);
+        earBlade.rotation.z = side * -1.18;
+        earBlade.castShadow = true;
+        earGroup.add(earBlade);
+
+        // Tindik cincin logam di bawah daun telinga
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.01, 5, 10), metalMat);
+        ring1.position.set(side * 0.12, -0.04, 0.02);
+        earGroup.add(ring1);
+
+        if (side === 1) {
+          const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.009, 5, 10), metalMat);
+          ring2.position.set(side * 0.2, 0.0, 0.02);
+          earGroup.add(ring2);
+        }
+
+        return earGroup;
+      }
+
+      headGroup.add(createEar(1), createEar(-1));
+      torsoGroup.add(headGroup);
+
+      // --- 3. LENGAN (DENGAN SENDI SIKU), BAHU BERDURI & PEDANG BELATI BERGERIGI ---
+      function createGoblinArm(side, hasWeapon) {
+        const armGroup = new THREE.Group();
+        // Posisi relatif terhadap torsoGroup (0.72 + 0.18 = 0.90) agar bahu & lengan menyatu dengan putaran dada
+        armGroup.position.set(side * 0.34, 0.18, 0);
+        // Urutan Euler YXZ agar ayunan bahu horizontal/diagonal mulus tanpa terpelintir aneh
+        armGroup.rotation.order = 'YXZ';
+
+        // Pelindung bahu besi (pauldron) berduri
+        const pauldron = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), metalMat);
+        pauldron.scale.set(1.1, 0.8, 1.0);
+        pauldron.position.set(side * 0.04, 0.06, 0);
+        pauldron.castShadow = true;
+        armGroup.add(pauldron);
+
+        [0, 1].forEach((i) => {
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.14, 4), metalMat);
+          sp.position.set(side * (0.06 + i * 0.07), 0.18 - i * 0.05, 0);
+          sp.rotation.z = side * (-0.3 - i * 0.6);
+          armGroup.add(sp);
+        });
+
+        // Lengan atas
+        const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.14), skinMat);
+        upperArm.position.set(side * 0.06, -0.14, 0);
+        upperArm.rotation.z = side * 0.18;
+        upperArm.castShadow = true;
+        armGroup.add(upperArm);
+
+        // Sendi siku (forearmGroup) supaya lengan bawah bisa menekuk & melurus saat menebas
+        const forearmGroup = new THREE.Group();
+        forearmGroup.position.set(side * 0.08, -0.26, 0);
+        armGroup.add(forearmGroup);
+
+        // Pelindung lengan bawah (bracer) berduri
+        const bracer = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.16), hasWeapon ? leatherMat : metalMat);
+        bracer.position.set(0, -0.12, 0.01);
+        bracer.castShadow = true;
+        forearmGroup.add(bracer);
+
+        const armSpike = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.12, 4), metalMat);
+        armSpike.position.set(side * 0.1, -0.11, 0.01);
+        armSpike.rotation.z = side * -1.4;
+        forearmGroup.add(armSpike);
+
+        // Tangan
+        const hand = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09, 0), skinMat);
+        hand.position.set(0, -0.27, 0.02);
+        forearmGroup.add(hand);
+
+        // Pedang belati bergerigi di tangan kanan
+        let sword = null;
+        if (hasWeapon) {
+          sword = new THREE.Group();
+          sword.position.set(0, -0.27, 0.07);
+          sword.rotation.x = Math.PI / 2 - 0.25;
+
+          const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.22, 6), leatherMat);
+          sword.add(hilt);
+
+          const guard = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.06), metalMat);
+          guard.position.y = 0.1;
+          sword.add(guard);
+
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.56, 0.03), bladeMat);
+          blade.position.y = 0.4;
+          blade.castShadow = true;
+          sword.add(blade);
+
+          // Gerigi di sisi bilah pedang
+          [0.24, 0.38, 0.52].forEach((gy) => {
+            const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.075, 4), bladeMat);
+            tooth.position.set(0.065, gy, 0);
+            tooth.rotation.z = -Math.PI / 2;
+            sword.add(tooth);
+          });
+
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.2, 4), bladeMat);
+          tip.position.y = 0.78;
+          tip.scale.set(1, 1, 0.4);
+          sword.add(tip);
+
+          forearmGroup.add(sword);
+        }
+
+        return { armGroup, forearmGroup, sword };
+      }
+
+      const rightArmRig = createGoblinArm(-1, true);
+      const leftArmRig = createGoblinArm(1, false);
+      torsoGroup.add(rightArmRig.armGroup, leftArmRig.armGroup);
+
+      // --- 4. KAKI (PIVOT DI PINGGUL), BALUTAN KULIT & CAKAR KAKI ---
+      function createGoblinLeg(side) {
+        const legGroup = new THREE.Group();
+        legGroup.position.set(side * 0.18, 0.56, 0);
+
+        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.26, 0.16), skinMat);
+        thigh.position.set(0, -0.12, 0.02);
+        thigh.rotation.x = -0.12;
+        thigh.castShadow = true;
+        legGroup.add(thigh);
+
+        const calfWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.085, 0.28, 6), leatherMat);
+        calfWrap.position.set(0, -0.34, -0.01);
+        calfWrap.castShadow = true;
+        legGroup.add(calfWrap);
+
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.098, 0.08, 6), furMat);
+        cuff.position.set(0, -0.22, -0.01);
+        legGroup.add(cuff);
+
+        // Telapak kaki rata menyentuh y = 0 (-0.51 - 0.05 = -0.56 -> 0.56 - 0.56 = 0)
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.28), skinMat);
+        foot.position.set(0, -0.51, 0.07);
+        foot.castShadow = true;
+        foot.receiveShadow = true;
+        legGroup.add(foot);
+
+        [-0.055, 0, 0.055].forEach((cx) => {
+          const claw = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.08, 4), boneMat);
+          claw.position.set(cx, -0.535, 0.23);
+          claw.rotation.x = Math.PI / 2;
+          legGroup.add(claw);
+        });
+
+        return legGroup;
+      }
+
+      const legR = createGoblinLeg(-1);
+      const legL = createGoblinLeg(1);
+      group.add(legR, legL);
+
+      // Simpan referensi bagian tubuh untuk animasi
+      group.userData.parts = {
+        torso: torsoGroup,
+        head: headGroup,
+        armR: rightArmRig.armGroup,
+        armL: leftArmRig.armGroup,
+        forearmR: rightArmRig.forearmGroup,
+        forearmL: leftArmRig.forearmGroup,
+        sword: rightArmRig.sword,
+        legR,
+        legL,
+        skinMat
+      };
+
+      return group;
+    }
+
+    
+const effects = [];
+
+    /**
+     * Efek gelombang kejut (shockwave) cyan & pecahan batu saat Golem menghantam tanah.
+     */
+    function spawnAttackEffect(x, z) {
+      const ringGeo = new THREE.RingGeometry(0.24, 0.46, 20);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0x38f2ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(x, 0.05, z);
+      scene.add(ring);
+
+      effects.push({
+        mesh: ring,
+        type: 'ring',
+        life: 0,
+        maxLife: 0.55,
+        disposeOnEnd: true
+      });
+
+      const stoneGeo = new THREE.DodecahedronGeometry(0.14, 0);
+      const sparkGeo = new THREE.OctahedronGeometry(0.09, 0);
+      for (let i = 0; i < 14; i++) {
+        const isSpark = i % 3 === 0;
+        const mat = new THREE.MeshStandardMaterial({
+          color: isSpark ? 0x5cf6ff : 0x7e8284,
+          emissive: isSpark ? 0x00d9ff : 0x000000,
+          emissiveIntensity: isSpark ? 1.5 : 0,
+          roughness: isSpark ? 0.25 : 0.92,
+          flatShading: true
+        });
+        const piece = new THREE.Mesh(isSpark ? sparkGeo.clone() : stoneGeo.clone(), mat);
+        piece.position.set(
+          x + (Math.random() - 0.5) * 0.45,
+          0.16,
+          z + (Math.random() - 0.5) * 0.45
+        );
+        const angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.35;
+        const speed = 2.0 + Math.random() * 2.6;
+        scene.add(piece);
+
+        effects.push({
+          mesh: piece,
+          type: 'particle',
+          vx: Math.cos(angle) * speed,
+          vy: 2.8 + Math.random() * 3.0,
+          vz: Math.sin(angle) * speed,
+          rotSpeed: 4 + Math.random() * 6,
+          life: 0,
+          maxLife: 0.65 + Math.random() * 0.25,
+          disposeOnEnd: true
+        });
+      }
+      stoneGeo.dispose();
+      sparkGeo.dispose();
+    }
+
+    /**
+     * Efek percikan batu/energi singkat saat Golem atau Goblin terkena serangan.
+     */
+    function spawnHitEffect() {
+      const originY = (typeof currentType !== 'undefined' && currentType === 'goblin') ? 0.95 : 1.95;
+      const spread = (typeof currentType !== 'undefined' && currentType === 'goblin') ? 0.35 : 0.7;
+
+      for (let i = 0; i < 10; i++) {
+        const isSpark = i % 2 === 0;
+        const geo = new THREE.OctahedronGeometry(isSpark ? 0.065 : 0.085, 0);
+        const mat = new THREE.MeshStandardMaterial({
+          color: isSpark ? 0xff7b54 : 0xa3a7ac,
+          emissive: isSpark ? 0xff3b3b : 0x000000,
+          emissiveIntensity: isSpark ? 1.4 : 0,
+          roughness: 0.6,
+          flatShading: true
+        });
+        const p = new THREE.Mesh(geo, mat);
+        p.position.set(
+          (Math.random() - 0.5) * spread,
+          originY + (Math.random() - 0.5) * 0.4,
+          0.35 + Math.random() * 0.25
+        );
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.6 + Math.random() * 2.4;
+        scene.add(p);
+
+        effects.push({
+          mesh: p,
+          type: 'particle',
+          vx: Math.cos(angle) * speed,
+          vy: 1.5 + Math.random() * 2.5,
+          vz: Math.sin(angle) * speed + 1.0,
+          rotSpeed: 6 + Math.random() * 6,
+          life: 0,
+          maxLife: 0.42 + Math.random() * 0.2,
+          disposeOnEnd: true
+        });
+      }
+    }
+
+    /**
+     * Efek Sweep Edge tipis meruncing seperti jejak tebasan pedang baja,
+     * dipasang pada ruang lokal Goblin agar selalu mengikuti arah hadap & ayunan bilah.
+     * @param {THREE.Object3D} targetModel
+     */
+    function spawnGoblinSlashEffect(targetModel) {
+      function buildCrescentGeo(outerR, maxWidth, arcAngle, segments) {
+        const positions = [];
+        const indices = [];
+        for (let i = 0; i <= segments; i++) {
+          const u = i / segments;
+          const a = -arcAngle / 2 + u * arcAngle;
+          // Meruncing tajam di kedua ujung dengan bagian paling tebal di sisi depan bilah (u ~ 0.66)
+          const taper = Math.sin(Math.pow(u, 1.65) * Math.PI);
+          const rOut = outerR;
+          const rIn = outerR - maxWidth * taper;
+          const sx = Math.sin(a);
+          const cz = Math.cos(a);
+          positions.push(sx * rIn, 0, cz * rIn);
+          positions.push(sx * rOut, 0, cz * rOut);
+          if (i < segments) {
+            const idx = i * 2;
+            indices.push(idx, idx + 1, idx + 2, idx + 1, idx + 3, idx + 2);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        return geo;
+      }
+
+      const slashGroup = new THREE.Group();
+
+      // Lapisan 1: Tepi luar putih bersih tajam (sweep edge)
+      const edgeGeo = buildCrescentGeo(1.06, 0.085, Math.PI * 0.74, 24);
+      const edgeMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false
+      });
+      const edgeMesh = new THREE.Mesh(edgeGeo, edgeMat);
+
+      // Lapisan 2: Jejak bayangan bilah tipis transparan di belakang tepi tajam
+      const trailGeo = buildCrescentGeo(1.03, 0.24, Math.PI * 0.74, 24);
+      const trailMat = new THREE.MeshBasicMaterial({
+        color: 0xcce8ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false
+      });
+      const trailMesh = new THREE.Mesh(trailGeo, trailMat);
+      trailMesh.position.y = -0.005;
+
+      slashGroup.add(trailMesh, edgeMesh);
+      slashGroup.position.set(0, 0.86, 0.06);
+      const startRotY = -0.24;
+      // Miring kanan-atas ke kiri-bawah agar sejajar dengan bidang tebasan pedang
+      slashGroup.rotation.set(0.08, startRotY, -0.22);
+
+      const parent = targetModel || scene;
+      parent.add(slashGroup);
+
+      effects.push({
+        mesh: slashGroup,
+        type: 'sweep',
+        startRotY,
+        materials: [
+          { mat: edgeMat, baseOpacity: 0.92 },
+          { mat: trailMat, baseOpacity: 0.34 }
+        ],
+        life: 0,
+        maxLife: 0.22,
+        disposeOnEnd: true
+      });
+    }
+
+    function updateEffects(dt) {
+      for (let i = effects.length - 1; i >= 0; i--) {
+        const e = effects[i];
+        e.life += dt;
+        const progress = Math.min(1, e.life / e.maxLife);
+
+        if (e.type === 'ring') {
+          const s = 1 + progress * 6.5;
+          e.mesh.scale.set(s, s, 1);
+          e.mesh.material.opacity = 1 - progress;
+        } else if (e.type === 'sweep') {
+          // Geser tipis mengikuti laju bilah & memudar cepat tanpa melebar berlebihan
+          const fadeIn = Math.min(1, progress / 0.14);
+          const fadeOut = Math.pow(Math.max(0, 1 - progress), 1.5);
+          const alpha = fadeIn * fadeOut;
+          const s = 0.92 + Math.sin(progress * Math.PI * 0.5) * 0.14;
+          e.mesh.scale.set(s, 1, s);
+          e.mesh.rotation.y = e.startRotY + progress * 0.44;
+          for (let m = 0; m < e.materials.length; m++) {
+            e.materials[m].mat.opacity = e.materials[m].baseOpacity * alpha;
+          }
+        } else if (e.type === 'particle') {
+          e.vy -= 12 * dt;
+          e.mesh.position.x += e.vx * dt;
+          e.mesh.position.y += e.vy * dt;
+          e.mesh.position.z += e.vz * dt;
+          e.mesh.rotation.x += e.rotSpeed * dt;
+          e.mesh.rotation.y += e.rotSpeed * dt;
+          const s = Math.max(0.01, 1 - progress);
+          e.mesh.scale.set(s, s, s);
+          if (e.mesh.position.y < 0.08) {
+            e.mesh.position.y = 0.08;
+            e.vy *= -0.35;
+          }
+        }
+
+        if (e.life >= e.maxLife) {
+          if (e.mesh.parent) e.mesh.parent.remove(e.mesh);
+          if (e.disposeOnEnd) {
+            e.mesh.traverse((child) => {
+              if (child.geometry) child.geometry.dispose();
+              if (child.material) {
+                if (Array.isArray(child.material)) {
+                  child.material.forEach((m) => m.dispose());
+                } else {
+                  child.material.dispose();
+                }
+              }
+            });
+          }
+          effects.splice(i, 1);
+        }
+      }
+    }
+
+    /**
+     * Mengupdate animasi prosedural Golem Batu (idle, walk, attack slam + shockwave, hit, death).
+     * Mandiri agar bisa langsung disalin lewat tombol "Salin Kode Animasi".
+     */
+    
+function updateGolemAnimation(model, animName, animTime, elapsed, state) {
+      const p = model.userData.parts;
+      if (!p) return;
+
+      // Reset transformasi & warna material default
+      p.stoneMat.emissive.setHex(0x000000);
+      p.energyMat.emissiveIntensity = 1.6 + Math.sin(elapsed * 4) * 0.35;
+
+      model.rotation.x = 0;
+      model.position.y = 0;
+      p.torso.position.y = 1.95;
+      p.torso.rotation.set(0, 0, 0);
+      p.head.position.y = 2.75;
+      p.head.rotation.set(0, 0, 0);
+      p.armL.position.y = 2.38;
+      p.armR.position.y = 2.38;
+      p.armL.rotation.set(0, 0, 0);
+      p.armR.rotation.set(0, 0, 0);
+      p.legL.rotation.set(0, 0, 0);
+      p.legR.rotation.set(0, 0, 0);
+
+      if (animName === 'idle') {
+        const breathe = Math.sin(elapsed * 2.2);
+        p.torso.position.y = 1.95 + breathe * 0.05;
+        p.head.position.y = 2.75 + breathe * 0.06;
+        p.armL.position.y = 2.38 + breathe * 0.04;
+        p.armR.position.y = 2.38 + breathe * 0.04;
+        p.armL.rotation.z = -0.05 + breathe * 0.03;
+        p.armR.rotation.z = 0.05 - breathe * 0.03;
+      } else if (animName === 'walk') {
+        const t = elapsed * 5.2;
+        const swing = Math.sin(t);
+        model.position.y = Math.abs(Math.sin(t)) * 0.14;
+        p.torso.rotation.z = swing * 0.08;
+        p.torso.rotation.x = 0.08;
+        p.legL.rotation.x = swing * 0.55;
+        p.legR.rotation.x = -swing * 0.55;
+        p.armL.rotation.x = -swing * 0.6;
+        p.armR.rotation.x = swing * 0.6;
+      } else if (animName === 'attack') {
+        // 0 - 0.55s: Angkat kedua tangan tinggi (windup)
+        // 0.55 - 0.75s: Hantam keras ke tanah (slam) + efek shockwave
+        // 0.75 - 1.35s: Kembali ke posisi semula
+        const cycle = animTime % 1.35;
+        if (cycle < 0.08 && state) state.attackImpactTriggered = false;
+
+        if (cycle < 0.55) {
+          const t = cycle / 0.55;
+          p.armL.rotation.x = -2.3 * t;
+          p.armR.rotation.x = -2.3 * t;
+          p.torso.rotation.x = -0.25 * t;
+          p.head.rotation.x = -0.2 * t;
+        } else if (cycle < 0.75) {
+          const t = (cycle - 0.55) / 0.2;
+          p.armL.rotation.x = -2.3 + 3.0 * t;
+          p.armR.rotation.x = -2.3 + 3.0 * t;
+          p.torso.rotation.x = -0.25 + 0.65 * t;
+          if (t > 0.75 && state && !state.attackImpactTriggered) {
+            state.attackImpactTriggered = true;
+            spawnAttackEffect(model.position.x, model.position.z + 1.35);
+          }
+        } else {
+          const t = (cycle - 0.75) / 0.6;
+          p.armL.rotation.x = 0.7 * (1 - t);
+          p.armR.rotation.x = 0.7 * (1 - t);
+          p.torso.rotation.x = 0.4 * (1 - t);
+        }
+      } else if (animName === 'hit') {
+        if (animTime < 0.4) {
+          const flash = Math.sin(animTime * 40) > 0;
+          p.stoneMat.emissive.setHex(flash ? 0xff3b3b : 0x440000);
+          const recoil = Math.sin((animTime / 0.4) * Math.PI);
+          p.torso.rotation.x = -0.35 * recoil;
+          p.head.rotation.x = -0.45 * recoil;
+          p.armL.rotation.z = -0.35 * recoil;
+          p.armR.rotation.z = 0.35 * recoil;
+        }
+      } else if (animName === 'death') {
+        const t = Math.min(1, animTime / 0.9);
+        const ease = t * t;
+        model.rotation.x = -1.45 * ease;
+        model.position.y = 0.35 * ease;
+        p.energyMat.emissiveIntensity = 1.6 * (1 - ease);
+        p.armL.rotation.z = -0.6 * ease;
+        p.armR.rotation.z = 0.6 * ease;
+      }
+    }
+
+    /**
+     * Mengupdate animasi prosedural Goblin (idle, walk, attack tebasan diagonal + sweep edge, hit, death).
+     * Mandiri agar bisa langsung disalin lewat tombol "Salin Kode Animasi".
+     */
+    
+function updateGoblinAnimation(model, animName, animTime, elapsed, state) {
+      const p = model.userData.parts;
+      if (!p) return;
+
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOutQuad = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+      function applyPose(pose) {
+        model.position.y = pose.modelY;
+        model.position.z = pose.modelZ;
+        p.torso.rotation.set(pose.torso[0], pose.torso[1], pose.torso[2]);
+        p.head.rotation.set(pose.head[0], pose.head[1], pose.head[2]);
+        p.armR.rotation.set(pose.armR[0], pose.armR[1], pose.armR[2]);
+        p.armL.rotation.set(pose.armL[0], pose.armL[1], pose.armL[2]);
+        if (p.forearmR) p.forearmR.rotation.set(pose.forearmR[0], pose.forearmR[1], pose.forearmR[2]);
+        if (p.forearmL) p.forearmL.rotation.set(pose.forearmL[0], pose.forearmL[1], pose.forearmL[2]);
+        if (p.sword) p.sword.rotation.set(pose.swordX, 0, 0);
+        p.legL.rotation.x = pose.legL;
+        p.legR.rotation.x = pose.legR;
+      }
+
+      function lerpPose(a, b, t) {
+        const l3 = (va, vb) => [lerp(va[0], vb[0], t), lerp(va[1], vb[1], t), lerp(va[2], vb[2], t)];
+        return {
+          modelY: lerp(a.modelY, b.modelY, t),
+          modelZ: lerp(a.modelZ, b.modelZ, t),
+          torso: l3(a.torso, b.torso),
+          head: l3(a.head, b.head),
+          armR: l3(a.armR, b.armR),
+          armL: l3(a.armL, b.armL),
+          forearmR: l3(a.forearmR, b.forearmR),
+          forearmL: l3(a.forearmL, b.forearmL),
+          swordX: lerp(a.swordX, b.swordX, t),
+          legL: lerp(a.legL, b.legL, t),
+          legR: lerp(a.legR, b.legR, t)
+        };
+      }
+
+      // Reset transformasi dasar
+      p.skinMat.emissive.setHex(0x000000);
+      model.rotation.x = 0;
+      model.position.set(0, 0, 0);
+      p.torso.position.set(0, 0.72, 0);
+      p.torso.rotation.set(0, 0, 0);
+      p.head.position.set(0, 0.52, 0.04);
+      p.head.rotation.set(0, 0, 0);
+      p.armR.rotation.set(0, 0, 0);
+      p.armL.rotation.set(0, 0, 0);
+      if (p.forearmR) p.forearmR.rotation.set(0, 0, 0);
+      if (p.forearmL) p.forearmL.rotation.set(0, 0, 0);
+      if (p.sword) p.sword.rotation.set(Math.PI / 2 - 0.25, 0, 0);
+      p.legR.rotation.set(0, 0, 0);
+      p.legL.rotation.set(0, 0, 0);
+
+      if (animName === 'idle') {
+        const breathe = Math.sin(elapsed * 3.2);
+        p.torso.position.y = 0.72 + breathe * 0.025;
+        p.torso.rotation.set(0.08 + breathe * 0.02, -0.18, 0);
+        p.head.rotation.set(-0.06, 0.18 + Math.sin(elapsed * 1.4) * 0.1, 0);
+        p.armR.rotation.set(-0.18 + breathe * 0.04, -0.15, -0.16);
+        if (p.forearmR) p.forearmR.rotation.set(-0.55 + breathe * 0.04, 0, 0.1);
+        p.armL.rotation.set(-0.12 - breathe * 0.04, 0.15, 0.22);
+        if (p.forearmL) p.forearmL.rotation.set(-0.48, 0, -0.1);
+        p.legL.rotation.x = -0.12;
+        p.legR.rotation.x = 0.12;
+      } else if (animName === 'walk') {
+        const t = elapsed * 8.5;
+        const swing = Math.sin(t);
+        model.position.y = Math.abs(Math.sin(t)) * 0.07;
+        p.torso.rotation.set(0.24, swing * 0.16, swing * 0.04);
+        p.head.rotation.set(-0.2, -swing * 0.12, 0);
+        p.legR.rotation.x = swing * 0.65;
+        p.legL.rotation.x = -swing * 0.65;
+        p.armR.rotation.set(-0.15 - swing * 0.35, -0.1, -0.22);
+        if (p.forearmR) p.forearmR.rotation.set(-0.62, 0, 0.08);
+        p.armL.rotation.set(-0.1 + swing * 0.6, 0, 0.18);
+        if (p.forearmL) p.forearmL.rotation.set(-0.55, 0, 0);
+      } else if (animName === 'attack') {
+        const guardPose = {
+          modelY: 0, modelZ: 0,
+          torso: [0.08, -0.18, 0],
+          head: [-0.06, 0.18, 0],
+          armR: [-0.18, -0.15, -0.16],
+          forearmR: [-0.55, 0, 0.1],
+          swordX: 1.32,
+          armL: [-0.12, 0.15, 0.22],
+          forearmL: [-0.48, 0, -0.1],
+          legL: -0.12, legR: 0.12
+        };
+        const windupPose = {
+          modelY: -0.03, modelZ: -0.06,
+          torso: [-0.08, -0.58, -0.08],
+          head: [0.06, 0.52, 0.06],
+          armR: [-0.25, -0.78, -1.18],
+          forearmR: [-0.22, 0, 0.25],
+          swordX: 1.65,
+          armL: [-0.52, 0.15, 0.36],
+          forearmL: [-0.45, 0, -0.15],
+          legL: -0.24, legR: 0.22
+        };
+        const strikePose = {
+          modelY: -0.06, modelZ: 0.16,
+          torso: [0.26, 0.52, 0.1],
+          head: [-0.18, -0.45, -0.08],
+          armR: [0.14, 1.55, -1.28],
+          forearmR: [-0.05, 0, 0.12],
+          swordX: 1.78,
+          armL: [0.45, -0.2, 0.35],
+          forearmL: [-0.35, 0, 0],
+          legL: -0.46, legR: 0.34
+        };
+
+        const cycle = animTime % 0.95;
+        if (cycle < 0.08 && state) state.attackImpactTriggered = false;
+
+        if (cycle < 0.32) {
+          applyPose(lerpPose(guardPose, windupPose, easeOutCubic(cycle / 0.32)));
+        } else if (cycle < 0.48) {
+          const t = (cycle - 0.32) / 0.16;
+          applyPose(lerpPose(windupPose, strikePose, easeOutCubic(t)));
+          if (t > 0.22 && state && !state.attackImpactTriggered) {
+            state.attackImpactTriggered = true;
+            spawnGoblinSlashEffect(model);
+          }
+        } else if (cycle < 0.6) {
+          applyPose(strikePose);
+        } else {
+          const t = (cycle - 0.6) / 0.35;
+          applyPose(lerpPose(strikePose, guardPose, easeInOutQuad(t)));
+        }
+      } else if (animName === 'hit') {
+        if (animTime < 0.35) {
+          const flash = Math.sin(animTime * 45) > 0;
+          p.skinMat.emissive.setHex(flash ? 0xff4444 : 0x330000);
+          const recoil = Math.sin((animTime / 0.35) * Math.PI);
+          p.torso.rotation.x = -0.36 * recoil;
+          p.head.rotation.x = -0.22 * recoil;
+          p.armR.rotation.z = -0.32 * recoil;
+          p.armL.rotation.z = 0.32 * recoil;
+        }
+      } else if (animName === 'death') {
+        const t = Math.min(1, animTime / 0.65);
+        const ease = t * t;
+        model.rotation.x = -1.52 * ease;
+        model.position.y = 0.18 * ease;
+        p.armR.rotation.z = -0.8 * ease;
+        p.armL.rotation.z = 0.8 * ease;
+      }
+    }
+
+    
+function updateSlimeAnimation(model, animName, animTime, elapsed, state) {
+      if (animName === 'idle') {
+        const s = Math.sin(elapsed * 3.0);
+        model.position.y = Math.max(0, s * 0.04);
+        model.scale.set(1 + s * 0.04, 1 - s * 0.05, 1 + s * 0.04);
+      } else if (animName === 'walk') {
+        const hop = Math.abs(Math.sin(elapsed * 6.0));
+        model.position.y = hop * 0.32;
+        model.scale.set(1.06 - hop * 0.12, 0.86 + hop * 0.28, 1.06 - hop * 0.12);
+      } else if (animName === 'attack') {
+        const cycle = animTime % 0.9;
+        if (cycle < 0.3) {
+          const t = cycle / 0.3;
+          model.scale.set(1.18 * t + 1 * (1 - t), 0.72 * t + 1 * (1 - t), 1.18 * t + 1 * (1 - t));
+          model.position.z = -0.2 * t;
+        } else if (cycle < 0.52) {
+          const t = (cycle - 0.3) / 0.22;
+          model.position.z = -0.2 + 0.75 * Math.sin(t * Math.PI);
+          model.position.y = 0.24 * Math.sin(t * Math.PI);
+          model.scale.set(0.88, 1.18, 1.2);
+        } else {
+          model.position.set(0, 0, 0);
+          model.scale.set(1, 1, 1);
+        }
+      } else if (animName === 'hit') {
+        const r = animTime < 0.3 ? Math.sin((animTime / 0.3) * Math.PI) : 0;
+        model.scale.set(1 + r * 0.22, 1 - r * 0.28, 1 + r * 0.22);
+      } else if (animName === 'death') {
+        const t = Math.min(1, animTime / 0.6);
+        model.scale.set(1 + t * 0.55, Math.max(0.1, 1 - t * 0.88), 1 + t * 0.55);
+      }
+    }
+
+    
+
+const fxSrc = names => names.map(f => f.toString()).join('\n\n');
+const LEGACY = {
+  golem: { name: 'Golem Batu', zoom: 7.4, lookY: 1.6, model: createStoneGolemModel, anim: 'const effects = [];\n' + fxSrc([spawnAttackEffect, spawnHitEffect, updateEffects, updateGolemAnimation]) },
+  goblin: { name: 'Goblin', zoom: 3.8, lookY: 0.88, model: createGoblinModel, anim: 'const effects = [];\n' + fxSrc([spawnGoblinSlashEffect, spawnHitEffect, updateEffects, updateGoblinAnimation]) },
+  slime: { name: 'Slime', zoom: 3.6, lookY: 0.45, model: createSlimeModel, anim: fxSrc([updateSlimeAnimation]) }
+};
+const LEGACY_FX = { effects, spawnAttackEffect, spawnHitEffect, spawnGoblinSlashEffect, updateEffects,
+  source: fxSrc([spawnAttackEffect, spawnHitEffect, spawnGoblinSlashEffect]),
+  clear() { effects.splice(0).forEach(e => { if (e.mesh.parent) e.mesh.parent.remove(e.mesh); }); } };
+
+</script>

@@ -1,0 +1,185 @@
+    // =========================================================================
+    // BAGIAN G: COLLIDER 3D + SUB-COLLIDERS + DRAG HANDLE INTERAKTIF!
+    // =========================================================================
+    function getActiveColliderTarget(ent) {
+      if (!ent) return null;
+      if (state.colEdit.subIdx >= 0 && ent.subColliders && ent.subColliders[state.colEdit.subIdx]) {
+        return { isSub: true, obj: ent.subColliders[state.colEdit.subIdx] };
+      }
+      return { isSub: false, obj: ent };
+    }
+
+    function getEntityColliderList(ent) {
+      const out = [];
+      const def = getAssetDef(ent.assetId);
+      const sx = ent.scale[0], sy = ent.scale[1], sz = ent.scale[2];
+      const ry = -(ent.rot[1] || 0), co = Math.cos(ry), si = Math.sin(ry);
+      const toWorld = (ox, oz) => ({ x: ent.pos[0] + (ox * sx * co - oz * sz * si), z: ent.pos[2] + (ox * sx * si + oz * sz * co) });
+
+      const mainMode = ent.colMode || (def && def.colMode) || 'solid_walkable';
+      const mainType = ent.colType || (def && def.colType) || (mainMode === 'none' ? 'none' : 'aabb');
+      if (mainMode !== 'none' && mainType !== 'none') {
+        const ox = ent.colOX || 0, oy = ent.colOY || 0, oz = ent.colOZ || 0;
+        const p = toWorld(ox, oz);
+        out.push({
+          id: ent.id, name: ent.name, mode: mainMode, type: mainType, isSub: false, subIdx: -1,
+          x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry,
+          hw: ((ent.colHW !== undefined ? ent.colHW : (def && def.hw) || 1) * sx),
+          hd: ((ent.colHD !== undefined ? ent.colHD : (def && def.hd) || 1) * sz),
+          minY: ent.pos[1] + oy * sy,
+          maxY: ent.pos[1] + oy * sy + Math.max(0.05, (ent.colH !== undefined ? ent.colH : (def && def.h) || 1.5) * sy),
+          step: ent.colStep ?? 0.35, ramp: !!ent.colRamp, rail: !!ent.colRail
+        });
+      }
+      // Sub-colliders (dinding kiri/kanan pintu tembus, jendela, dinding gua, dll!)
+      (ent.subColliders || []).forEach((sc, idx) => {
+        if (!sc.mode || sc.mode === 'none') return;
+        const ox = sc.ox || 0, oy = sc.oy || 0, oz = sc.oz || 0;
+        const p = toWorld(ox, oz);
+        out.push({
+          id: ent.id, name: sc.label || `${ent.name} #${idx + 1}`, mode: sc.mode, type: sc.type || 'aabb',
+          isSub: true, subIdx: idx, x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry,
+          hw: (sc.hw || 0.5) * sx, hd: (sc.hd || 0.5) * sz,
+          minY: ent.pos[1] + oy * sy, maxY: ent.pos[1] + oy * sy + Math.max(0.05, (sc.h || 2) * sy),
+          step: sc.step ?? 0, ramp: !!sc.ramp, rail: !!sc.rail, when: sc.when, ry: ry - (sc.ry || 0)
+        });
+      });
+      return out;
+    }
+
+    function updateColliderHelper(ent) {
+      const prev = colliderHelperMap.get(ent.id);
+      if (prev) { colliderRoot.remove(prev); colliderHelperMap.delete(ent.id); }
+      const cols = getEntityColliderList(ent);
+      if (!cols.length) return;
+      const grp = new THREE.Group();
+      cols.forEach((c) => {
+        const subGrp = new THREE.Group();
+        subGrp.position.set(c.x, c.minY, c.z); subGrp.rotation.y = -c.ry;
+        if (c.when === 'closed') { subGrp.userData.doorEnt = ent; subGrp.visible = !(ent.animState && ent.animState.open); }
+        const h = c.maxY - c.minY;
+        const isEditingThis = state.colEdit.active && state.selectedIds[0] === ent.id && state.colEdit.subIdx === c.subIdx;
+        const colHex = isEditingThis ? 0xffffff : c.mode === 'walkable_deck' ? 0x22e58b : c.mode === 'solid_wall' ? 0xf05252 : 0xffc83b;
+        const lineMat = new THREE.LineBasicMaterial({ color: colHex, depthTest: false, transparent: true, opacity: isEditingThis ? 1 : 0.85 });
+        if (c.type === 'circle') {
+          const ls = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(c.hw, c.hw, h, 16)), lineMat);
+          ls.position.y = h * 0.5; subGrp.add(ls);
+        } else {
+          const ls = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(c.hw * 2, h, c.hd * 2)), lineMat);
+          ls.position.y = h * 0.5; subGrp.add(ls);
+          const top = new THREE.Mesh(new THREE.PlaneGeometry(c.hw * 2, c.hd * 2), new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: isEditingThis ? 0.25 : 0.16, side: THREE.DoubleSide, depthWrite: false }));
+          top.rotation.x = -Math.PI / 2; top.position.y = h + 0.02; subGrp.add(top);
+        }
+        grp.add(subGrp);
+      });
+      colliderRoot.add(grp);
+      colliderHelperMap.set(ent.id, grp);
+      if (state.colEdit.active && state.selectedIds[0] === ent.id) rebuildColEditHandles(ent);
+    }
+
+    // Handle 3D Drag Interaktif untuk Mengubah Ukuran & Posisi Collider Langsung di Viewport!
+    function rebuildColEditHandles(ent) {
+      while (colEditHandlesRoot.children.length) colEditHandlesRoot.remove(colEditHandlesRoot.children[0]);
+      colEditHandles = [];
+      if (!state.colEdit.active || !ent) { colEditHandlesRoot.visible = false; return; }
+      const cols = getEntityColliderList(ent);
+      const c = cols.find((x) => x.subIdx === state.colEdit.subIdx);
+      if (!c) { colEditHandlesRoot.visible = false; return; }
+      colEditHandlesRoot.visible = true;
+      colEditHandlesRoot.position.set(c.x, (c.minY + c.maxY) * 0.5, c.z);
+      colEditHandlesRoot.rotation.y = -c.ry;
+      const halfH = (c.maxY - c.minY) * 0.5;
+      const specs = [
+        ['+x', c.hw, 0, 0, 0xf05252], ['-x', -c.hw, 0, 0, 0xf05252],
+        ['+y', 0, halfH, 0, 0x48c774], ['-y', 0, -halfH, 0, 0x48c774],
+        ['+z', 0, 0, c.hd, 0x3b9eff], ['-z', 0, 0, -c.hd, 0x3b9eff],
+        ['move', 0, halfH + 0.7, 0, 0xffd166]
+      ];
+      specs.forEach(([tag, x, y, z, col]) => {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(tag === 'move' ? 0.34 : 0.28, 12, 10), new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.96 }));
+        s.position.set(x, y, z); s.userData.colHandleTag = tag; s.renderOrder = 1000;
+        colEditHandlesRoot.add(s); colEditHandles.push(s);
+      });
+    }
+
+    function walkCollide(cols, x, z, feetY, headY, playerRad, supportY, surfaceName, terrainAt) {
+        for (const c of cols) {
+          if (c.when === 'closed' && c.st && c.st.open) continue;
+          // auto step-up: undakan rendah dinaiki tanpa lompat
+          const step = c.mode === 'walkable_deck' ? Math.max(c.step || 0, 0.6) : c.mode === 'solid_walkable' ? Math.max(c.step || 0, 0.55) : 0;
+          // dinding hanya memblokir bila tingginya mengenai badan pemain
+          const hitsBody = feetY < c.maxY - 0.05 && headY > c.minY + 0.02;
+          const dx = x - c.x, dz = z - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry);
+          let lx = dx * co - dz * si, lz = dx * si + dz * co;
+          if (c.type === 'circle') {
+            const dist = Math.hypot(lx, lz);
+            if (c.mode !== 'solid_wall' && dist <= c.hw + playerRad * 0.6 && feetY + step >= c.maxY - 0.08) {
+              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
+            } else if ((c.mode === 'solid_wall' ? hitsBody : (feetY < c.maxY - step && headY > c.minY)) && dist < c.hw + playerRad) {
+              const p = (c.hw + playerRad) / (dist || 0.001); lx *= p; lz *= p;
+              const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
+            }
+          } else {
+            const insideXZ = Math.abs(lx) <= c.hw + playerRad * 0.45 && Math.abs(lz) <= c.hd + playerRad * 0.45;
+            const insideRamp = c.ramp && Math.abs(lz) <= c.hd + 0.25 && Math.abs(lx) > c.hw + playerRad * 0.45 && Math.abs(lx) <= c.hw + 2.35;
+            if (c.mode !== 'solid_wall' && insideXZ && feetY + step >= c.maxY - 0.08) {
+              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
+              if (c.rail) {
+                const lim = Math.max(0.2, c.hd - playerRad - 0.12);
+                if (Math.abs(lz) > lim && feetY < c.maxY + 0.85) { lz = Math.sign(lz) * lim; const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw); }
+              }
+            } else if (c.mode !== 'solid_wall' && insideRamp) {
+              const t = 1 - (Math.abs(lx) - (c.hw + playerRad * 0.45)) / (2.35 - playerRad * 0.45);
+              const ry = terrainAt(x, z) + (c.maxY - terrainAt(x, z)) * Math.max(0, Math.min(1, t));
+              if (ry > supportY) { supportY = ry; surfaceName = c.name + ' (Tanjakan)'; }
+            } else if (c.mode === 'solid_wall' ? hitsBody : (c.mode !== 'walkable_deck' && feetY < c.maxY - step && headY > c.minY)) {
+              const ox = (c.hw + playerRad) - Math.abs(lx), oz = (c.hd + playerRad) - Math.abs(lz);
+              if (ox > 0 && oz > 0) {
+                if (ox < oz) lx = Math.sign(lx || 1) * (c.hw + playerRad); else lz = Math.sign(lz || 1) * (c.hd + playerRad);
+                const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
+              }
+            }
+          }
+        }
+      return { x, z, supportY, surfaceName };
+    }
+
+    // Naik undakan dihaluskan supaya kamera tidak patah-patah
+    function settleY(y, velY, onGround, supportY, dt) {
+      if (onGround && velY <= 0 && supportY > y + 0.02) return { y: y + (supportY - y) * Math.min(1, dt * 28), velY: 0, onGround: true };
+      velY -= 22 * dt; y += velY * dt;
+      if (y <= supportY) return { y: supportY, velY: 0, onGround: true };
+      return { y, velY, onGround: y > supportY + 0.14 ? false : onGround };
+    }
+
+    function resolveWalkPhysics3D(nx, nz, feetY, headY, playerRad = 0.45) {
+      let x = nx, z = nz;
+      const inHole = isTerrainHoleAt(x, z);
+      const baseTerrain = inHole ? -25 : getTerrainHeight(x, z);
+      let supportY = baseTerrain, surfaceName = inHole ? 'Lobang / Gua' : 'Tanah';
+
+      for (const ent of state.entities) {
+        if (ent.hidden) continue;
+        const cols = getEntityColliderList(ent);
+        cols.forEach((c) => { c.st = ent.animState; });
+        ({ x, z, supportY, surfaceName } = walkCollide(cols, x, z, feetY, headY, playerRad, supportY, surfaceName, getTerrainHeight));
+      }
+      const hw = state.world.width * 0.5 - 2, hd = state.world.depth * 0.5 - 2;
+      return { x: Math.max(-hw, Math.min(hw, x)), z: Math.max(-hd, Math.min(hd, z)), supportY, surfaceName };
+    }
+
+    function autoFitColliderFromMesh(ent) {
+      const grp = entityMeshMap.get(ent.id); if (!grp) return;
+      const p = grp.position.clone(), r = grp.rotation.clone(), s = grp.scale.clone();
+      grp.position.set(0, 0, 0); grp.rotation.set(0, 0, 0); grp.scale.set(1, 1, 1); grp.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(grp);
+      grp.position.copy(p); grp.rotation.copy(r); grp.scale.copy(s); grp.updateMatrixWorld(true);
+      if (box.isEmpty()) return;
+      const sz = box.getSize(new THREE.Vector3()), ct = box.getCenter(new THREE.Vector3());
+      ent.colOX = +ct.x.toFixed(2); ent.colOZ = +ct.z.toFixed(2);
+      ent.colOY = +box.min.y.toFixed(2); ent.colH = +Math.max(0.2, sz.y).toFixed(2);
+      ent.colHW = +Math.max(0.2, sz.x * 0.5).toFixed(2); ent.colHD = +Math.max(0.2, sz.z * 0.5).toFixed(2);
+      updateColliderHelper(ent); refreshInspectorUI();
+      showToast('Collider disesuaikan otomatis!', 'ok');
+    }
+

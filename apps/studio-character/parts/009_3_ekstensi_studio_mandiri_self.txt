@@ -1,0 +1,1407 @@
+    // =========================================================================
+    // 3. EKSTENSI STUDIO MANDIRI (self-contained agar bisa di-export ke Game!)
+    //    CATATAN: Semua helper di dalam studioExt tidak boleh memakai variabel luar.
+    // =========================================================================
+    function studioExt(BP, X) {
+      X.items = X.items || [];
+      X.data = X.data || {};
+      X.code = X.code || {};
+      X.tex = X.tex || {};
+      X.texLibrary = X.texLibrary || {};
+      X.vfx = X.vfx || {};
+      X.sfx = X.sfx || {};
+      X.vfxCode = X.vfxCode || {};
+      X.sfxCode = X.sfxCode || {};
+      X.aura = X.aura || {};
+      X.clips = X.clips || [];
+      X.hidden = X.hidden || [];
+
+      // Klip animasi custom: daftarkan supaya muncul di studio, preview, dan game
+      X.clips.forEach(c => { if (!BP.ANIM_NAMES.includes(c.id)) BP.ANIM_NAMES.push(c.id); });
+      const clipOf = a => X.clips.find(c => c.id === a);
+      const clipTime = (c, t) => c.loop ? t % c.dur : Math.min(t, c.dur);
+      BP.isAttack = a => a === 'attack' || !!(clipOf(a) && clipOf(a).type === 'attack');
+      // Item turunan selalu dibangun dari aset bawaan paling akar
+      const rootBase = m => {
+        let r = m.base;
+        const seen = new Set([m.id]);
+        for (; ;) {
+          const up = X.items.find(i => i.id === r && i.cat === m.cat);
+          if (!up || seen.has(r)) return r;
+          seen.add(r); r = up.base;
+        }
+      };
+
+      const C = BP.BLUEPRINT_CATALOG;
+      const baseBuild = BP.buildValoriaCharacter;
+      const baseUpd = BP.updateCharacterAnimation;
+      const CAT = {
+        weapon: 'weapons', shield: 'shields', head: 'head', torso: 'torso',
+        shoulders: 'shoulders', arms: 'arms', cape: 'cape', legs: 'legs', boots: 'boots'
+      };
+      const loadedTex = {};
+
+      // Slot kosong tetap punya "titik pegang" supaya kode contoh bisa menempel
+      function ensureAnchors(g) {
+        const p = g.userData.parts;
+        const pivot = (parent, x, y, z, rx, ry) => {
+          const n = new THREE.Group(); n.position.set(x, y, z); n.rotation.set(rx, ry, 0); parent.add(n); return n;
+        };
+        if (!p.weaponMesh && p.forearmR) {
+          p.weaponPivot = p.weaponPivot || pivot(p.forearmR, 0, -0.265, 0.015, 1.32, 0);
+          p.weaponMesh = new THREE.Group(); p.weaponPivot.add(p.weaponMesh);
+        }
+        if (!p.shieldPivot && p.forearmL) {
+          p.shieldPivot = pivot(p.forearmL, 0.095, -0.145, 0.018, 0, Math.PI / 2);
+          p.shieldPivot.add(new THREE.Group());
+        }
+        if (!p.capePivot && p.torso) p.capePivot = pivot(p.torso, 0, 0.495, -0.135, 0, 0);
+      }
+
+      // Wajah bawaan (alis, mata, mulut) dikenali dari ukuran kotaknya
+      function applyFace(g) {
+        const head = g.userData.parts.head;
+        if (!head) return;
+        const found = [];
+        head.traverse(m => {
+          const q = m.isMesh && m.geometry.parameters;
+          if (!q || m.userData.hidden) return;
+          const is = (w, h) => Math.abs(q.width - w) < 1e-4 && Math.abs(q.height - h) < 1e-4;
+          const kind = is(0.056, 0.012) ? 'mouth' : is(0.052, 0.016) ? 'brow' : is(0.04, 0.025) || is(0.022, 0.022) ? 'eye' : '';
+          if (kind) found.push([m, kind]);
+        });
+        found.forEach(([m]) => { m.userData.slot = 'face'; });
+      }
+
+      BP.apply = () => {
+        X.items.forEach(m => {
+          const base = rootBase(m);
+          if (C[m.cat] && C[m.cat][base]) {
+            C[m.cat][m.id] = Object.assign({}, C[m.cat][base], m.data, { id: m.id });
+          }
+        });
+        Object.entries(X.data).forEach(([k, v]) => {
+          const idx = k.indexOf('.');
+          if (idx > 0) {
+            const c = k.slice(0, idx), i = k.slice(idx + 1);
+            if (C[c] && C[c][i]) Object.assign(C[c][i], v);
+          }
+        });
+      };
+
+      // Primary node untuk custom JS code (backward compatible)
+      const nodeOf = (g, s) => {
+        const p = g.userData.parts;
+        return ({
+          weapon: p.weaponMesh, shield: p.shieldPivot, cape: p.capePivot,
+          head: p.head, hairStyle: p.head, bangs: p.head, beard: p.head, face: p.head,
+          shoulders: p.armR, arms: p.forearmR, legs: p.legR, boots: p.shinR
+        })[s] || p.torso;
+      };
+
+      // Boundary-aware mesh collector untuk pewarnaan/tekstur akurat (simetris kiri-kanan & tidak bocor ke senjata/perisai/jubah)
+      function collectSlotMeshes(g, s) {
+        const p = g.userData.parts;
+        if (!p) return [];
+        const out = [];
+        const pushFrom = (root, stopSet) => {
+          if (!root) return;
+          const walk = (n) => {
+            if (!n || n.name === 'fx') return;
+            if (stopSet && stopSet.has(n)) return;
+            if (n.isMesh) out.push(n);
+            if (n.children) {
+              for (let i = 0; i < n.children.length; i++) walk(n.children[i]);
+            }
+          };
+          walk(root);
+        };
+
+        if (s === 'body') {
+          pushFrom(g, null);
+          return out.filter(m => m.userData.body);
+        } else if (s === 'weapon') {
+          pushFrom(p.weaponMesh, null);
+        } else if (s === 'shield') {
+          pushFrom(p.shieldPivot, null);
+        } else if (s === 'cape') {
+          pushFrom(p.capePivot, null);
+        } else if (s === 'shoulders') {
+          [p.armR, p.armL].forEach(a => {
+            const pd = a && a.getObjectByName ? a.getObjectByName('pauldron') : null;
+            if (pd) pushFrom(pd, null);
+          });
+        } else if (s === 'boots') {
+          [p.shinR, p.shinL].forEach(sh => {
+            const bt = sh && sh.getObjectByName ? sh.getObjectByName('boot') : null;
+            if (bt) pushFrom(bt, null);
+          });
+        } else if (s === 'arms') {
+          const stop = new Set();
+          if (p.weaponPivot) stop.add(p.weaponPivot);
+          if (p.shieldPivot) stop.add(p.shieldPivot);
+          [p.armR, p.armL].forEach(a => {
+            if (!a) return;
+            const pd = a.getObjectByName && a.getObjectByName('pauldron');
+            if (pd) stop.add(pd);
+            pushFrom(a, stop);
+          });
+        } else if (s === 'legs') {
+          const stop = new Set();
+          [p.legR, p.legL].forEach(l => {
+            if (!l) return;
+            const bt = l.getObjectByName && l.getObjectByName('boot');
+            if (bt) stop.add(bt);
+            pushFrom(l, stop);
+          });
+        } else if (s === 'torso') {
+          const stop = new Set([p.head, p.armR, p.armL, p.capePivot].filter(Boolean));
+          pushFrom(p.torso, stop);
+        } else if (s === 'head' || s === 'hairStyle' || s === 'bangs' || s === 'beard' || s === 'face') {
+          pushFrom(p.head, null);
+          const slotOf = n => { for (; n && n !== p.head; n = n.parent) if (n.userData.slot) return n.userData.slot; return 'head'; };
+          return out.filter(n => slotOf(n) === s);
+        }
+        return out;
+      }
+
+      // Resolusi URL tekstur dari texLibrary atau fallback url langsung
+      function resolveTexUrl(ref) {
+        if (!ref) return null;
+        if (typeof ref === 'string') {
+          if (ref.startsWith('data:') || ref.startsWith('http') || ref.startsWith('blob:')) return ref;
+          if (X.texLibrary && X.texLibrary[ref]) return X.texLibrary[ref].url;
+          const byName = Object.values(X.texLibrary || {}).find(it => it && it.name === ref);
+          return byName ? byName.url : null;
+        }
+        if (ref.texId && X.texLibrary && X.texLibrary[ref.texId]) return X.texLibrary[ref.texId].url;
+        return ref.url || null;
+      }
+
+      function getBaseTexture(url) {
+        if (!url) return null;
+        if (!loadedTex[url]) {
+          const tex = new THREE.TextureLoader().load(url);
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.anisotropy = 4;
+          loadedTex[url] = tex;
+        }
+        return loadedTex[url];
+      }
+
+      // Buat instance texture dengan parameter repeat/offset/rotation unik per layer
+      function buildConfiguredTex(url, cfg) {
+        const base = getBaseTexture(url);
+        if (!base) return null;
+        const tx = base.clone();
+        tx.image = base.image;
+        tx.needsUpdate = true;
+        tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+        tx.center.set(0.5, 0.5);
+        const rx = cfg.repeatX !== undefined ? +cfg.repeatX : (cfg.repeat !== undefined ? +cfg.repeat : 1);
+        const ry = cfg.repeatY !== undefined ? +cfg.repeatY : (cfg.repeat !== undefined ? +cfg.repeat : 1);
+        tx.repeat.set(rx || 1, ry || 1);
+        tx.offset.set(+(cfg.offsetX || 0), +(cfg.offsetY || 0));
+        tx.rotation = ((+(cfg.rotation || 0)) * Math.PI) / 180;
+        tx.anisotropy = 4;
+        if (base.image && base.image.complete) {
+          tx.needsUpdate = true;
+        } else {
+          // Sinkronkan begitu gambar selesai load (data URL / async decode)
+          const waitImg = () => {
+            if (loadedTex[url] && loadedTex[url].image && loadedTex[url].image.complete) {
+              tx.image = loadedTex[url].image;
+              tx.needsUpdate = true;
+            } else {
+              setTimeout(waitImg, 40);
+            }
+          };
+          setTimeout(waitImg, 25);
+        }
+        return tx;
+      }
+
+      // Generator UV geometry sesuai mode ('original' | 'box' | 'planarXY' | 'planarXZ')
+      function projectUVGeometry(origGeo, mode) {
+        if (!origGeo) return origGeo;
+        if (!mode || mode === 'original') {
+          if (origGeo.attributes.uv) return origGeo.clone();
+          // Jika geometry asli tidak punya UV (misal createFacetedLoft), fallback ke 'box'
+          mode = 'box';
+        }
+        const g = origGeo.index ? origGeo.toNonIndexed() : origGeo.clone();
+        const pos = g.attributes.position;
+        if (!g.attributes.normal) g.computeVertexNormals();
+        const norm = g.attributes.normal;
+        g.computeBoundingBox();
+        const bb = g.boundingBox || new THREE.Box3();
+        const sz = new THREE.Vector3();
+        bb.getSize(sz);
+        const sx = Math.max(0.001, sz.x), sy = Math.max(0.001, sz.y), szz = Math.max(0.001, sz.z);
+        const uvs = new Float32Array(pos.count * 2);
+
+        if (mode === 'planarXY') {
+          for (let i = 0; i < pos.count; i++) {
+            uvs[i * 2] = (pos.getX(i) - bb.min.x) / sx;
+            uvs[i * 2 + 1] = (pos.getY(i) - bb.min.y) / sy;
+          }
+        } else if (mode === 'planarXZ') {
+          for (let i = 0; i < pos.count; i++) {
+            uvs[i * 2] = (pos.getX(i) - bb.min.x) / sx;
+            uvs[i * 2 + 1] = (pos.getZ(i) - bb.min.z) / szz;
+          }
+        } else {
+          // Box/Triplanar UV mapping berdasarkan normal dominan per segitiga
+          for (let i = 0; i < pos.count; i += 3) {
+            const nx = Math.abs(norm.getX(i) + norm.getX(i + 1) + norm.getX(i + 2));
+            const ny = Math.abs(norm.getY(i) + norm.getY(i + 1) + norm.getY(i + 2));
+            const nz = Math.abs(norm.getZ(i) + norm.getZ(i + 1) + norm.getZ(i + 2));
+            for (let k = 0; k < 3; k++) {
+              const j = i + k;
+              const x = pos.getX(j), y = pos.getY(j), z = pos.getZ(j);
+              let u = 0, v = 0;
+              if (nx >= ny && nx >= nz) { u = z; v = y; }
+              else if (ny >= nx && ny >= nz) { u = x; v = z; }
+              else { u = x; v = y; }
+              // Skala proporsional terhadap ukuran mesh (~1 unit = 1 tile jika repeat=1)
+              uvs[j * 2] = u * 1.4 + 0.5;
+              uvs[j * 2 + 1] = v * 1.4 + 0.5;
+            }
+          }
+        }
+        g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        return g;
+      }
+
+      function normalizeLayers(cfg) {
+        if (!cfg) return [];
+        if (Array.isArray(cfg.layers) && cfg.layers.length) return cfg.layers;
+        if (cfg.url || cfg.texId) return [cfg];
+        return [];
+      }
+
+      function applyLayerToMesh(mesh, layer) {
+        const url = resolveTexUrl(layer);
+        if (!url) return;
+        if (!mesh.userData._origGeo) mesh.userData._origGeo = mesh.geometry;
+        if (!mesh.userData._origMat) mesh.userData._origMat = mesh.material;
+
+        const nextGeo = projectUVGeometry(mesh.userData._origGeo, layer.uvMode || 'box');
+        mesh.geometry = nextGeo;
+
+        const tx = buildConfiguredTex(url, layer);
+        const origMat = mesh.userData._origMat;
+        const m = (origMat && origMat.clone) ? origMat.clone() : new THREE.MeshStandardMaterial({ flatShading: true });
+        if (m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial) {
+          m.map = tx;
+          if (layer.tint) m.color = new THREE.Color(layer.tint);
+          if (layer.applyPbr) {
+            if (layer.roughness !== undefined && m.roughness !== undefined) m.roughness = +layer.roughness;
+            if (layer.metalness !== undefined && m.metalness !== undefined) m.metalness = +layer.metalness;
+          }
+          if (layer.opacity !== undefined && +layer.opacity < 0.999) {
+            m.transparent = true;
+            m.opacity = +layer.opacity;
+          } else if (layer.transparent) {
+            m.transparent = true;
+            m.alphaTest = 0.08;
+          }
+          const em = +(layer.emissiveMix || 0);
+          if (em > 0 && m.emissive) {
+            m.emissiveMap = tx;
+            m.emissive = new THREE.Color(layer.tint || 0xffffff);
+            m.emissiveIntensity = em * 1.6;
+          }
+          m.needsUpdate = true;
+        }
+        mesh.material = m;
+      }
+
+      function resetMeshTexture(mesh) {
+        if (mesh.userData._origGeo) mesh.geometry = mesh.userData._origGeo;
+        if (mesh.userData._origMat) mesh.material = mesh.userData._origMat;
+      }
+
+      function skin(g, lo) {
+        // Kembalikan semua mesh yang pernah diubah sebelumnya (agar update realtime bersih)
+        g.traverse(o => {
+          if (o.isMesh && (o.userData._origGeo || o.userData._origMat)) resetMeshTexture(o);
+        });
+        Object.entries(X.tex).forEach(([key, cfg]) => {
+          const sep = key.indexOf(':');
+          if (sep < 0) return;
+          const s = key.slice(0, sep), id = key.slice(sep + 1);
+          if ((lo || {})[s] !== id) return;
+          const meshes = collectSlotMeshes(g, s);
+          if (!meshes.length) return;
+          const layers = normalizeLayers(cfg);
+          // Terapkan layer 'all' terlebih dahulu, kemudian layer spesifik index mesh agar menimpa secara presisi
+          const sorted = layers.slice().sort((a, b) => (a.targetMesh === 'all' ? -1 : 1) - (b.targetMesh === 'all' ? -1 : 1));
+          sorted.forEach(layer => {
+            if (!layer || (!layer.url && !layer.texId)) return;
+            const t = layer.targetMesh === undefined || layer.targetMesh === null ? 'all' : layer.targetMesh;
+            if (t === 'all') {
+              meshes.forEach(m => applyLayerToMesh(m, layer));
+            } else {
+              const idx = Number(t);
+              if (Number.isInteger(idx) && meshes[idx]) {
+                applyLayerToMesh(meshes[idx], layer);
+              } else {
+                meshes.filter(m => m.name === t).forEach(m => applyLayerToMesh(m, layer));
+              }
+            }
+          });
+        });
+      }
+
+      // Context helper untuk Custom Model Code Editor (mirip ctx.getMat di Map Studio!)
+      // Cache: fungsi terkompilasi & tanda bentuk badan polos
+      const fnCache = new Map(), sigCache = new Map();
+      function compile(src, ...args) {
+        const key = args.join() + '\u0000' + src;
+        let f = fnCache.get(key);
+        if (!f) {
+          if (fnCache.size > 200) fnCache.clear();
+          fnCache.set(key, f = new Function(...args, src));
+        }
+        return f;
+      }
+      function makeCodeCtx() {
+        return {
+          onUpdate(fn) {
+            const u = this.root.userData;
+            // fn(frame) atau fn(dt, waktu)
+            (u.onUpdate = u.onUpdate || []).push(fn.length >= 2 ? f => fn(f.dt, f.time) : fn);
+          },
+          onDispose(fn) { const u = this.root.userData; (u.onDispose = u.onDispose || []).push(fn); },
+          texLibrary: X.texLibrary,
+          texIds: Object.keys(X.texLibrary || {}),
+          getTex(idOrName, opts) {
+            const url = resolveTexUrl(idOrName);
+            if (!url) return null;
+            return buildConfiguredTex(url, opts || {});
+          },
+          getMat(hex = 0xffffff, opts = {}) {
+            const o = opts || {};
+            const params = {
+              color: new THREE.Color(hex),
+              roughness: o.rough !== undefined ? o.rough : 0.6,
+              metalness: o.metal !== undefined ? o.metal : 0.15,
+              flatShading: o.flat !== undefined ? o.flat : true
+            };
+            if (o.map) {
+              const tx = this.getTex(o.map, o);
+              if (tx) params.map = tx;
+            }
+            if (o.emissive !== undefined) {
+              params.emissive = new THREE.Color(o.emissive);
+              params.emissiveIntensity = o.emInt !== undefined ? o.emInt : 0.8;
+            }
+            if (o.emissiveMap) {
+              const etx = this.getTex(o.emissiveMap, o);
+              if (etx) params.emissiveMap = etx;
+            }
+            if (o.op !== undefined && o.op < 1) {
+              params.transparent = true;
+              params.opacity = o.op;
+            }
+            if (o.double) params.side = THREE.DoubleSide;
+            return new THREE.MeshStandardMaterial(params);
+          },
+          addPart(parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, shadow = true) {
+            const m = new THREE.Mesh(geo, mat);
+            m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+            m.castShadow = m.receiveShadow = shadow;
+            if (['hairStyle', 'bangs', 'beard', 'face'].includes(this.slot)) m.userData.slot = this.slot;
+            if (this.slot === 'body') m.userData.body = true;
+            parent.add(m);
+            return m;
+          },
+          makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
+            const cv = document.createElement('canvas');
+            cv.width = w; cv.height = h;
+            drawFn(cv.getContext('2d'), w, h);
+            const tex = new THREE.CanvasTexture(cv);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(repeatX, repeatY);
+            return tex;
+          },
+          strand(parent, o = {}) {
+            const n = o.segments || 6, L = (o.length || 0.4) / n, r = o.radius || 0.025;
+            const anchor = new THREE.Vector3(o.x || 0, o.y || 0, o.z || 0);
+            const mat = o.material || this.getMat(o.color || '#5b3a1e');
+            const meshes = [], P = [], Q = [], up = new THREE.Vector3(0, 1, 0);
+            for (let i = 0; i < n; i++) {
+              const m = new THREE.Mesh(new THREE.CylinderGeometry(r * (1 - (i + 1) / (n + 1)), r * (1 - i / (n + 1)), L * 1.15, 6), mat);
+              m.name = 'fx'; m.castShadow = true; parent.add(m); meshes.push(m);
+            }
+            const a = new THREE.Vector3(), c = new THREE.Vector3(), v = new THREE.Vector3(), prev = new THREE.Vector3();
+            const update = dt => {
+              parent.updateWorldMatrix(true, false);
+              a.copy(anchor).applyMatrix4(parent.matrixWorld);
+              if (!P.length || P[0].distanceTo(a) > 1) for (let i = 0; i <= n; i++) {
+                P[i] = a.clone().setY(a.y - i * L); Q[i] = P[i].clone();
+              }
+              P[0].copy(a);
+              const keep = 1 - (o.damping !== undefined ? o.damping : 0.08);
+              for (let i = 1; i <= n; i++) {
+                v.subVectors(P[i], Q[i]).multiplyScalar(dt ? keep : 0); Q[i].copy(P[i]);
+                P[i].add(v); P[i].y -= (o.gravity !== undefined ? o.gravity : 6) * dt * dt;
+                P[i].x += (o.wind || 0) * dt * dt * (1 + Math.sin(performance.now() / 300 + i));
+                if (o.stiffness) P[i].lerp(c.copy(anchor).setY(anchor.y - i * L).applyMatrix4(parent.matrixWorld), o.stiffness);
+                if (o.head) {
+                  c.fromArray(o.head).applyMatrix4(parent.matrixWorld); v.subVectors(P[i], c);
+                  if (v.length() < o.head[3]) P[i].copy(c).add(v.setLength(o.head[3]));
+                }
+                P[i].sub(P[i - 1]).setLength(L).add(P[i - 1]);
+              }
+              for (let i = 0; i < n; i++) {
+                parent.worldToLocal(prev.copy(P[i])); parent.worldToLocal(c.copy(P[i + 1]));
+                meshes[i].position.addVectors(prev, c).multiplyScalar(0.5);
+                meshes[i].quaternion.setFromUnitVectors(up, v.subVectors(prev, c).normalize());
+              }
+            };
+            update(0);
+            return { meshes, update };
+          },
+          hideOriginal() {
+            collectSlotMeshes(this.root, this.slot).forEach(m => {
+              const mm = m.material.clone(); mm.visible = false; m.material = mm; m.userData.hidden = true;
+            });
+          },
+          geo(pos) {
+            const b = new THREE.BufferGeometry();
+            b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+            b.computeVertexNormals();
+            return b;
+          },
+          fit(name) {
+            const part = this.root.userData.parts[name], box = new THREE.Box3();
+            if (part) {
+              const others = new Set(Object.values(this.root.userData.parts));
+              this.root.updateMatrixWorld(true);
+              const inv = part.matrixWorld.clone().invert(), tmp = new THREE.Box3();
+              const walk = n => {
+                if (n !== part && others.has(n)) return;
+                if (n.name === 'fx' || ['hairStyle', 'bangs', 'beard', 'face'].includes(n.userData.slot)) return;
+                if (n.isMesh && !n.userData.hidden) {
+                  n.geometry.computeBoundingBox();
+                  box.union(tmp.copy(n.geometry.boundingBox).applyMatrix4(inv.clone().multiply(n.matrixWorld)));
+                }
+                n.children.forEach(walk);
+              };
+              walk(part);
+            }
+            if (box.isEmpty()) box.set(new THREE.Vector3(-0.1, -0.1, -0.1), new THREE.Vector3(0.1, 0.1, 0.1));
+            return { min: box.min, max: box.max, size: box.getSize(new THREE.Vector3()), center: box.getCenter(new THREE.Vector3()) };
+          },
+          glow(target, o = {}) {
+            const count = o.count || 40, b = o.box;
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+            const tex = this.makeCanvasTex(64, 64, c => {
+              const r = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+              r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+              c.fillStyle = r; c.fillRect(0, 0, 64, 64);
+            });
+            const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: o.color || '#38bdf8', size: o.size || 0.06, map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+            pts.name = 'fx'; pts.frustumCulled = false; target.add(pts);
+            let time = 0;
+            const update = dt => {
+              time += dt;
+              const p = geo.attributes.position;
+              for (let i = 0; i < count; i++) {
+                const u = (time * (o.speed || 0.6) + i / count) % 1, q = i * 2.4 + time * 2;
+                const r = (o.radius || b.size.x * 0.7) * (1 - u * 0.4);
+                p.setXYZ(i, b.center.x + Math.cos(q) * r, b.min.y + u * b.size.y * (o.height || 1.2), b.center.z + Math.sin(q) * r);
+              }
+              p.needsUpdate = true;
+            };
+            update(0);
+            return update;
+          },
+          // Warna dominan aset di slot ini, dicerahkan supaya cocok untuk aura
+          warnaAset() {
+            const n = {};
+            collectSlotMeshes(this.root, this.slot).forEach(m => {
+              if (m.userData.hidden || !m.material || !m.material.color) return;
+              const h = m.material.color.getHexString(); n[h] = (n[h] || 0) + 1;
+            });
+            const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+            if (!top) return '#38bdf8';
+            const c = new THREE.Color('#' + top), hsl = {};
+            c.getHSL(hsl);
+            c.setHSL(hsl.s < 0.1 ? 0.55 : hsl.h, Math.max(0.75, hsl.s), 0.6);
+            return '#' + c.getHexString();
+          },
+          // Aset 3D aura: otomatis mengikuti ukuran aset & beranimasi sendiri
+          // jenis: 'kristal' | 'bola' | 'cincin' | 'halo' | 'duri' | 'sayap' | 'partikel'
+          aset3d(jenis, o = {}) {
+            const P = this.root.userData.parts, auto = this.auto || (this.auto = []);
+            const names = o.part ? [].concat(o.part) : (({
+              weapon: ['weaponMesh'], shield: ['shieldPivot'], cape: ['capePivot'], torso: ['torso'],
+              shoulders: ['armR', 'armL'], arms: ['forearmR', 'forearmL'], legs: ['legR', 'legL'], boots: ['shinR', 'shinL']
+            })[this.slot] || ['head']);
+            const warna = o.warna || this.warnaAset(), k = o.ukuran || 1, spd = o.kecepatan ?? 1;
+            const made = [];
+            names.filter(n => P[n]).forEach(name => {
+              const node = P[name], b = this.fit(name), c = b.center, sz = b.size;
+              const R = o.radius || Math.max(sz.x, sz.z) * 0.65 + 0.06;
+              if (jenis === 'partikel') {
+                const up = this.glow(node, { box: b, color: warna, count: o.jumlah || 30, size: 0.05 * k, speed: 0.6 * spd, radius: o.radius });
+                auto.push([node, up]);
+                return;
+              }
+              const grp = new THREE.Group(); grp.name = 'fx'; grp.position.copy(c); node.add(grp);
+              const mat = new THREE.MeshBasicMaterial({ color: warna, transparent: true, opacity: o.opasitas ?? 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+              const add = geo => {
+                const m = new THREE.Mesh(o.geo ? o.geo.clone() : geo, mat);
+                m.name = 'fx'; grp.add(m); return m;
+              };
+              const n = o.jumlah || ({ cincin: 2, halo: 1, sayap: 4, duri: 7 })[jenis] || 6;
+              const items = [];
+              for (let i = 0; i < n; i++) {
+                const a = i / n * Math.PI * 2;
+                if (jenis === 'cincin') {
+                  const m = add(new THREE.TorusGeometry(R, 0.008 * k, 6, 36));
+                  m.rotation.x = Math.PI / 2; m.position.y = sz.y * ((i + 1) / (n + 1) - 0.5); items.push(m);
+                } else if (jenis === 'halo') {
+                  const m = add(new THREE.TorusGeometry(R * 0.8, 0.018 * k, 8, 36));
+                  m.rotation.x = Math.PI / 2; m.position.y = sz.y / 2 + 0.1 + i * 0.07; items.push(m);
+                } else if (jenis === 'duri') {
+                  const m = add(new THREE.ConeGeometry(0.022 * k, 0.14 * k, 4));
+                  m.position.set(Math.cos(a) * R, sz.y / 2, Math.sin(a) * R);
+                  m.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); items.push(m);
+                } else if (jenis === 'sayap') {
+                  const side = i % 2 ? 1 : -1, row = Math.floor(i / 2), L = (0.45 - row * 0.07) * k;
+                  const piv = new THREE.Group();
+                  piv.position.set(side * 0.06, sz.y * 0.2 - row * 0.09, -sz.z / 2 - 0.08); grp.add(piv);
+                  const m = new THREE.Mesh(o.geo ? o.geo.clone() : new THREE.ConeGeometry(0.045 * k, L, 4), mat);
+                  m.name = 'fx'; m.rotation.z = -side * Math.PI / 2; m.position.x = side * L / 2; piv.add(m);
+                  items.push({ piv, side, row });
+                } else {
+                  items.push(add(jenis === 'bola' ? new THREE.SphereGeometry(0.03 * k, 10, 8) : new THREE.OctahedronGeometry(0.035 * k)));
+                }
+              }
+              let t = 0;
+              const up = dt => {
+                t += dt * spd;
+                items.forEach((m, i) => {
+                  if (jenis === 'sayap') m.piv.rotation.z = m.side * (0.55 - m.row * 0.35 + Math.sin(t * 2.5) * 0.14);
+                  else if (jenis === 'cincin' || jenis === 'halo') { m.rotation.z = t * (i % 2 ? -1 : 1); m.scale.setScalar(1 + Math.sin(t * 3 + i) * 0.05); }
+                  else if (jenis !== 'duri') {
+                    const a = i / n * Math.PI * 2 + t * 1.4;
+                    m.position.set(Math.cos(a) * R, Math.sin(t * 2 + i) * sz.y * 0.3, Math.sin(a) * R);
+                    m.rotation.y = t * 3;
+                  }
+                });
+                if (jenis === 'duri') { grp.rotation.y = t * 0.6; mat.opacity = 0.65 + Math.sin(t * 4) * 0.25; }
+              };
+              up(0); auto.push([grp, up]); made.push(grp);
+            });
+            return made;
+          },
+          // Enchant +1..+15 untuk aset apa pun. level diabaikan utk senjata (pakai weaponUpgrade)
+          enchant(level, table = {}) {
+            const g = this.root, slot = this.slot;
+            const lvl = slot === 'weapon' ? (this.lo && this.lo.weaponUpgrade) || 0 : level || 0;
+            if (!lvl) return;
+            const a = Object.assign({}, X.aura[lvl], table[lvl]);
+            if (slot === 'weapon') { g.userData.aura = Object.assign(a, { level: lvl }); return; }
+            const col = v => new THREE.Color(v);
+            const auto = this.auto || (this.auto = []);
+            const meshes = collectSlotMeshes(g, slot).filter(m => !m.userData.hidden && m.name !== 'fx' && m.material && m.material.visible !== false);
+            meshes.forEach(m => {
+              if (m.material.emissive) {
+                m.material = m.material.clone();
+                m.material.emissive.set(col(a.glowColor));
+                m.material.emissiveIntensity = (a.emissiveIntensity || 0) * 0.25;
+              }
+              if (a.bladeAura) {
+                const k = 1 + Math.max(0.04, ((a.bladeAuraScale || 1) - 0.8) * 0.2);
+                m.geometry.computeBoundingBox();
+                const c = m.geometry.boundingBox.getCenter(new THREE.Vector3());
+                const shell = new THREE.Mesh(m.geometry.clone(), new THREE.MeshBasicMaterial({ color: col(a.primaryColor), transparent: true, opacity: (a.bladeAuraOpacity || 0) * 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
+                shell.name = 'fx'; shell.scale.setScalar(k); shell.position.copy(c).multiplyScalar(1 - k); m.add(shell);
+              }
+            });
+            if (a.particleType && a.particleType !== 'none') this.aset3d('partikel', {
+              warna: col(a.primaryColor), jumlah: Math.min(60, Math.round(2.5 / Math.max(0.03, a.particleRate || 0.1))),
+              ukuran: (a.particleSize || 0.03) / 0.03
+            });
+            if (a.orbitRings && a.ringCount) this.aset3d('cincin', { warna: col(a.secondaryColor), jumlah: a.ringCount, radius: (a.ringRadius || 0.35) * 0.7 });
+            if (a.floorSeal) {
+              const seal = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 6), new THREE.MeshBasicMaterial({ color: col(a.primaryColor), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+              seal.name = 'fx'; seal.rotation.x = -Math.PI / 2; seal.position.y = 0.02; g.add(seal);
+              auto.push([seal, dt => { seal.rotation.z += dt; }]);
+            }
+          },
+          clear(target) {
+            while (target.children.length) target.remove(target.children[0]);
+          },
+          applyTex(target, idOrName, opts = {}) {
+            const url = resolveTexUrl(idOrName);
+            if (!target || !url) return;
+            const layer = Object.assign({ url, uvMode: 'box', repeatX: 1, repeatY: 1 }, opts);
+            target.traverse(o => { if (o.isMesh && o.name !== 'fx') applyLayerToMesh(o, layer); });
+          }
+        };
+      }
+
+      const BARE = { head: 'none', torso: 'bare', shoulders: 'none', arms: 'wraps', cape: 'none', legs: 'shorts', boots: 'bare_wraps', weapon: 'unarmed', shield: 'none', hairStyle: 'bald', bangs: 'none', beard: 'none', face: 'netral' };
+      function eachPartMesh(g, fn) {
+        const names = new Map();
+        Object.entries(g.userData.parts).forEach(([k, v]) => { if (v && v.isObject3D) names.set(v, k); });
+        g.traverse(m => {
+          if (!m.isMesh || m.name === 'fx') return;
+          let a = m.parent;
+          while (a && !names.has(a)) a = a.parent;
+          fn(m, [a ? names.get(a) : '', m.geometry.type, m.geometry.attributes.position.count, ...m.position.toArray().map(v => v.toFixed(3))].join('|'));
+        });
+      }
+      function bodySigs(g) { const set = new Set(); eachPartMesh(g, (m, key) => set.add(key)); return set; }
+      BP.bodyCode = lo => {
+        if (BP.DEFAULT_BODY_CODE) return 'ctx.hideOriginal();\n' + BP.DEFAULT_BODY_CODE;
+        BP.apply();
+        const g = baseBuild(Object.assign({}, lo, BARE));
+        eachPartMesh(g, m => { m.userData.body = true; });
+        const ctx = makeCodeCtx(); ctx.root = g; ctx.slot = 'body';
+        const sizes = ['head', 'torso', 'armR', 'forearmR', 'legR', 'shinR'].filter(n => g.userData.parts[n]).map(n => {
+          const v = ctx.fit(n).size;
+          return `//   ${n}: ${v.x.toFixed(3)} x ${v.y.toFixed(3)} x ${v.z.toFixed(3)}`;
+        });
+        let code = BP.exportCode(g, 'body');
+        const skin = new THREE.Color(lo.skinColor !== undefined ? lo.skinColor : g.userData.loadout.skinColor).getHexString();
+        code = code.split(`ctx.getMat('#${skin}'`).join(`ctx.getMat(model.userData.loadout.skinColor ?? '#${skin}'`);
+        return ['// ===== KODE BADAN KARAKTER (model saat ini) =====',
+          '// ATURAN (juga untuk AI yang mengedit kode ini):',
+          '// 1. Three.js r128. Tersedia: THREE, model, ctx. Jangan pakai import.',
+          '// 2. Jangan ubah posisi sendi, nama bagian (P.head, P.torso, dst.), skala model, arah muka +z.',
+          '// 3. Hanya ganti bentuk yang menempel di tiap bagian, ukurannya mendekati aslinya.',
+          '// 4. Pertahankan ctx.hideOriginal() dan warna kulit dari model.userData.loadout.skinColor.',
+          '// 5. Total maksimal 25.000 segitiga.',
+          '// Ukuran bagian (lebar x tinggi x tebal):', ...sizes, code].join('\n');
+      };
+      BP.buildValoriaCharacter = lo => {
+        BP.apply();
+        const L = Object.assign({}, lo), swap = [];
+        X.items.forEach(m => {
+          const s = Object.keys(CAT).find(k => CAT[k] === m.cat);
+          const base = rootBase(m);
+          if (s && L[s] === m.id && C[m.cat] && C[m.cat][base]) {
+            const old = C[m.cat][base];
+            swap.push([base, m, old, s]);
+            C[m.cat][base] = Object.assign({}, C[m.cat][m.id], { id: base });
+            L[s] = base;
+          }
+        });
+        const extra = X.items.filter(m => ['hairStyle', 'bangs', 'beard', 'face'].includes(m.cat) && L[m.cat] === m.id);
+        extra.forEach(m => { L[m.cat] = rootBase(m); });
+        const g = baseBuild(L);
+        ensureAnchors(g);
+        extra.forEach(m => { g.userData.loadout[m.cat] = m.id; });
+        swap.forEach(([base, m, old, s]) => {
+          C[m.cat][base] = old;
+          g.userData.loadout[s] = m.id;
+        });
+        const ctx = makeCodeCtx();
+        const anims = [], itemVfx = {}, itemSfx = {};
+        if (X.bodyCode) {
+          try {
+            const bare = Object.assign({}, L, BARE);
+            const sigKey = JSON.stringify([Object.entries(bare).filter(([n]) => !/color/i.test(n)), X.data]);
+            let sig = sigCache.get(sigKey);
+            if (!sig) {
+              if (sigCache.size > 20) sigCache.clear();
+              sigCache.set(sigKey, sig = bodySigs(baseBuild(bare)));
+            }
+            g.updateMatrixWorld(true);
+            eachPartMesh(g, (m, key) => { if (sig.has(key)) m.userData.body = true; });
+            ctx.root = g; ctx.slot = 'body';
+            const ret = compile(X.bodyCode, 'THREE', 'node', 'model', 'ctx')(THREE, g, g, ctx);
+            if (ret && ret.animate) anims.push([g, ret.animate]);
+          } catch (e) { BP.error = 'Badan: ' + e.message; }
+          const flash = g.userData.parts.hitFlashMats;
+          const skin = g.userData.parts.skinFlashMats;
+          if (flash && skin) { flash.length = 0; flash.push(...skin); }
+          else if (flash) g.traverse(m => {
+            if (m.isMesh && m.userData.body && !m.userData.hidden && m.material && m.material.visible && m.material.emissive && !flash.includes(m.material)) flash.push(m.material);
+          });
+        }
+        applyFace(g); // tandai wajah bawaan sebagai slot Ekspresi
+        Object.entries(X.code).forEach(([k, src]) => {
+          const sep = k.indexOf(':');
+          if (sep < 0) return;
+          const s = k.slice(0, sep), id = k.slice(sep + 1);
+          if ((lo || {})[s] !== id) return;
+          const n = nodeOf(g, s);
+          ctx.root = g; ctx.slot = s; ctx.auto = [];
+          if (n) {
+            try {
+              const ret = compile(src, 'THREE', 'node', 'model', 'ctx', 'c1', 'c2')(THREE, n, g, ctx);
+              const rg = ret && (ret.isObject3D ? ret : ret.group);
+              if (rg && !rg.parent) n.add(rg);
+              if (ret && typeof ret.animate === 'function') anims.push([rg || n, ret.animate]);
+              if (ret && ret.vfx) Object.assign(itemVfx, ret.vfx);
+              if (ret && ret.sfx) Object.assign(itemSfx, ret.sfx);
+              if (ret && ret.aura) g.userData.aura = Object.assign({
+                level: 1, primaryColor: '#38bdf8', secondaryColor: '#ffffff', glowColor: '#38bdf8',
+                emissiveIntensity: 1.2, bladeAura: true, bladeAuraOpacity: 0.3, bladeAuraScale: 1,
+                particleType: 'spark', particleRate: 0.1, particleSize: 0.025, particleSpread: 0.18,
+                particleSpeed: 0.8, orbitRings: false, ringCount: 2, ringRadius: 0.3, ringSpeed: 2, floorSeal: false
+              }, ret.aura);
+              BP.error = '';
+            } catch (e) {
+              BP.error = e.message;
+            }
+            anims.push(...ctx.auto);
+          }
+        });
+        skin(g, lo || {});
+        Object.entries(X.auraCode || {}).forEach(([k, src]) => {
+          const sep = k.indexOf(':'), s = k.slice(0, sep);
+          if ((lo || {})[s] !== k.slice(sep + 1)) return;
+          ctx.root = g; ctx.slot = s; ctx.auto = []; ctx.lo = lo || {};
+          try {
+            const node = nodeOf(g, s);
+            const ret = compile(src, 'THREE', 'node', 'model', 'ctx')(THREE, node, g, ctx);
+            if (ret && ret.animate) anims.push([node, ret.animate]);
+            if (ret && ret.vfx) Object.assign(itemVfx, ret.vfx);
+            if (ret && ret.sfx) Object.assign(itemSfx, ret.sfx);
+          } catch (e) { BP.error = 'Aura: ' + e.message; }
+          anims.push(...ctx.auto);
+        });
+        g.userData.vfx = itemVfx; g.userData.sfx = itemSfx;
+        fx(g, lo || {});
+        anims.forEach(([obj, fn]) => {
+          let last = 0;
+          g.userData.fx = (g.userData.fx || []).concat([[obj, (o, t) => {
+            const dt = Math.max(0, Math.min(0.05, t - last)); last = t;
+            try { fn(dt, t, { anim: g.userData.anim, open: BP.isAttack(g.userData.anim) }); }
+            catch (e) { BP.error = e.message; }
+          }]]);
+        });
+        return g;
+      };
+
+      function fx(g, lo) {
+        const a = g.userData.aura || X.aura[lo.weaponUpgrade || 0], w = g.userData.parts.weaponMesh;
+        if (!a || !a.level || !w) return;
+        const top = w.userData.bladeTipY || 1;
+        const mat = (c, o) => new THREE.MeshBasicMaterial({
+          color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending
+        });
+        const list = [];
+        const add = (par, geo, c, o, fn) => {
+          const m = new THREE.Mesh(geo, mat(c, o));
+          m.name = 'fx'; par.add(m); list.push([m, fn]); fn(m, 0);
+        };
+        w.traverse(o => {
+          if (o.material && o.material.emissive && o.name !== 'fx') {
+            o.material = o.material.clone();
+            o.material.emissive.set(a.glowColor);
+            o.material.emissiveIntensity = a.emissiveIntensity * 0.4;
+          }
+        });
+        if (a.bladeAura) add(w, new THREE.BoxGeometry(0.12, top, 0.05), a.primaryColor, a.bladeAuraOpacity, (m, t) => {
+          m.position.y = top * 0.55;
+          m.scale.set(a.bladeAuraScale * (1 + Math.sin(t * 7) * 0.08), 1, a.bladeAuraScale);
+        });
+        if (a.particleType !== 'none') {
+          for (let i = 0, n = Math.min(40, Math.round(2 / Math.max(0.04, a.particleRate))); i < n; i++) {
+            add(w, new THREE.OctahedronGeometry(a.particleSize * 0.7), i % 2 ? a.primaryColor : a.secondaryColor, 0.9, (m, t) => {
+              const u = (t * a.particleSpeed + i / n) % 1, q = i * 2.4 + t * 2;
+              m.position.set(Math.cos(q) * a.particleSpread * 0.6, 0.15 + u * top, Math.sin(q) * a.particleSpread * 0.6);
+              m.scale.setScalar(1 - u * 0.8);
+            });
+          }
+        }
+        if (a.orbitRings) {
+          for (let i = 0; i < a.ringCount; i++) {
+            add(w, new THREE.TorusGeometry(a.ringRadius * 0.5, 0.008, 4, 24), a.secondaryColor, 0.8, (m, t) => {
+              m.position.y = top * (i + 1) / (a.ringCount + 1);
+              m.rotation.set(1.57 + Math.sin(t + i) * 0.4, 0, t * a.ringSpeed);
+            });
+          }
+        }
+        if (a.floorSeal) add(g, new THREE.RingGeometry(0.42, 0.5, 6), a.primaryColor, 0.6, (m, t) => {
+          m.rotation.set(-1.57, 0, t); m.position.y = 0.02;
+        });
+        g.userData.fx = list;
+      }
+
+      BP.tick = (m, t) => (m.userData.fx || []).forEach(([o, f]) => f(o, t));
+      BP.updateCharacterAnimation = (m, a, t, el, st) => {
+        const c = clipOf(a), tc = c ? clipTime(c, t) : t;
+        // Saat slider digeser, klip berbasis elapsed ikut mengikuti slider
+        baseUpd(m, a, tc, st && st.scrub ? t : el, st);
+        m.userData.anim = a; BP.tick(m, el); BP.events(m, a, tc, el, st);
+      };
+
+      const parts = [], geo = new THREE.OctahedronGeometry(1);
+      let ac, last = 0;
+      BP.sound = v => {
+        if (!v || v === 'none') return;
+        try {
+          if (typeof v === 'function') { ac = ac || new AudioContext(); v(ac); return; }
+          if (typeof v === 'object') {
+            ac = ac || new AudioContext();
+            const o = ac.createOscillator(), gn = ac.createGain(), n = ac.currentTime, len = v.dur || 0.2;
+            o.type = v.type || 'sine';
+            o.frequency.setValueAtTime(v.from || 440, n); o.frequency.exponentialRampToValueAtTime(v.to || v.from || 440, n + len);
+            gn.gain.setValueAtTime(v.vol || 0.12, n); gn.gain.exponentialRampToValueAtTime(0.001, n + len);
+            o.connect(gn).connect(ac.destination); o.start(n); o.stop(n + len);
+            return;
+          }
+          if (v.startsWith('data:')) { new Audio(v).play().catch(() => { }); return; }
+          ac = ac || new AudioContext();
+          const o = ac.createOscillator(), gn = ac.createGain(), n = ac.currentTime;
+          const map = { swoosh: ['sawtooth', 600, 120, 0.16], clang: ['square', 1400, 500, 0.25], thud: ['triangle', 160, 40, 0.22], magic: ['sine', 500, 1500, 0.35] };
+          const def = map[v]; if (!def) return;
+          const [type, a, b, len] = def;
+          o.type = type; o.frequency.setValueAtTime(a, n); o.frequency.exponentialRampToValueAtTime(b, n + len);
+          gn.gain.setValueAtTime(0.12, n); gn.gain.exponentialRampToValueAtTime(0.001, n + len);
+          o.connect(gn).connect(ac.destination); o.start(n); o.stop(n + len);
+        } catch (e) { }
+      };
+      const drop = q => {
+        q.m.parent && q.m.parent.remove(q.m);
+        q.m.traverse(o => { if (o.geometry && o.geometry !== geo) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(x => x.dispose()); });
+      };
+      const baseClear = BP.clearEffects;
+      BP.clearEffects = () => { if (baseClear) baseClear(); parts.splice(0).forEach(drop); };
+
+      // Kode SFX: (ac, tone, noise)
+      function runSfx(src) {
+        ac = ac || new AudioContext();
+        const env = (node, vol, at, dur) => {
+          const gn = ac.createGain();
+          gn.gain.setValueAtTime(Math.max(0.001, vol), at); gn.gain.exponentialRampToValueAtTime(0.001, at + dur);
+          node.connect(gn).connect(ac.destination); node.start(at); node.stop(at + dur);
+        };
+        const tone = ({ type = 'sine', from = 440, to = from, dur = 0.2, vol = 0.12, delay = 0 } = {}) => {
+          const o = ac.createOscillator(), at = ac.currentTime + delay;
+          o.type = type; o.frequency.setValueAtTime(from, at); o.frequency.exponentialRampToValueAtTime(Math.max(1, to), at + dur);
+          env(o, vol, at, dur);
+        };
+        const noise = ({ dur = 0.2, vol = 0.12, delay = 0 } = {}) => {
+          const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+          const n = ac.createBufferSource(); n.buffer = buf; env(n, vol, ac.currentTime + delay, dur);
+        };
+        new Function('ac', 'tone', 'noise', src)(ac, tone, noise);
+      }
+
+      // Kode VFX: (THREE, fx, event, scene)
+      function runVfx(src, name, sc) {
+        const origin = new THREE.Vector3(0, 1.1, name === 'block' ? 0.6 : 1.15);
+        const push = q => { if (parts.length >= 600) drop(parts.shift()); sc.add(q.m); parts.push(q); };
+        const fx = {
+          origin,
+          burst(o = {}) {
+            const { color = '#38bdf8', count = 10, size = 0.04, speed = 2, life = 0.4, gravity = 3, up = 0 } = o;
+            for (let i = 0; i < Math.min(count, 200); i++) {
+              const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+              m.name = 'fx'; m.position.copy(origin); m.scale.setScalar(size);
+              const d = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.5 + Math.random()));
+              d.y += up;
+              push({ m, d, gravity, age: 0, v: { size, life } });
+            }
+          },
+          ring(o = {}) {
+            const { color = '#38bdf8', radius = 0.5, thickness = 0.02, life = 0.4, flat = false } = o;
+            const m = fx.mesh(new THREE.TorusGeometry(1, thickness / radius, 6, 40), color);
+            if (flat) m.rotation.x = Math.PI / 2;
+            fx.add(m, { life, update: (dt, k) => { m.scale.setScalar(Math.max(0.001, radius * k)); m.material.opacity = 1 - k; } });
+          },
+          mesh(geometry, color = '#38bdf8') {
+            const m = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+            m.name = 'fx'; m.position.copy(origin); return m;
+          },
+          add(m, { life = 0.5, update } = {}) { push({ m, age: 0, v: { life }, update }); if (update) update(0, 0, m); return m; }
+        };
+        new Function('THREE', 'fx', 'event', 'scene', src)(THREE, fx, name, sc);
+      }
+
+      // Uji satu kode; mengembalikan pesan error atau string kosong
+      BP.testCode = (kind, name, sc) => {
+        try {
+          const src = (kind === 'vfx' ? X.vfxCode : X.sfxCode)[name];
+          if (src) kind === 'vfx' ? runVfx(src, name, sc) : runSfx(src);
+          return '';
+        } catch (e) { return e.message; }
+      };
+
+      function fire(name, sc, m3) {
+        const u3 = (m3 && m3.userData) || {};
+        const own = u3.sfx && u3.sfx[name];
+        if (!own && X.sfxCode[name]) BP.testCode('sfx', name);
+        else BP.sound(own || X.sfx[name]);
+        BP.onEvent && BP.onEvent(name);
+        if (!(u3.vfx && u3.vfx[name]) && X.vfxCode[name]) { if (sc) BP.testCode('vfx', name, sc); return; }
+        let v = (u3.vfx && u3.vfx[name]) || X.vfx[name];
+        if (!v || !sc) return;
+        v = Object.assign({ color: '#38bdf8', count: 10, size: 0.04, speed: 2, life: 0.4 }, v);
+        for (let i = 0; i < v.count; i++) {
+          const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: v.color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+          m.name = 'fx'; m.position.set(0, 1.1, name === 'block' ? 0.6 : 1.15);
+          const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5).normalize().multiplyScalar(v.speed * (0.5 + Math.random()));
+          sc.add(m); parts.push({ m, d: dir, age: 0, v });
+        }
+      }
+      function step(el) {
+        const dt = Math.max(0, Math.min(0.05, el - last)); last = el;
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const q = parts[i], k = (q.age += dt) / q.v.life;
+          if (k >= 1) { drop(q); parts.splice(i, 1); continue; }
+          if (!q.d) { if (q.update) try { q.update(dt, k, q.m); } catch (e) { q.update = null; BP.error = 'VFX: ' + e.message; } continue; }
+          q.m.position.addScaledVector(q.d, dt); q.d.y -= (q.gravity ?? 3) * dt;
+          q.m.scale.setScalar(q.v.size * (1 - k)); q.m.material.opacity = 1 - k;
+        }
+      }
+      BP.exportCode = (g, s) => {
+        const parts = g.userData.parts, names = new Map();
+        Object.entries(parts).forEach(([k, v]) => { if (v && v.isObject3D) names.set(v, k); });
+        const num = v => +v.toFixed(4), list = a => Array.from(a, num).join(',');
+        const geoCode = geo => {
+          const T = THREE[geo.type], q = geo.parameters;
+          if (q && T && /^(Box|Cylinder|Cone|Sphere|Torus|Octahedron)/.test(geo.type)) {
+            const args = Object.values(q), test = new T(...args), a = test.attributes.position.array, b = geo.attributes.position.array;
+            if (a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-4)) {
+              while (args.length && args[args.length - 1] === undefined) args.pop();
+              return `new THREE.${geo.type}(${args.map(v => typeof v === 'number' ? num(v) : String(v)).join(', ')})`;
+            }
+          }
+          const flat = geo.index ? geo.toNonIndexed() : geo;
+          return `ctx.geo([${list(flat.attributes.position.array)}])`;
+        };
+        g.updateMatrixWorld(true);
+        const mats = new Map(), lines = [];
+        collectSlotMeshes(g, s).filter(m => !m.userData.hidden).forEach((m, i) => {
+          let a = m.parent;
+          while (a && !names.has(a)) a = a.parent;
+          const rel = new THREE.Matrix4().copy((a || g).matrixWorld).invert().multiply(m.matrixWorld);
+          const pos = new THREE.Vector3(), rot = new THREE.Quaternion(), sc = new THREE.Vector3();
+          rel.decompose(pos, rot, sc);
+          const e = new THREE.Euler().setFromQuaternion(rot), t = m.material;
+          const key = `ctx.getMat('#${t.color.getHexString()}', { rough: ${num(t.roughness ?? 0.6)}, metal: ${num(t.metalness ?? 0.1)}, double: ${t.side === THREE.DoubleSide} })`;
+          if (!mats.has(key)) mats.set(key, 'mat' + mats.size);
+          lines.push(`const p${i} = ctx.addPart(${a ? 'P.' + names.get(a) : 'model'}, ${geoCode(m.geometry)}, ${mats.get(key)}, ${list([pos.x, pos.y, pos.z, e.x, e.y, e.z])});`);
+          if ([sc.x, sc.y, sc.z].some(v => Math.abs(v - 1) > 1e-3)) lines.push(`p${i}.scale.set(${list([sc.x, sc.y, sc.z])});`);
+        });
+        if (!lines.length) return '';
+        return ['// Kode model bawaan. Format addPart: (induk, bentuk, material, x,y,z, rx,ry,rz)',
+          'ctx.hideOriginal();', 'const P = model.userData.parts;',
+          ...[...mats].map(([k, v]) => `const ${v} = ${k};`), ...lines].join('\n');
+      };
+      BP.template = (g, s, kind) => {
+        const names = ({
+          weapon: ['weaponMesh'], shield: ['shieldPivot'], cape: ['capePivot'], torso: ['torso'],
+          shoulders: ['armR', 'armL'], arms: ['forearmR', 'forearmL'], legs: ['legR', 'legL'], boots: ['shinR', 'shinL']
+        })[s] || ['head'];
+        const ctx = makeCodeCtx(); ctx.root = g; ctx.slot = s;
+        const f = v => '(' + [v.x, v.y, v.z].map(n => n.toFixed(3)).join(', ') + ')';
+        const info = names.map(n => { const b = ctx.fit(n); return `// P.${n}: ukuran ${f(b.size)}  tengah ${f(b.center)}  bawah y=${b.min.y.toFixed(3)}  atas y=${b.max.y.toFixed(3)}`; });
+        const head = ['// === PANDUAN UKURAN (diambil dari model saat ini) ===', '// Arah: x = samping, y = atas, +z = depan (muka)', ...info,
+          '// ctx.fit(nama) mengukur ulang otomatis kalau bentuk model berubah',
+          'const P = model.userData.parts;', `const parts = ${JSON.stringify(names)}.filter(n => P[n]);`];
+        if (kind === 'aura') {
+          const c = ctx.warnaAset();
+          const set = ({
+            weapon: ['partikel', 'cincin'], shield: ['cincin', 'bola'], head: ['halo'], torso: ['sayap', 'partikel'],
+            shoulders: ['kristal'], arms: ['cincin'], cape: ['partikel', 'kristal'], legs: ['partikel'], boots: ['cincin', 'partikel']
+          })[s] || ['kristal'];
+          const id = (g.userData.loadout || {})[s] || '';
+          return [`// Aura untuk ${s}: ${id} (ukuran otomatis, warna diambil dari aset)`,
+            "// jenis: 'kristal' 'bola' 'cincin' 'halo' 'duri' 'sayap' 'partikel'",
+            '// opsi: warna, jumlah, ukuran, kecepatan, radius, opasitas, part, geo',
+            ...set.map(t => `ctx.aset3d('${t}', { warna: '${c}', ukuran: 1, kecepatan: 1 });`)].join('\n');
+        }
+        const khusus = {
+          weapon: [
+            "// contoh: pedang sederhana di genggaman (sumbu y = arah bilah)",
+            "const besi = ctx.getMat('#cbd5e1', { metal: 0.8, rough: 0.3 });",
+            "const kayu = ctx.getMat('#5b3a1e');",
+            'ctx.addPart(P.weaponMesh, new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), kayu, 0, 0, 0);',
+            'ctx.addPart(P.weaponMesh, new THREE.BoxGeometry(0.17, 0.028, 0.045), kayu, 0, 0.09, 0);',
+            'ctx.addPart(P.weaponMesh, new THREE.BoxGeometry(0.06, 0.62, 0.016), besi, 0, 0.41, 0);'
+          ],
+          shield: [
+            "// contoh: perisai bulat",
+            "const mat = ctx.getMat('#7c4a21');",
+            "const tepi = ctx.getMat('#cbd5e1', { metal: 0.8, rough: 0.3 });",
+            'ctx.addPart(P.shieldPivot, new THREE.CylinderGeometry(0.19, 0.19, 0.03, 16), mat, 0, 0, 0, Math.PI / 2);',
+            'ctx.addPart(P.shieldPivot, new THREE.TorusGeometry(0.19, 0.016, 8, 24), tepi, 0, 0, 0.005);',
+            'ctx.addPart(P.shieldPivot, new THREE.SphereGeometry(0.045, 10, 8), tepi, 0, 0, 0.025);'
+          ],
+          cape: [
+            "// contoh: jubah yang menggantung mengikuti lebar badan",
+            "const b = ctx.fit('torso');",
+            "const mat = ctx.getMat('#8f1d21', { double: true, rough: 0.9 });",
+            'ctx.addPart(P.capePivot, new THREE.CylinderGeometry(b.size.x * 0.45, b.size.x * 0.7, 0.85, 10, 1, true, Math.PI * 0.65, Math.PI * 0.7), mat, 0, -0.42, b.size.x * 0.35);'
+          ]
+        }[s];
+        const hair = s === 'hairStyle', body = khusus || (hair ? [
+          "const b = ctx.fit('head'); // kepala tanpa rambut",
+          "const mat = ctx.getMat('#3b2116', { rough: 0.6, flat: false });",
+          '// contoh: rambut pendek yang pas di atas kepala',
+          'const cap = ctx.addPart(P.head, new THREE.SphereGeometry(0.5, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),',
+          '  mat, b.center.x, b.center.y + b.size.y * 0.12, b.center.z, -0.35);',
+          'cap.scale.set(b.size.x * 1.08, b.size.y * 0.92, b.size.z * 1.12);'
+        ] : [
+          "const mat = ctx.getMat('#8b2f2f', { rough: 0.8 });",
+          '// contoh: lapisan simpel yang mengikuti ukuran bagian tubuh',
+          'parts.forEach(n => {', '  const b = ctx.fit(n);',
+          '  ctx.addPart(P[n], new THREE.BoxGeometry(b.size.x * 1.1, b.size.y * 0.6, b.size.z * 1.12), mat,',
+          '    b.center.x, b.center.y, b.center.z);', '});'
+        ]);
+        return [...head, ...body].join('\n');
+      };
+      BP.testEvent = (name, scene, m) => fire(name, scene, m);
+      BP.events = (m, a, t, el, st) => {
+        step(el);
+        if (!st) return;
+        const w = C.weapons[m.userData.loadout.weapon] || {}, c = clipOf(a), D = c ? c.dur : (w.cycle || 1) * 1.25;
+        const u = !BP.isAttack(a) ? 0 : (c && !c.loop ? Math.min(t / D, 0.999) : (t % D) / D), prev = st._u || 0;
+        // Bila senjata punya weaponFX sendiri, ia yang memegang VFX/SFX serangan (hindari dobel)
+        const own = a === 'attack' && !!m.userData.weaponFX;
+        if (!own && prev < 0.3 && u >= 0.3) fire('swing', st.scene, m);
+        if (!own && prev < 0.5 && u >= 0.5) fire(st.kontak ? 'hit' : 'miss', st.scene, m);
+        st._u = u;
+        const k = a === 'block' && !!st.kontak;
+        if (k && !st._k) fire('block', st.scene, m);
+        st._k = k;
+      };
+
+      // Expose helper untuk studio UI (realtime texture slider & highlight)
+      BP.skin = skin;
+      BP.reapplySkin = skin;
+      BP.getMeshList = (g, s) => collectSlotMeshes(g, s).map((m, idx) => ({
+        idx,
+        mesh: m,
+        name: m.name || '',
+        geoType: (m.geometry && m.geometry.type ? m.geometry.type.replace('Geometry', '') : 'Custom'),
+        color: (m.material && m.material.color) ? ('#' + m.material.color.getHexString()) : '#ffffff',
+        hasUV: !!(m.userData._origGeo ? m.userData._origGeo.attributes.uv : (m.geometry && m.geometry.attributes.uv))
+      }));
+      BP.highlightMesh = (g, s, target) => {
+        BP.clearMeshHighlight(g);
+        if (target === null || target === undefined || target === '') return;
+        const list = collectSlotMeshes(g, s);
+        const picks = target === 'all' ? list : (Number.isInteger(+target) && list[+target] ? [list[+target]] : []);
+        picks.forEach(m => {
+          if (!m.material || !m.material.emissive) return;
+          m.userData._hlMat = m.material;
+          const cl = m.material.clone();
+          cl.emissive.setHex(0x38bdf8);
+          cl.emissiveIntensity = 0.65;
+          m.material = cl;
+        });
+      };
+      BP.clearMeshHighlight = (g) => {
+        if (!g) return;
+        g.traverse(m => {
+          if (m.userData && m.userData._hlMat) {
+            m.material = m.userData._hlMat;
+            delete m.userData._hlMat;
+          }
+        });
+      };
+      BP.clearTexCache = (url) => { if (url) delete loadedTex[url]; else Object.keys(loadedTex).forEach(k => delete loadedTex[k]); };
+      // === Fisika: engsel jubah, pelindung pinggul, rambut ===
+      const physBuild = BP.buildValoriaCharacter;
+      BP.buildValoriaCharacter = lo => {
+        const g = physBuild(lo), u = g.userData, p = u.parts;
+        u.onUpdate = u.onUpdate || []; u.onDispose = u.onDispose || [];
+        const onUpdate = f => u.onUpdate.push(f), onDispose = f => u.onDispose.push(f);
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        // Pegas teredam orde dua; substep menjaga kestabilan
+        const spring = (s, target, k, c, dt, lo_, hi) => {
+          for (let n = Math.ceil(dt * 120), h = dt / n; n > 0; n--) { s.v += (k * (target - s.x) - c * s.v) * h; s.x += s.v * h; }
+          if (s.x < lo_ || s.x > hi) { s.x = clamp(s.x, lo_, hi); s.v = 0; }
+          return s.x;
+        };
+
+        // Jubah: satu geometri dengan 4 tulang bertingkat (tanpa celah, UV asli utuh)
+        const old = p.capePivot && p.capePivot.getObjectByName('capeCloth');
+        if (old && old.userData.flex) {
+          if (old.userData._origGeo) old.geometry = old.userData._origGeo;
+          if (old.userData._origMat) old.material = old.userData._origMat;
+          old.userData.flex(0, 0, { enableSmoothCloth: false });
+          const geo = old.geometry, uv = geo.attributes.uv, idx = [], wt = [];
+          for (let i = 0; i < uv.count; i++) { idx.push(Math.min(3, Math.floor(Math.round((1 - uv.getY(i)) * 8) / 2)), 0, 0, 0); wt.push(1, 0, 0, 0); }
+          geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(idx, 4));
+          geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wt, 4));
+          geo.computeBoundingBox(); geo.computeBoundingSphere();
+          const cloth = new THREE.SkinnedMesh(geo, old.material);
+          cloth.name = 'capeCloth'; cloth.castShadow = true; cloth.frustumCulled = false;
+          const bones = [0, 1, 2, 3].map(i => { const b = new THREE.Bone(); b.position.y = i ? -0.245 : 0; return b; });
+          bones.forEach((b, i) => i && bones[i - 1].add(b));
+          p.capePivot.remove(old); p.capePivot.add(cloth); cloth.add(bones[0]);
+          cloth.updateMatrixWorld(true); cloth.bind(new THREE.Skeleton(bones));
+          BP.skin(g, lo);
+          const st = bones.map(() => ({ x: 0, v: 0 }));
+          let drive = null;
+          onUpdate(f => {
+            [].concat(cloth.material).forEach(m => { if (!m.skinning) { m.skinning = true; m.needsUpdate = true; } });
+            const c = f.cloth, a = f.anim;
+            const goal = a === 'run' ? 0.56 : a === 'walk' ? 0.24 : a === 'jump' ? 0.45 : BP.isAttack(a) ? 0.35 : 0.05;
+            drive = drive === null || f.reset || !c.smoothAnimBlend ? goal : drive + (goal - drive) * (1 - Math.exp(-3 * f.dt / Math.max(0.01, c.blendDuration)));
+            const low = p.capeLowerPivot ? p.capeLowerPivot.rotation.x : 0;
+            bones.forEach((b, i) => {
+              if (f.reset || !c.enableSmoothCloth) st[i].x = st[i].v = 0;
+              if (c.enableSmoothCloth) {
+                const wave = Math.sin(f.time * c.windSpeed * 1.6 - i * 1.05) * c.capeWaveAmp * (0.6 + c.windStrength) * (i + 1) / 4;
+                spring(st[i], drive * 0.375 + wave + (i === 2 ? low * 0.5 : 0), c.capeStiffness, c.capeDamping, f.dt, i ? -0.12 : -0.02, 0.5);
+              }
+              b.rotation.x = st[i].x;
+            });
+          });
+          onDispose(() => cloth.skeleton.dispose());
+        }
+
+        // Pelindung pinggul: pivot di tepi atas, mengikuti paha
+        const sides = { '-1': [], '1': [] }, skirts = [];
+        p.torso.children.slice().forEach(m => {
+          if (!m.isMesh || m.position.y > 0.001) return;
+          if (Math.abs(m.position.x) > 0.09) sides[Math.sign(m.position.x)].push(m);
+          else if (!m.userData.body) {
+            m.geometry.computeBoundingBox();
+            if (m.position.y + m.geometry.boundingBox.max.y < 0.06 && m.geometry.boundingBox.min.y < -0.1) skirts.push(m);
+          }
+        });
+        const hinge = (list, name, legs, gain) => {
+          if (!list.length) return;
+          p.torso.updateMatrixWorld(true);
+          const inv = p.torso.matrixWorld.clone().invert(), box = new THREE.Box3();
+          let top = -Infinity;
+          list.forEach(m => { m.geometry.computeBoundingBox(); box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).applyMatrix4(inv); top = Math.max(top, box.max.y); });
+          const piv = new THREE.Group(); piv.name = name; piv.position.y = top; p.torso.add(piv);
+          list.forEach(m => { piv.add(m); m.position.y -= top; });
+          const st = { x: 0, v: 0 };
+          onUpdate(f => {
+            // Sumbu X negatif pada paha = mengayun ke depan
+            const target = clamp(Math.min(...legs.map(l => l.rotation.x)) * f.cloth.skirtFollow * gain, -1.1, 0.12);
+            if (f.reset) { st.x = target; st.v = 0; }
+            piv.rotation.x = spring(st, target, 220, 24, f.dt, -1.1, 0.12);
+            // Saat paha maju cepat, pelindung tidak boleh tertinggal
+            if (target < piv.rotation.x - 0.08) piv.rotation.x = st.x = target + 0.08;
+          });
+        };
+        const tier = (C.torso[lo.torso] || {}).tier;
+        const nm = tier === 'warrior' ? 'tabard' : 'tasset';
+        hinge(sides['-1'], nm + 'R', [p.legR], 1);
+        hinge(sides['1'], nm + 'L', [p.legL], 1);
+        skirts.forEach(m => hinge([m], 'mailSkirt', [p.legR, p.legL], 0.25));
+
+        // Rambut
+        const hair = p.head.getObjectByName('hairSway');
+        if (hair) {
+          p.hairSway = hair;
+          const sx = { x: 0, v: 0 }, sz = { x: 0, v: 0 };
+          onUpdate(f => {
+            const c = f.cloth, w = c.hairSway;
+            if (f.reset) sx.x = sx.v = sz.x = sz.v = 0;
+            const wind = c.windStrength * (0.09 + 0.07 * Math.sin(f.time * c.windSpeed * 1.4));
+            hair.rotation.x = spring(sx, w * (wind - (p.head.rotation.x + p.torso.rotation.x) * 0.5), 45, 7, f.dt, -0.08, 0.35);
+            hair.rotation.z = spring(sz, -w * (p.head.rotation.z + p.torso.rotation.z + p.torso.rotation.y * 0.3), 45, 7, f.dt, -0.25, 0.25);
+          });
+        }
+
+        // === Rig: offset, pivot, cross-fade, API runtime ===
+        const BONES = ['torso', 'head', 'armR', 'armL', 'forearmR', 'forearmL', 'legR', 'legL', 'shinR', 'shinL', 'capePivot', 'capeLowerPivot', 'weaponPivot'];
+        const PIVOTS = ['capeCloth', 'tassetR', 'tassetL', 'tabardR', 'tabardL', 'mailSkirt', 'hairSway'];
+        u.nodes = () => {
+          const o = {};
+          BONES.forEach(n => p[n] && (o[n] = p[n]));
+          const cl = g.getObjectByName('capeCloth');
+          if (cl && cl.skeleton) cl.skeleton.bones.forEach((b, i) => o['capeCloth' + (i ? i + 1 : '')] = b);
+          PIVOTS.slice(1).forEach(n => { const x = g.getObjectByName(n); if (x) o[n] = x; });
+          return o;
+        };
+        const isSpring = n => /^(capeCloth|tasset|tabard|mailSkirt|hairSway)/.test(n);
+        let pivSig = '{}';
+        const applyPivots = map => {
+          const nodes = u.nodes(), cl = g.getObjectByName('capeCloth');
+          if (cl && cl.skeleton) cl.skeleton.bones.forEach(b => b.rotation.set(0, 0, 0));
+          PIVOTS.forEach(n => {
+            const x = nodes[n]; if (!x) return;
+            const v = new THREE.Vector3(), o = map[n] || {};
+            v.set(o.x || 0, o.y || 0, o.z || 0);
+            x.userData.p0 = x.userData.p0 || x.position.clone();
+            x.position.copy(x.userData.p0).add(v);
+            if (x.isBone) return;
+            x.children.forEach(c => { c.userData.p0 = c.userData.p0 || c.position.clone(); c.position.copy(c.userData.p0).sub(v); });
+          });
+          // Rantai jubah diikat ulang pada pose istirahat agar vertex tidak bergeser
+          if (cl && cl.skeleton) { cl.updateWorldMatrix(true, true); cl.bind(cl.skeleton); }
+        };
+        let prev = null, from = null, shown = null, bt = 0, guards = null, legs = null;
+        const setupGuards = () => {
+          g.updateMatrixWorld(true);
+          guards = [];
+          g.traverse(m => {
+            if (!m.isMesh || m.name === 'fx') return;
+            for (let a = m.parent; a && a !== g; a = a.parent) if (/^(tasset|tabard|mailSkirt)/.test(a.name)) {
+              m.geometry = m.geometry.clone();
+              guards.push({ m, base: m.geometry.attributes.position.array.slice() });
+              break;
+            }
+          });
+          // Ukuran paha diukur dari mesh kaki (tanpa betis)
+          legs = [[p.legR, p.shinR], [p.legL, p.shinL]].filter(a => a[0] && a[1]).map(([leg, shin]) => {
+            const box = new THREE.Box3(), inv = new THREE.Matrix4().copy(leg.matrixWorld).invert();
+            const walk = o => {
+              if (o === shin) return;
+              if (o.isMesh && o.name !== 'fx') {
+                o.geometry.computeBoundingBox();
+                box.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+              }
+              o.children.forEach(walk);
+            };
+            walk(leg);
+            const size = box.getSize(new THREE.Vector3());
+            return { leg, shin, rx: clamp(size.x / 2, 0.06, 0.12), rz: clamp(size.z / 2, 0.06, 0.13) };
+          });
+        };
+        const pushOut = on => {
+          if (!guards) setupGuards();
+          if (!guards.length) return;
+          g.updateMatrixWorld(true);
+          const root = new THREE.Matrix4().copy(g.matrixWorld).invert();
+          const lines = legs.map(l => Object.assign({ h: l.leg.getWorldPosition(new THREE.Vector3()).applyMatrix4(root), k: l.shin.getWorldPosition(new THREE.Vector3()).applyMatrix4(root) }, l));
+          const v = new THREE.Vector3(), M = new THREE.Matrix4(), back = new THREE.Matrix4();
+          guards.forEach(({ m, base }) => {
+            const a = m.geometry.attributes.position;
+            M.multiplyMatrices(root, m.matrixWorld); back.copy(M).invert();
+            for (let i = 0; i < a.count; i++) {
+              v.fromArray(base, i * 3).applyMatrix4(M);
+              if (on) lines.forEach(({ h, k, rx, rz }) => {
+                if (v.y >= h.y) return;
+                const t = Math.min(1, (h.y - v.y) / Math.max(0.05, h.y - k.y));
+                const cx = h.x + (k.x - h.x) * t, cz = h.z + (k.z - h.z) * t;
+                const w = clamp((rx + 0.07 - Math.abs(v.x - cx)) / 0.07, 0, 1);
+                if (!w) return;
+                const front = v.z >= h.z, edge = cz + (front ? 1 : -1) * (rz + 0.015);
+                if (front ? v.z < edge : v.z > edge) v.z += (edge - v.z) * w;
+              });
+              v.applyMatrix4(back);
+              a.setXYZ(i, v.x, v.y, v.z);
+            }
+            a.needsUpdate = true;
+            m.geometry.computeBoundingSphere();
+          });
+        };
+        u.resetSprings = () => { u.force = true; };
+        u.update = (time, dt, anim, cloth, rig) => {
+          rig = rig || {};
+          const delta = prev && prev.anim === anim ? time - prev.time : 0;
+          const step = clamp(dt || 0, 0, 0.05), reset = !!u.force || delta < -1e-6 || delta > 0.2;
+          u.force = false;
+          const sig = JSON.stringify(rig.pivotOffsets || {});
+          if (sig !== pivSig) { pivSig = sig; applyPivots(rig.pivotOffsets || {}); }
+          const track = [g].concat(BONES.map(n => p[n]).filter(Boolean)), dur = cloth.blendDuration;
+          if (prev && prev.anim !== anim && shown && !u.skip) { from = shown; bt = 0; }
+          if (reset || u.skip || !cloth.smoothAnimBlend || !(dur > 0)) from = null;
+          u.skip = false;
+          if (from) {
+            bt += step;
+            let k = Math.min(1, bt / dur); k = k * k * (3 - 2 * k);
+            track.forEach((n, i) => {
+              n.quaternion.copy(from[i].q.clone().slerp(n.quaternion, k));
+              n.position.copy(from[i].p.clone().lerp(n.position, k));
+            });
+            if (k >= 1) from = null;
+          }
+          shown = track.map(n => ({ q: n.quaternion.clone(), p: n.position.clone() }));
+          // Catat node yang benar-benar digerakkan klip aktif (untuk badge studio)
+          if (u.movedClip !== anim) { u.movedClip = anim; u.moved = new Set(); u.first = new Map(); }
+          track.forEach(n => {
+            const q0 = u.first.get(n);
+            if (!q0) u.first.set(n, { q: n.quaternion.clone(), p: n.position.clone() });
+            else if (!from && (q0.q.angleTo(n.quaternion) > 0.002 || q0.p.distanceTo(n.position) > 0.0005)) u.moved.add(n);
+          });
+          prev = { time, anim };
+          Object.entries(rig.positions || {}).forEach(([n, v]) => { if (n !== 'torso' && p[n]) p[n].position.fromArray(v); });
+          // Gerak susulan: lengan, kepala, dan badan mengejar pose klip secara halus (kaki tetap presisi)
+          const soft = clamp(cloth.softness ?? 0.5, 0, 1);
+          u.lag = u.lag || new Map();
+          ['torso', 'head', 'armR', 'armL', 'forearmR', 'forearmL'].forEach(n => {
+            const o = p[n]; if (!o) return;
+            let q = u.lag.get(n);
+            if (!q || reset || !soft) u.lag.set(n, q = o.quaternion.clone());
+            else q.slerp(o.quaternion, 1 - Math.exp(-step * (42 - 30 * soft) * (n.startsWith('fore') ? 0.75 : 1)));
+            o.quaternion.copy(q);
+          });
+          const off = rig.nodeOffsets || {}, lim = rig.clampRigAngles === false ? 180 : 45;
+          const rad = (o, a) => clamp((o && o[a]) || 0, -lim, lim) * Math.PI / 180;
+          const nodes = u.nodes();
+          Object.keys(nodes).forEach(n => {
+            if (isSpring(n) || !off[n]) return;
+            const r = nodes[n].rotation; r.x += rad(off[n], 'rx'); r.y += rad(off[n], 'ry'); r.z += rad(off[n], 'rz');
+          });
+          u.clock = (u.clock || 0) + step;
+          const f = { time: u.clock, dt: step, anim, cloth, reset };
+          u.onUpdate.forEach(fn => { try { fn(f); } catch (e) { console.warn(e); } });
+          // Node pegas: offset menjadi sudut istirahat di atas hasil solver (tidak menumpuk)
+          Object.keys(nodes).filter(isSpring).forEach(n => {
+            const r = nodes[n].rotation;
+            r.x += rad(off[n], 'rx'); r.y = rad(off[n], 'ry');
+            r.z = (n === 'hairSway' ? r.z : 0) + rad(off[n], 'rz');
+          });
+          pushOut(cloth.antiClip !== false);
+        };
+        let cfg = null, clock = 0, wall = 0;
+        const state = {};
+        u.attach = c => { cfg = c; state.scene = g.parent; };
+        u.rigApi = {
+          getClips: () => BP.ANIM_NAMES.slice(),
+          playClip(name, o) {
+            o = o || {};
+            if (!cfg || !BP.ANIM_NAMES.includes(name)) return false;
+            if (o.blendDuration !== undefined) cfg.cloth.blendDuration = +o.blendDuration;
+            if (o.speed !== undefined) cfg.anim.speed = clamp(+o.speed, 0.1, 3);
+            if (o.loop !== undefined) cfg.anim.loop = !!o.loop;
+            u.skip = !!o.immediate; cfg.anim.activeClip = name; clock = 0;
+            if (u.onPlay) u.onPlay(name);
+            return true;
+          },
+          update(dt, animTime) {
+            if (!cfg) return;
+            const step = clamp(dt || 0, 0, 0.05), a = cfg.anim, name = a.activeClip;
+            clock = animTime !== undefined ? animTime : clock + step * a.speed;
+            wall += step * a.speed;
+            const c = (X.clips || []).find(k => k.id === name);
+            const t = a.loop ? clock : Math.min(clock, c ? c.dur : 4);
+            const meta = u.editMeta || {};
+            Object.values(meta).forEach(m => { if (m && m.mode === 'additive') { m.node.position.fromArray(m.basePos); m.node.scale.fromArray(m.baseScale); } });
+            BP.updateCharacterAnimation(g, name, t, a.loop ? wall : t, state);
+            g.rotation.y = 0;
+            p.torso.position.y += ((cfg.body.legLength || 1) - 1) * 0.89;
+            Object.entries(meta).forEach(([id, m]) => {
+              if (!m) return;
+              const n = m.node, abs = m.mode !== 'additive', tf = cfg.transforms[id];
+              if (abs) { n.position.fromArray(m.basePos); n.rotation.fromArray(m.baseRot); n.scale.fromArray(m.baseScale); }
+              if (tf) ['x', 'y', 'z'].forEach((ax, i) => { n.position[ax] += tf.pos[i] || 0; n.rotation[ax] += (tf.rot[i] || 0) * Math.PI / 180; n.scale[ax] = (abs ? m.baseScale[i] : 1) * (tf.scale[i] ?? 1); });
+            });
+            u.update(t, step, name, cfg.cloth, cfg.rig);
+          },
+          setClothConfig: partial => cfg && Object.assign(cfg.cloth, partial),
+          setNodeOffset: (n, r) => { if (cfg) cfg.rig.nodeOffsets[n] = Object.assign({ rx: 0, ry: 0, rz: 0 }, r); },
+          resetSprings: () => u.resetSprings(),
+          dispose: () => u.dispose()
+        };
+        u.dispose = () => {
+          u.onDispose.forEach(fn => { try { fn(); } catch (e) { console.warn(e); } });
+          u.onDispose.length = u.onUpdate.length = 0;
+          // Tekstur tidak dilepas karena dipakai bersama (cache)
+          g.traverse(o => {
+            [o.geometry, o.userData._origGeo].forEach(x => x && x.dispose());
+            [].concat(o.material || [], o.userData._origMat || []).forEach(x => x.dispose());
+          });
+        };
+        return g;
+      };
+      BP.apply();
+    }
+

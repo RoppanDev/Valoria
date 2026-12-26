@@ -1,0 +1,512 @@
+    // =========================================================================
+    // BAGIAN L: PENCAHAYAAN, KAMERA, INTERAKSI VIEWPORT & TEST WALK [E]
+    // =========================================================================
+    function applyLightingAndExposure() {
+      const p = SKY_PRESETS[state.world.sky] || SKY_PRESETS.day;
+      scene.background = new THREE.Color(p.bg); scene.fog = new THREE.FogExp2(p.fog, state.world.fogDensity);
+      hemiLight.color.setHex(p.hemiSky); hemiLight.groundColor.setHex(p.hemiGnd); hemiLight.intensity = state.world.hemiIntensity;
+      sunLight.color.setHex(p.sun); sunLight.intensity = state.world.sunIntensity; sunLight.position.set(...p.sunPos);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = state.world.exposure;
+    }
+    function applySkyPreset(key) {
+      const p = SKY_PRESETS[key] || SKY_PRESETS.day;
+      state.world.sky = key; state.world.exposure = p.exposure; state.world.sunIntensity = p.sunInt; state.world.hemiIntensity = p.hemiInt;
+      syncLightSliders(); applyLightingAndExposure();
+      $$('.sky-btn').forEach((b) => {
+        const on = b.dataset.sky === key;
+        b.classList.toggle('bg-studio-accent', on); b.classList.toggle('text-white', on);
+        b.classList.toggle('bg-studio-bg', !on); b.classList.toggle('text-studio-muted', !on);
+      });
+    }
+    function syncLightSliders() {
+      $('#inp-top-exposure').value = state.world.exposure; $('#lbl-top-exposure').textContent = state.world.exposure.toFixed(2);
+      $('#w-exposure').value = state.world.exposure; $('#w-exposure-lbl').textContent = state.world.exposure.toFixed(2);
+      $('#w-sun-int').value = state.world.sunIntensity; $('#w-sun-lbl').textContent = state.world.sunIntensity.toFixed(2);
+      $('#w-hemi-int').value = state.world.hemiIntensity; $('#w-hemi-lbl').textContent = state.world.hemiIntensity.toFixed(2);
+      $('#w-fog').value = state.world.fogDensity; $('#w-fog-lbl').textContent = state.world.fogDensity.toFixed(3);
+    }
+    function syncWorldUI() {
+      $('#w-name').value = state.world.name;
+      $('#w-resize-w').value = state.world.width; $('#w-resize-d').value = state.world.depth;
+      $('#w-cur-size-badge').textContent = `${state.world.width}×${state.world.depth}m`;
+      $('#w-water-on').checked = !!state.world.waterEnabled; $('#s-water-on').checked = !!state.world.waterEnabled;
+      $('#w-water-y').value = state.world.waterLevel; $('#s-water-y').value = state.world.waterLevel;
+      $('#s-water-y-lbl').textContent = state.world.waterLevel.toFixed(1);
+      $('#w-water-col').value = state.world.waterColor || '#2b7cb3';
+      $('#w-cull').value = state.world.cullRadius;
+      $('#w-sz-name').value = state.world.safeZone.name;
+      $('#w-sz-x').value = state.world.safeZone.x; $('#w-sz-z').value = state.world.safeZone.z; $('#w-sz-r').value = state.world.safeZone.radius;
+    }
+
+    function updateCameraFromOrbit() {
+      if (!camera) return;
+      if (state.isOrtho) {
+        const half = Math.max(12, camOrbit.radius * 0.72), asp = camera.aspect || 1;
+        orthoCam.left = -half * asp; orthoCam.right = half * asp; orthoCam.top = half; orthoCam.bottom = -half;
+        orthoCam.position.set(camOrbit.target.x, 190, camOrbit.target.z); orthoCam.lookAt(camOrbit.target.x, 0, camOrbit.target.z);
+        orthoCam.updateProjectionMatrix();
+      } else {
+        camera.position.set(
+          camOrbit.target.x + camOrbit.radius * Math.sin(camOrbit.phi) * Math.sin(camOrbit.theta),
+          camOrbit.target.y + camOrbit.radius * Math.cos(camOrbit.phi),
+          camOrbit.target.z + camOrbit.radius * Math.sin(camOrbit.phi) * Math.cos(camOrbit.theta)
+        );
+        camera.lookAt(camOrbit.target);
+      }
+      drawAxisGizmo();
+    }
+    function drawAxisGizmo() {
+      if (!axisCtx) return;
+      const w = axisCanvas.width, h = axisCanvas.height; axisCtx.clearRect(0, 0, w, h);
+      const q = (state.isOrtho ? orthoCam : camera).quaternion.clone().invert();
+      axisCanvas.userBalls = [];
+      [{ l: 'X', v: new THREE.Vector3(1, 0, 0).applyQuaternion(q), c: '#f05252' }, { l: 'Y', v: new THREE.Vector3(0, 1, 0).applyQuaternion(q), c: '#48c774' }, { l: 'Z', v: new THREE.Vector3(0, 0, 1).applyQuaternion(q), c: '#3b9eff' }].sort((a, b) => a.v.z - b.v.z).forEach((a) => {
+        const ex = w / 2 + a.v.x * 50, ey = h / 2 - a.v.y * 50;
+        axisCanvas.userBalls.push({ l: a.l, x: ex, y: ey });
+        axisCtx.beginPath(); axisCtx.moveTo(w / 2, h / 2); axisCtx.lineTo(ex, ey); axisCtx.strokeStyle = a.c; axisCtx.lineWidth = 4; axisCtx.stroke();
+        axisCtx.beginPath(); axisCtx.arc(ex, ey, 14, 0, Math.PI * 2); axisCtx.fillStyle = a.c; axisCtx.fill();
+        axisCtx.fillStyle = '#fff'; axisCtx.font = 'bold 14px Inter'; axisCtx.textAlign = 'center'; axisCtx.textBaseline = 'middle'; axisCtx.fillText(a.l, ex, ey);
+      });
+    }
+
+    function setTool(t) {
+      state.tool = t;
+      updateGizmoShape();
+      $$('.tool-btn').forEach((b) => {
+        const on = b.dataset.tool === t;
+        b.classList.toggle('bg-studio-accent', on); b.classList.toggle('text-white', on); b.classList.toggle('text-studio-muted', !on);
+      });
+      if (t !== 'place') renderAssetLibrary();
+    }
+    function setAppMode(mode) {
+      if (walkFx.group) walkFx.group.visible = mode === 'preview';
+      state.mode = mode;
+      $$('.mode-tab').forEach((b) => {
+        const on = b.dataset.mode === mode;
+        b.classList.toggle('bg-studio-accent', on); b.classList.toggle('text-white', on); b.classList.toggle('text-studio-muted', !on);
+      });
+      $('#left-panel-assets').classList.toggle('hidden', mode === 'sculpt');
+      $('#left-panel-sculpt').classList.toggle('hidden', mode !== 'sculpt');
+      $('#walk-overlay').classList.toggle('hidden', mode !== 'preview');
+      brushRingMesh.visible = mode === 'sculpt';
+      if (mode === 'sculpt') setSculptBrush(state.brush.type);
+      if (mode === 'preview') {
+        toggleColEditMode(false);
+        const sp = state.entities.find((e) => e.assetId === 'spawn_player');
+        walkState.pos.set(sp ? sp.pos[0] : 0, sp ? sp.pos[1] : getTerrainHeight(0, 12), sp ? sp.pos[2] : 12);
+        walkState.velY = 0; walkState.onGround = true; gizmoRoot.visible = false;
+        showToast('Test Walk 3D aktif! Dekati pintu CSG lalu tekan [E] untuk membuka & masuk!', 'ok');
+      } else refreshSelectionVisuals();
+    }
+    function toggleColEditMode(active) {
+      const sel = state.entities.find((e) => e.id === state.selectedIds[0]);
+      if (active && !sel) return showToast('Pilih objek terlebih dahulu untuk edit collider 3D.', 'warn');
+      state.colEdit.active = active;
+      if (active) {
+        state.overlays.colliders = true; colliderRoot.visible = true;
+        $('#ov-colliders').classList.add('bg-amber-500/25', 'text-amber-200');
+      }
+      $('#collider-edit-hud').classList.toggle('hidden', !active);
+      $('#ov-col-edit').classList.toggle('bg-amber-500', active);
+      $('#ov-col-edit').classList.toggle('text-black', active);
+      if (sel) updateColliderHelper(sel);
+      refreshSelectionVisuals(); refreshInspectorUI();
+    }
+
+    function getPointerGroundHit(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointerNDC, state.isOrtho ? orthoCam : camera);
+      const hits = raycaster.intersectObject(terrainMesh, false);
+      return hits.length ? hits[0].point : null;
+    }
+
+    function bindViewportEvents() {
+      const cv = renderer.domElement;
+      cv.addEventListener('contextmenu', (e) => e.preventDefault());
+      cv.addEventListener('pointerdown', (e) => {
+        if (state.appMode !== 'studio') return;
+        pointerState.down = true; pointerState.button = e.button;
+        pointerState.startX = e.clientX; pointerState.startY = e.clientY;
+        pointerState.lastX = e.clientX; pointerState.lastY = e.clientY;
+        pointerState.moved = false; pointerState.ctrlAtDown = e.ctrlKey || e.metaKey;
+
+        if (state.mode === 'preview') { pointerState.mode = 'walklook'; return; }
+
+        // 1. Cek Drag Handle EDIT COLLIDER 3D INTERAKTIF!
+        if (e.button === 0 && state.colEdit.active && colEditHandlesRoot.visible) {
+          const rect = cv.getBoundingClientRect();
+          pointerNDC.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointerNDC, state.isOrtho ? orthoCam : camera);
+          const ch = raycaster.intersectObjects(colEditHandles, false);
+          if (ch.length) {
+            const ent = state.entities.find((x) => x.id === state.selectedIds[0]);
+            const tgt = getActiveColliderTarget(ent);
+            if (ent && tgt) {
+              pointerState.mode = 'colhandle';
+              pointerState.colHandleTag = ch[0].object.userData.colHandleTag;
+              const o = tgt.obj;
+              pointerState.colStartSnap = {
+                isSub: tgt.isSub,
+                hw: tgt.isSub ? o.hw : ent.colHW, hd: tgt.isSub ? o.hd : ent.colHD,
+                h: tgt.isSub ? o.h : ent.colH, ox: (tgt.isSub ? o.ox : ent.colOX) || 0,
+                oy: (tgt.isSub ? o.oy : ent.colOY) || 0, oz: (tgt.isSub ? o.oz : ent.colOZ) || 0
+              };
+              const isY = pointerState.colHandleTag.includes('y') || pointerState.colHandleTag === 'move';
+              pointerState.gizmoDragPlane.setFromNormalAndCoplanarPoint(
+                isY ? new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion) : new THREE.Vector3(0, 1, 0),
+                ch[0].point
+              );
+              pointerState.gizmoStartPlaneHit.copy(ch[0].point);
+              return;
+            }
+          }
+        }
+
+        // 2. Mode SCULPT
+        if (state.mode === 'sculpt' && e.button === 0) {
+          const hit = getPointerGroundHit(e);
+          if (!hit) return;
+          if (state.brush.type === 'river' && state.waterFillMode) {
+            const g = getTerrainHeight(hit.x, hit.z), level = g < state.world.waterLevel ? state.world.waterLevel : g + 1;
+            state.world.waterBasins = (state.world.waterBasins || []).concat({ x: +hit.x.toFixed(1), z: +hit.z.toFixed(1), level: +level.toFixed(2) });
+            state.world.waterEnabled = false; if (waterMesh) waterMesh.visible = false; syncWorldUI();
+            pushHistory(); showToast('Cekungan diisi air (air global dimatikan).', 'ok');
+            return;
+          }
+          if (state.brush.type === 'river' && state.riverAddMode && state.activeRiverId) {
+            const rv = state.world.rivers.find((r) => r.id === state.activeRiverId);
+            if (rv) { rv.points.push({ x: +hit.x.toFixed(1), z: +hit.z.toFixed(1) }); rebuildRiverMeshes(); renderRiverListUI(); pushHistory(); showToast(`Titik sungai #${rv.points.length} ditambah!`, 'ok'); }
+            return;
+          }
+          if (state.brush.type === 'road') {
+            if (!pointerState.roadPtA) { pointerState.roadPtA = hit.clone(); showToast('Titik A jalan disimpan. Klik titik tujuan B.', 'info'); }
+            else { applyRoadSegment(pointerState.roadPtA, hit.clone()); pointerState.roadPtA = null; }
+            return;
+          }
+          if (state.brush.type === 'tunnel' && state.brush.tunnelMode === 'tunnel') {
+            if (!pointerState.tunnelPtA) { pointerState.tunnelPtA = hit.clone(); showToast('Titik masuk A disimpan. Klik titik keluar B di sisi gunung seberang!', 'info'); }
+            else { spawnMountainTunnel(pointerState.tunnelPtA, hit.clone()); pointerState.tunnelPtA = null; }
+            return;
+          }
+          if (state.brush.type === 'ramp') {
+            if (!pointerState.rampPtA) { pointerState.rampPtA = hit.clone(); showToast('Titik A tanjakan disimpan. Klik titik B atas bukit.', 'info'); }
+            else {
+              const A = pointerState.rampPtA, B = hit.clone(); pointerState.rampPtA = null;
+              const w = state.brush.rampWidth, hw = state.world.width * 0.5, hd = state.world.depth * 0.5;
+              for (let iz = 0; iz <= TERRAIN_SEG; iz++) {
+                const z = -hd + (iz / TERRAIN_SEG) * state.world.depth;
+                for (let ix = 0; ix <= TERRAIN_SEG; ix++) {
+                  const x = -hw + (ix / TERRAIN_SEG) * state.world.width;
+                  const ds = distToSegmentXZ(x, z, A.x, A.z, B.x, B.z);
+                  if (ds.dist < w) {
+                    const f = 1 - ds.dist / w, sm = f * f * (3 - 2 * f);
+                    const idx = iz * (TERRAIN_SEG + 1) + ix;
+                    terrainHeights[idx] = terrainHeights[idx] * (1 - sm) + (A.y + (B.y - A.y) * ds.t) * sm;
+                  }
+                }
+              }
+              updateTerrainGeometry(true); pushHistory(); showToast('Tanjakan mulus selesai!', 'ok');
+            }
+            return;
+          }
+          pointerState.mode = 'sculpt'; applyTerrainBrush(hit, true); return;
+        }
+
+        // 3. Gizmo Transform sumbu X/Y/Z
+        if (e.button === 0 && gizmoRoot.visible) {
+          const rect = cv.getBoundingClientRect();
+          pointerNDC.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointerNDC, state.isOrtho ? orthoCam : camera);
+          gizmoRoot.updateMatrixWorld(true);
+          const gh = raycaster.intersectObjects(gizmoHandles.filter((h) => { let o = h; while (o && o !== gizmoRoot) { if (!o.visible) return false; o = o.parent; } return true; }), false);
+          if (gh.length) {
+            pointerState.mode = 'gizmo'; pointerState.gizmoAxis = gh[0].object.userData.gizmoAxis;
+            const normal = state.tool !== 'rotate' && state.tool !== 'scale' && pointerState.gizmoAxis === 'y' ? new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion) : new THREE.Vector3(0, 1, 0);
+            pointerState.gizmoDragPlane.setFromNormalAndCoplanarPoint(normal, gizmoRoot.position);
+            raycaster.ray.intersectPlane(pointerState.gizmoDragPlane, pointerState.gizmoStartPlaneHit);
+            pointerState.gizmoStartAngle = screenAngle(e, gizmoRoot.position);
+            pointerState.gizmoStartEntityStates = state.selectedIds.map((id) => {
+              const en = state.entities.find((x) => x.id === id); return en ? { id, pos: [...en.pos], rot: [...en.rot], scale: [...en.scale] } : null;
+            }).filter(Boolean);
+            return;
+          }
+        }
+
+        if (e.button === 0 && state.tool === 'place') {
+          const hit = getPointerGroundHit(e);
+          if (hit) {
+            const x = snapVal(hit.x, state.gridSnap), z = snapVal(hit.z, state.gridSnap);
+            const ry = $('#opt-rand-rot').checked ? Math.random() * Math.PI * 2 : 0;
+            const sc = $('#opt-rand-scale').checked ? 0.8 + Math.random() * 0.45 : 1;
+            const eNew = addEntity(state.activeAssetId, [x, getTerrainHeight(x, z), z], { rot: [0, ry, 0], scale: [sc, sc, sc] });
+            state.selectedIds = [eNew.id]; refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); pushHistory(); updateDiagnostics();
+          }
+          pointerState.mode = 'none'; return;
+        }
+        if (e.button === 0 && state.tool === 'scatter') {
+          const hit = getPointerGroundHit(e);
+          if (hit) {
+            const rad = +$('#inp-scatter-rad').value, cnt = +$('#inp-scatter-cnt').value;
+            for (let i = 0; i < cnt; i++) {
+              const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * rad;
+              const x = hit.x + Math.cos(a) * d, z = hit.z + Math.sin(a) * d;
+              addEntity(state.activeAssetId, [x, getTerrainHeight(x, z), z], { rot: [0, Math.random() * Math.PI * 2, 0] });
+            }
+            refreshOutliner(); pushHistory(); updateDiagnostics(); showToast(`${cnt} objek disebar!`, 'ok');
+          }
+          pointerState.mode = 'none'; return;
+        }
+        if (e.button === 0 && (state.tool === 'boxselect' || pointerState.ctrlAtDown)) { pointerState.mode = 'boxselect'; return; }
+        pointerState.mode = e.button === 2 || (e.button === 1 && e.shiftKey) ? 'pan' : 'orbit';
+      });
+
+      addEventListener('pointermove', (e) => {
+        if (state.appMode !== 'studio') return;
+        const dx = e.clientX - pointerState.lastX, dy = e.clientY - pointerState.lastY;
+        pointerState.lastX = e.clientX; pointerState.lastY = e.clientY;
+        if (Math.hypot(e.clientX - pointerState.startX, e.clientY - pointerState.startY) > 4) pointerState.moved = true;
+
+        const gh = getPointerGroundHit(e);
+        if (gh) {
+          const ch = getChunkIndex(gh.x, gh.z);
+          $('#viewport-coords').textContent = `X: ${gh.x.toFixed(1)} • Y: ${gh.y.toFixed(1)} • Z: ${gh.z.toFixed(1)} | Chunk [${ch.cx},${ch.cz}] #${ch.idx}`;
+          if (state.mode === 'sculpt') { brushRingMesh.position.set(gh.x, gh.y + 0.18, gh.z); brushRingMesh.scale.setScalar(state.brush.radius); }
+        }
+        if (!pointerState.down) return;
+
+        if (pointerState.mode === 'walklook') {
+          walkState.yaw -= dx * 0.0055; walkState.pitch = Math.max(-0.55, Math.min(1.05, walkState.pitch + dy * 0.004));
+        } else if (pointerState.mode === 'colhandle') {
+          const rect = cv.getBoundingClientRect();
+          pointerNDC.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointerNDC, state.isOrtho ? orthoCam : camera);
+          const hit = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(pointerState.gizmoDragPlane, hit)) {
+            const delta = hit.sub(pointerState.gizmoStartPlaneHit);
+            const ent = state.entities.find((x) => x.id === state.selectedIds[0]);
+            const tgt = getActiveColliderTarget(ent); if (!ent || !tgt) return;
+            const o = tgt.obj, st = pointerState.colStartSnap, tag = pointerState.colHandleTag;
+            // Konversi delta ke ruang lokal objek!
+            const ry = (ent.rot[1] || 0) + (((ent.subColliders || [])[state.colEdit.subIdx] || {}).ry || 0), lx = delta.x * Math.cos(ry) - delta.z * Math.sin(ry), lz = delta.x * Math.sin(ry) + delta.z * Math.cos(ry);
+            const setF = (k, v) => { if (tgt.isSub) o[k] = +v.toFixed(2); else ent['col' + k.toUpperCase()] = +v.toFixed(2); };
+            if (tag === '+x') setF('hw', Math.max(0.1, st.hw + lx * 0.5));
+            else if (tag === '-x') setF('hw', Math.max(0.1, st.hw - lx * 0.5));
+            else if (tag === '+z') setF('hd', Math.max(0.1, st.hd + lz * 0.5));
+            else if (tag === '-z') setF('hd', Math.max(0.1, st.hd - lz * 0.5));
+            else if (tag === '+y') setF('h', Math.max(0.1, st.h + delta.y));
+            else if (tag === '-y') { setF('oy', st.oy + delta.y); setF('h', Math.max(0.1, st.h - delta.y)); }
+            else if (tag === 'move') { setF('ox', st.ox + lx); setF('oy', st.oy + delta.y); setF('oz', st.oz + lz); }
+            updateColliderHelper(ent); refreshInspectorUI();
+          }
+        } else if (pointerState.mode === 'sculpt' && gh) {
+          applyTerrainBrush(gh, false);
+        } else if (pointerState.mode === 'gizmo') {
+          const rect = cv.getBoundingClientRect();
+          pointerNDC.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointerNDC, state.isOrtho ? orthoCam : camera);
+          const hit = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(pointerState.gizmoDragPlane, hit) || state.tool === 'rotate') {
+            const delta = hit.sub(pointerState.gizmoStartPlaneHit), ax = pointerState.gizmoAxis;
+            pointerState.gizmoStartEntityStates.forEach((s) => {
+              const en = state.entities.find((x) => x.id === s.id); if (!en || en.locked) return;
+              if (state.tool === 'rotate') {
+                // sudut mouse mengelilingi pusat gizmo di layar, diputar pada sumbu dunia
+                const toCam = new THREE.Vector3(0, 0, 1).applyQuaternion(activeCamera().quaternion);
+                const axis = ax === 'view' ? toCam : new THREE.Vector3(+(ax === 'x'), +(ax === 'y'), +(ax === 'z'));
+                let ang = screenAngle(e, gizmoRoot.position) - pointerState.gizmoStartAngle;
+                ang = Math.atan2(Math.sin(ang), Math.cos(ang)) * (axis.dot(toCam) < 0 ? -1 : 1);
+                if (state.snapEnabled) ang = Math.round(ang / (Math.PI / 12)) * (Math.PI / 12);
+                if (ax === 'y' && Math.abs(s.rot[0]) < 1e-4 && Math.abs(s.rot[2]) < 1e-4) {
+                  const r = s.rot[1] + ang; en.rot = [0, Math.atan2(Math.sin(r), Math.cos(r)), 0];
+                } else {
+                  const q = new THREE.Quaternion().setFromAxisAngle(axis, ang).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...s.rot)));
+                  const eu = new THREE.Euler().setFromQuaternion(q, 'XYZ'); en.rot = [eu.x, eu.y, eu.z];
+                }
+              }
+              else if (state.tool === 'scale') { const k = Math.max(0.15, 1 + ((e.clientX - pointerState.startX) - (e.clientY - pointerState.startY)) * 0.008); en.scale = [s.scale[0] * k, s.scale[1] * k, s.scale[2] * k]; }
+              else {
+                const nx = ax === 'x' ? snapVal(s.pos[0] + delta.x, state.gridSnap) : s.pos[0];
+                const nz = ax === 'z' ? snapVal(s.pos[2] + delta.z, state.gridSnap) : s.pos[2];
+                en.pos = [nx, ax === 'y' ? s.pos[1] + delta.y : (state.autoGround ? getTerrainHeight(nx, nz) : s.pos[1]), nz];
+              }
+              const m = entityMeshMap.get(en.id); if (m) { m.position.set(...en.pos); m.rotation.set(...en.rot); m.scale.set(...en.scale); }
+              updateColliderHelper(en);
+            });
+            refreshSelectionVisuals(); refreshInspectorUI();
+          }
+        } else if (pointerState.mode === 'boxselect') {
+          const m = $('#box-select-rect'); m.style.display = 'block';
+          m.style.left = Math.min(pointerState.startX, e.clientX) + 'px'; m.style.top = Math.min(pointerState.startY, e.clientY) + 'px';
+          m.style.width = Math.abs(e.clientX - pointerState.startX) + 'px'; m.style.height = Math.abs(e.clientY - pointerState.startY) + 'px';
+        } else if (pointerState.mode === 'orbit') {
+          camOrbit.theta -= dx * 0.006; camOrbit.phi = Math.max(0.1, Math.min(Math.PI * 0.49, camOrbit.phi - dy * 0.006)); updateCameraFromOrbit();
+        } else if (pointerState.mode === 'pan') {
+          const k = camOrbit.radius * 0.0018;
+          camOrbit.target.addScaledVector(new THREE.Vector3(Math.cos(camOrbit.theta), 0, -Math.sin(camOrbit.theta)), -dx * k).addScaledVector(new THREE.Vector3(Math.sin(camOrbit.theta), 0, Math.cos(camOrbit.theta)), -dy * k);
+          updateCameraFromOrbit();
+        }
+      });
+
+      addEventListener('pointerup', (e) => {
+        if (state.appMode !== 'studio' || !pointerState.down) return;
+        pointerState.down = false; $('#box-select-rect').style.display = 'none';
+        if ((pointerState.mode === 'sculpt' && pointerState.sculptDirty) || pointerState.mode === 'gizmo' || pointerState.mode === 'colhandle') {
+          pointerState.sculptDirty = false; pushHistory();
+        }
+        if (pointerState.mode === 'boxselect' && pointerState.moved) {
+          const r = cv.getBoundingClientRect(), x0 = Math.min(pointerState.startX, e.clientX), x1 = Math.max(pointerState.startX, e.clientX), y0 = Math.min(pointerState.startY, e.clientY), y1 = Math.max(pointerState.startY, e.clientY);
+          const hits = [];
+          state.entities.forEach((en) => {
+            const p = new THREE.Vector3(...en.pos).project(state.isOrtho ? orthoCam : camera);
+            const sx = r.left + (p.x + 1) / 2 * r.width, sy = r.top + (1 - p.y) / 2 * r.height;
+            if (p.z < 1 && sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) hits.push(en.id);
+          });
+          state.selectedIds = pointerState.ctrlAtDown ? [...new Set([...state.selectedIds, ...hits])] : hits;
+          refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI();
+        } else if (!pointerState.moved && pointerState.button === 0 && state.mode === 'layout' && !state.colEdit.active) {
+          const rect = cv.getBoundingClientRect();
+          pointerNDC.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(pointerNDC, state.isOrtho ? orthoCam : camera);
+          const hits = raycaster.intersectObjects(entityRoot.children, true);
+          let pickId = null; for (const h of hits) { if (h.object.userData && h.object.userData.entityId) { pickId = h.object.userData.entityId; break; } }
+          if (pickId) state.selectedIds = (e.ctrlKey || e.shiftKey) ? (state.selectedIds.includes(pickId) ? state.selectedIds.filter((x) => x !== pickId) : [...state.selectedIds, pickId]) : [pickId];
+          else if (!e.ctrlKey && !e.shiftKey) state.selectedIds = [];
+          state.colEdit.subIdx = -1; refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI();
+        }
+        pointerState.mode = 'none';
+      });
+      cv.addEventListener('wheel', (e) => {
+        if (state.appMode !== 'studio') return; e.preventDefault();
+        camOrbit.radius = Math.max(camOrbit.minRadius, Math.min(camOrbit.maxRadius, camOrbit.radius * Math.exp(e.deltaY * 0.001)));
+        updateCameraFromOrbit();
+      }, { passive: false });
+    }
+
+function findInteractable(px,py,pz,yaw,list){
+  const fx=-Math.sin(yaw), fz=-Math.cos(yaw); let best=null, bestScore=-Infinity;
+  for(const t of list){
+    const dx=t.x-px, dz=t.z-pz, dist=Math.hypot(dx,dz);
+    if(dist>t.maxDist||Math.abs(t.y-(py+1))>t.maxH) continue;
+    const dot=dist<0.3?1:(dx*fx+dz*fz)/dist;
+    if(dot<0.65) continue;
+    const score=dot*2-dist/t.maxDist;
+    if(score>bestScore){bestScore=score;best=t;}
+  }
+  return best;
+}
+    function stepWalkMode(dt) {
+      let f = 0, s = 0; if (walkState.keys.w) f += 1; if (walkState.keys.s) f -= 1; if (walkState.keys.d) s += 1; if (walkState.keys.a) s -= 1;
+      const lv = waterAt(walkState.pos.x, walkState.pos.z), deep = lv - walkState.pos.y;
+      const spd = (walkState.keys.shift ? 14 : 7.5) * (deep > 0.3 ? 0.55 : 1), l = Math.hypot(f, s) || 1;
+      const res = resolveWalkPhysics3D(
+        walkState.pos.x + (Math.sin(walkState.yaw) * (-f) + Math.cos(walkState.yaw) * s) / l * spd * dt,
+        walkState.pos.z + (Math.cos(walkState.yaw) * (-f) - Math.sin(walkState.yaw) * s) / l * spd * dt,
+        walkState.pos.y, walkState.pos.y + 1.85, 0.45
+      );
+      walkState.pos.x = res.x; walkState.pos.z = res.z; walkState.surface = res.surfaceName;
+      const level = waterAt(walkState.pos.x, walkState.pos.z), swim = level - walkState.pos.y > 1;
+      const fallVy = walkState.velY;
+      if (!swim && walkState.keys.jump && walkState.onGround) { walkState.velY = 8.4; walkState.onGround = false; }
+      const v = swim ? swimStep(walkState.pos, walkState.velY, level, res.supportY, walkState.keys.jump, dt) : settleY(walkState.pos.y, walkState.velY, walkState.onGround, res.supportY, dt);
+      walkState.pos.y = v.y; walkState.velY = v.velY; walkState.onGround = v.onGround;
+      waterFx(walkFx, scene, walkState.pos, level, fallVy, !!(f || s), dt);
+
+      // Deteksi objek beranimasi (pintu, peti, kincir) di dekat pemain untuk trigger [E]!
+      const targets = [];
+      state.entities.forEach((e) => {
+        if (!entityAnimMap.has(e.id)) return;
+        // pintu: titik daun pintunya; objek lain (peti, kincir lama): pusat + ukuran objek
+        const doors = getEntityColliderList(e).filter((c) => c.when === 'closed');
+        doors.forEach((c) => targets.push({ ent: e, x: c.x, y: (c.minY + c.maxY) / 2, z: c.z, maxDist: 2.3, maxH: 2.2 }));
+        if (!doors.length) targets.push({ ent: e, x: e.pos[0], y: e.pos[1] + 1, z: e.pos[2], maxH: 2.5,
+          maxDist: 2.5 + Math.max((e.colHW || 1) * e.scale[0], (e.colHD || 1) * e.scale[2]) });
+      });
+      const hit = findInteractable(walkState.pos.x, walkState.pos.y, walkState.pos.z, walkState.yaw, targets);
+      const near = hit ? hit.ent : null;
+      walkState.nearAnimEnt = near;
+      const pr = $('#walk-interact-prompt');
+      if (near) { pr.classList.remove('hidden'); pr.textContent = `[E] ${near.animState.open ? 'Tutup' : 'Buka'} ${near.name}`; }
+      else pr.classList.add('hidden');
+
+      $('#walk-surface-badge').textContent = `${walkState.surface} · Y=${walkState.pos.y.toFixed(2)}m`;
+      camera.position.set(walkState.pos.x, walkState.pos.y + 1.72, walkState.pos.z);
+      camera.lookAt(walkState.pos.x - Math.sin(walkState.yaw) * Math.cos(walkState.pitch) * 10, walkState.pos.y + 1.72 - Math.sin(walkState.pitch) * 10, walkState.pos.z - Math.cos(walkState.yaw) * Math.cos(walkState.pitch) * 10);
+    }
+
+    function onKeyDown(e) {
+      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+      if (focus) { if (c && k === 's') e.preventDefault(); if (k === 'escape') exitFocusMode(); return; }
+      if (state.mode === 'preview') {
+        if (k === 'w') walkState.keys.w = true; if (k === 'a') walkState.keys.a = true;
+        if (k === 's') walkState.keys.s = true; if (k === 'd') walkState.keys.d = true;
+        if (k === 'shift') walkState.keys.shift = true; if (k === ' ') { walkState.keys.jump = true; e.preventDefault(); }
+        if (k === 'e' && walkState.nearAnimEnt) { walkState.nearAnimEnt.animState.open = !walkState.nearAnimEnt.animState.open; showToast(`${walkState.nearAnimEnt.name}: ${walkState.nearAnimEnt.animState.open ? 'Dibuka!' : 'Ditutup!'}`, 'ok'); }
+        if (k === 'escape') setAppMode('layout');
+        return;
+      }
+      if (c && k === 'z') { e.preventDefault(); restoreHistory(state.historyIdx - 1); }
+      else if (c && k === 'y') { e.preventDefault(); restoreHistory(state.historyIdx + 1); }
+      else if (c && k === 'e') { e.preventDefault(); setModalOpen('modal-export', true); }
+      else if (c && k === 's') { e.preventDefault(); localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeProject())); showToast('Tersimpan di browser!', 'ok'); }
+      else if (c && k === 'd') { e.preventDefault(); duplicateSelected(); }
+      else if (k === 'delete' || k === 'backspace') deleteSelected();
+      else if (k === 'q') setTool('select'); else if (k === 'b') setTool('boxselect');
+      else if (k === 'g') setTool('move'); else if (k === 'r') setTool('rotate'); else if (k === 's') setTool('scale');
+      else if (k === 'p') setTool('place'); else if (k === 'f') focusSelected();
+      else if (k === '5') { state.isOrtho = !state.isOrtho; updateCameraFromOrbit(); }
+      else if (k === 'escape') { toggleColEditMode(false); state.selectedIds = []; refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); }
+    }
+
+    function duplicateSelected() {
+      const next = [];
+      state.selectedIds.forEach((id) => {
+        const en = state.entities.find((x) => x.id === id);
+        if (en) next.push(addEntity(en.assetId, [en.pos[0] + 2, en.pos[1], en.pos[2] + 2], Object.assign({}, JSON.parse(JSON.stringify(en)), { id: undefined })).id);
+      });
+      if (next.length) { state.selectedIds = next; refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); pushHistory(); updateDiagnostics(); }
+    }
+    function deleteSelected() { state.selectedIds.slice().forEach((id) => removeEntityById(id)); toggleColEditMode(false); refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); pushHistory(); updateDiagnostics(); }
+    function snapSelectedToGround() {
+      state.selectedIds.forEach((id) => {
+        const en = state.entities.find((x) => x.id === id);
+        if (en) { en.pos[1] = getTerrainHeight(en.pos[0], en.pos[2]); const m = entityMeshMap.get(id); if (m) m.position.y = en.pos[1]; updateColliderHelper(en); }
+      });
+      refreshSelectionVisuals(); refreshInspectorUI(); pushHistory();
+    }
+    function focusSelected() { const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (en) { camOrbit.target.set(...en.pos); camOrbit.radius = 22; updateCameraFromOrbit(); } }
+    function pushHistory() {
+      rebuildRiverMeshes();
+      const snap = JSON.stringify({ entities: state.entities, heights: Array.from(terrainHeights), holes: Array.from(terrainHoles), colors: Array.from(terrainColors), rivers: state.world.rivers || [], basins: state.world.waterBasins || [], roads: state.world.roads || [], paint: paintSnapshot(), width: state.world.width, depth: state.world.depth });
+      if (state.history[state.historyIdx] === snap) return;
+      state.history = state.history.slice(0, state.historyIdx + 1); state.history.push(snap);
+      if (state.history.length > 25) state.history.shift(); state.historyIdx = state.history.length - 1;
+    }
+    function restoreHistory(idx) {
+      if (idx < 0 || idx >= state.history.length) return;
+      state.historyIdx = idx; const snap = JSON.parse(state.history[idx]);
+      terrainHeights.set(snap.heights); if (snap.holes) terrainHoles.set(snap.holes);
+      terrainColors.set(snap.colors); if (snap.paint) restorePaint(snap.paint.image, snap.paint.ids); state.world.rivers = snap.rivers; state.world.waterBasins = snap.basins;
+      state.world.roads = snap.roads || [];
+      if (snap.width && (snap.width !== state.world.width || snap.depth !== state.world.depth)) {
+        state.world.width = snap.width; state.world.depth = snap.depth;
+        syncWorldSize(); buildTerrainMesh(); buildOverlays(); rebuildRiverMeshes();
+      }
+      refreshRoads();
+      rebuildTerrainIndexBuffer(); updateTerrainGeometry(true);
+      state.entities.slice().forEach((e) => removeEntityById(e.id));
+      snap.entities.forEach((e) => addEntity(e.assetId, e.pos, e));
+      refreshSelectionVisuals(); refreshOutliner(); rebuildRiverMeshes(); renderRiverListUI(); refreshInspectorUI();
+    }
+    function switchInspectorTab(tab) {
+      $$('.insp-tab').forEach((b) => { const on = b.dataset.insp === tab; b.classList.toggle('border-studio-accent', on); b.classList.toggle('border-transparent', !on); b.classList.toggle('text-white', on); });
+      ['obj', 'code', 'world', 'chunk'].forEach((t) => $('#insp-pane-' + t).classList.toggle('hidden', t !== tab));
+      if (tab === 'chunk') { updateDiagnostics(); runMapValidator(); }
+    }
+    function onResize() {
+      const wrap = $('#viewport-container'), w = Math.max(10, wrap.clientWidth), h = Math.max(10, wrap.clientHeight);
+      if (renderer) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); updateCameraFromOrbit(); }
+    }
+
+    function resizeAfterFocus() { onResize(); setTimeout(onResize, 250); }

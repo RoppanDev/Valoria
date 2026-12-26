@@ -1,0 +1,284 @@
+    // =========================================================================
+    // 14. RESIZER, ORBIT, SHORTCUTS & EVENT BINDINGS
+    // =========================================================================
+    function resizeViewport() {
+      const w = Math.max(100, vpWrap.clientWidth);
+      const h = Math.max(100, vpWrap.clientHeight);
+      renderer.setSize(w, h, false);
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    }
+
+    function bindResizer(id, onMove) {
+      const h = $(id);
+      if (!h) return;
+      h.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        h.classList.add('dragging');
+        h.setPointerCapture(e.pointerId);
+        const move = (ev) => { onMove(ev); resizeViewport(); };
+        const up = () => {
+          h.classList.remove('dragging');
+          h.removeEventListener('pointermove', move);
+          h.removeEventListener('pointerup', up);
+        };
+        h.addEventListener('pointermove', move);
+        h.addEventListener('pointerup', up);
+      });
+    }
+
+    function setupEvents() {
+      // Orbit mouse & touch
+      const cv = renderer.domElement;
+      cv.addEventListener('pointerdown', (e) => {
+        if (isGizmoDrag) return;
+        dragState = [e.clientX, e.clientY];
+        cv.setPointerCapture(e.pointerId);
+      });
+      cv.addEventListener('pointermove', (e) => {
+        if (!dragState || isGizmoDrag) return;
+        orbit.a -= (e.clientX - dragState[0]) * 0.0085;
+        orbit.b = Math.max(-0.22, Math.min(1.28, orbit.b + (e.clientY - dragState[1]) * 0.0075));
+        dragState = [e.clientX, e.clientY];
+      });
+      const endDrag = () => { dragState = null; };
+      cv.addEventListener('pointerup', endDrag);
+      cv.addEventListener('pointercancel', endDrag);
+      cv.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        orbit.r = Math.max(1.2, Math.min(8.5, orbit.r + e.deltaY * 0.003));
+      }, { passive: false });
+
+      // Alat Pilih (Q): klik bagian tubuh / aset langsung terpilih
+      const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+      let clickStart = null;
+      cv.addEventListener('pointerdown', (e) => { clickStart = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; });
+      cv.addEventListener('pointerup', (e) => {
+        const from = clickStart; clickStart = null;
+        if (!from || activeTool !== 'select' || !model) return;
+        if (Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 6) return; // geser = putar kamera
+        const r = cv.getBoundingClientRect();
+        mouse.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+        model.updateMatrixWorld(true);
+        ray.setFromCamera(mouse, cam);
+        const visible = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+        const hit = ray.intersectObject(model, true).find(h => h.object.isMesh && h.object.name !== 'fx' && visible(h.object) && [].concat(h.object.material)[0].visible);
+        if (hit) pickObject(hit.object);
+      });
+
+      // Pinch zoom untuk mobile touch
+      let lastPinch = 0;
+      cv.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2) {
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (lastPinch > 0) orbit.r = Math.max(1.2, Math.min(8.5, orbit.r - (dist - lastPinch) * 0.01));
+          lastPinch = dist;
+        }
+      }, { passive: true });
+      cv.addEventListener('touchend', () => { lastPinch = 0; });
+
+      // Drag & Drop gambar langsung ke Viewport 3D!
+      const dropHint = $('#vp-drop-hint');
+      ['dragenter', 'dragover'].forEach(ev => vpWrap.addEventListener(ev, (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        $('#vp-drop-target-text').textContent = `Akan diterapkan ke ${SLOT_LABELS[activeSlot]} › ${d.loadout[activeSlot]}`;
+        dropHint.classList.remove('hidden');
+        dropHint.classList.add('flex');
+      }));
+      ['dragleave', 'drop'].forEach(ev => vpWrap.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropHint.classList.add('hidden');
+        dropHint.classList.remove('flex');
+      }));
+      vpWrap.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+          handleTextureFiles(e.dataTransfer.files, true, 512);
+          setRightTab('Kode');
+        }
+      });
+
+      // Resizers
+      const root = document.documentElement;
+      bindResizer('#rz-left', e => {
+        const w = Math.max(200, Math.min(520, e.clientX - 44));
+        root.style.setProperty('--left-w', w + 'px');
+      });
+      bindResizer('#rz-right', e => {
+        const w = Math.max(240, Math.min(560, window.innerWidth - e.clientX));
+        root.style.setProperty('--right-w', w + 'px');
+      });
+      bindResizer('#rz-bottom', e => {
+        const h = Math.max(76, Math.min(300, window.innerHeight - e.clientY));
+        root.style.setProperty('--bottom-h', h + 'px');
+      });
+      bindResizer('#rz-focus', e => {
+        const w = Math.max(300, Math.min(window.innerWidth * 0.65, e.clientX));
+        root.style.setProperty('--focus-w', w + 'px');
+      });
+      bindResizer('#rz-outliner', e => {
+        const rRect = $('#right-drawer').getBoundingClientRect();
+        const h = Math.max(64, Math.min(rRect.height - 200, e.clientY - rRect.top));
+        root.style.setProperty('--outliner-h', h + 'px');
+        outlinerFolded = false;
+        $('#outliner-caret').textContent = '▾';
+      });
+
+      // Header buttons
+      $$('.mode-btn').forEach(b => b.onclick = () => setStudioMode(b.dataset.studioMode));
+      $('#btn-undo').onclick = undo;
+      $('#btn-redo').onclick = redo;
+      $('#btn-focus').onclick = () => toggleFocusMode(null, rightTab === 'Animasi' ? 'anim' : 'model');
+      $('#btn-exit-focus').onclick = () => toggleFocusMode(false);
+      $('#btn-save-json').onclick = exportJSON;
+      $('#btn-export-html').onclick = exportStandaloneHTML;
+      $('#btn-save-local').onclick = saveLocal;
+      $('#open-json').onchange = (e) => { loadJsonFile(e.target.files[0]); e.target.value = ''; };
+      $('#btn-help').onclick = () => openModal({
+        title: 'Bantuan & Pintasan Valoria Character Studio',
+        content: `<div class="space-y-2.5 text-[11px] leading-relaxed">
+          <p class="text-slate-200 font-semibold">✨ Fitur Baru</p>
+          <ul class="list-disc pl-4 space-y-1 text-slate-300">
+            <li><b>Layout 4-Zona Ala Map Studio:</b> Header mode switcher (Layout / Kode &amp; Tekstur / Animasi), Tool Rail ikon kiri, Outliner hierarki part, dan <b>Focus Mode</b> split-screen.</li>
+            <li><b>Import Tekstur Realtime:</b> Drag &amp; drop PNG/JPG/WebP langsung ke tab <b>&lt;/&gt; Kode</b> atau ke <b>Viewport 3D</b>! Mendukung <b>multi-layer per sub-mesh</b> (dengan highlight sorot), mode proyeksi UV (Box / Original / Planar XY / XZ), repeat/offset/rotasi, PBR roughness/metalness, dan generator tekstur prosedural.</li>
+            <li><b>Texture Library + Kode Helper:</b> Semua gambar tersimpan di Texture Library dan bisa dipanggil langsung lewat <code class="mono text-sky-300">ctx.getMat(0xffffff, { map: 'tex_id' })</code>.</li>
+          </ul>
+          <p class="text-slate-200 font-semibold pt-1">⌨️ Pintasan Keyboard</p>
+          <div class="grid grid-cols-2 gap-1.5 mono text-[10px]">
+            <div><span class="badge badge-cyan">Q / G / R / S</span> Orbit / Geser / Putar / Skala</div>
+            <div><span class="badge badge-cyan">F</span> Fokus kamera ke part aktif</div>
+            <div><span class="badge badge-cyan">F9</span> Toggle Focus Mode</div>
+            <div><span class="badge badge-cyan">Space</span> Play / Pause Animasi</div>
+            <div><span class="badge badge-cyan">Ctrl+Z / Y</span> Undo / Redo</div>
+            <div><span class="badge badge-cyan">Ctrl+D</span> Duplikat Model Custom</div>
+            <div><span class="badge badge-cyan">Ctrl+Enter</span> Jalankan Kode</div>
+            <div><span class="badge badge-cyan">Ctrl+S / E</span> Simpan Lokal / Export JSON</div>
+          </div>
+        </div>`,
+        buttons: [
+          { label: 'Hapus Simpanan Lokal', cls: 'danger', value: 'reset' },
+          { label: 'Tutup', cls: 'primary', value: true }
+        ]
+      }).then(async v => {
+        if (v === 'reset' && await modalConfirm('Hapus Simpanan', 'Hapus simpanan browser dan muat ulang versi bawaan file?', 'Hapus', true)) {
+          localStorage.removeItem(STORE_KEY);
+          location.reload();
+        }
+      });
+
+      // Tool rail
+      $$('[data-gz]').forEach(b => b.onclick = () => setGizmoTool(b.dataset.gz));
+      $('#rail-toggle-left').onclick = () => {
+        document.body.classList.toggle('no-left');
+        $('#rail-toggle-left').classList.toggle('active', !document.body.classList.contains('no-left'));
+        setTimeout(resizeViewport, 40);
+      };
+      $('#rail-toggle-right').onclick = () => {
+        document.body.classList.toggle('no-right');
+        $('#rail-toggle-right').classList.toggle('active', !document.body.classList.contains('no-right'));
+        setTimeout(resizeViewport, 40);
+      };
+      $('#rail-toggle-bottom').onclick = () => {
+        document.body.classList.toggle('no-bottom');
+        $('#rail-toggle-bottom').classList.toggle('active', !document.body.classList.contains('no-bottom'));
+        setTimeout(resizeViewport, 40);
+      };
+      $('#rail-add-model').onclick = duplicateActiveModel;
+      $('#rail-reset-tf').onclick = resetPartTransform;
+      $('#rail-del-model').onclick = deleteActiveCustomModel;
+      $('#rail-toggle-dummy').onclick = () => {
+        const chk = $('#chk-target');
+        chk.checked = !chk.checked;
+        chk.dispatchEvent(new Event('change'));
+      };
+      $('#rail-focus-cam').onclick = focusCameraOnActive;
+      $('#rail-tex-quick').onclick = () => {
+        setRightTab('Kode');
+        $('#hidden-tex-file').click();
+      };
+      $('#hidden-tex-file').onchange = (e) => { handleTextureFiles(e.target.files, true, 512); e.target.value = ''; };
+
+      // Left drawer tabs
+      $$('.ltab-btn').forEach(b => b.onclick = () => { leftTab = b.dataset.ltab; renderLeft(); });
+
+      // Right inspector tabs
+      $$('.itab-btn').forEach(b => b.onclick = () => { rightTab = b.dataset.tab; renderInspector(); });
+
+      // Outliner fold
+      $('#btn-outliner-fold').onclick = () => {
+        outlinerFolded = !outlinerFolded;
+        $('#outliner-caret').textContent = outlinerFolded ? '▸' : '▾';
+        document.documentElement.style.setProperty('--outliner-h', outlinerFolded ? '30px' : '184px');
+        renderOutliner();
+      };
+
+      // Viewport floating controls
+      $('#vp-theme').onchange = (e) => applyViewportTheme(e.target.value);
+      $('#vp-wire').onclick = (e) => { wireframeOn = !wireframeOn; e.currentTarget.classList.toggle('active', wireframeOn); applyWireframe(); };
+      $('#vp-floor').onclick = (e) => { floorOn = !floorOn; e.currentTarget.classList.toggle('active', floorOn); floorMesh.visible = floorOn; gridHelper.visible = floorOn; };
+      $('#vp-dummy').onclick = () => { const chk = $('#chk-target'); chk.checked = !chk.checked; chk.dispatchEvent(new Event('change')); };
+      $$('[data-cam]').forEach(b => b.onclick = () => setCameraView(b.dataset.cam));
+
+      // Floating bottom quick action bar
+      $$('[data-qa]').forEach(b => b.onclick = () => {
+        const a = b.dataset.qa;
+        if (a === 'texture') { setRightTab('Kode'); }
+        else if (a === 'code') { toggleFocusMode(true, 'model'); }
+        else if (a === 'anim') { setRightTab('Animasi'); }
+        else if (a === 'translate' || a === 'rotate' || a === 'scale') setGizmoTool(a);
+        else if (a === 'reset') resetPartTransform();
+        else if (a === 'dup') duplicateActiveModel();
+        else if (a === 'focus') focusCameraOnActive();
+        else if (a === 'del') deleteActiveCustomModel();
+      });
+
+      // Timeline
+      $('#spd-slider').addEventListener('input', e => { d.anim.speed = Math.max(0.1, Math.min(3, +e.target.value || 1)); });
+      $('#btn-play-toggle').onclick = () => {
+        const c = clipCfg(anim);
+        if (!playing && !d.anim.loop && animT >= (c ? c.dur : 4)) animT = 0;
+        playing = !playing; scrubbing = false; syncPlayBtn();
+      };
+      $('#btn-stop').onclick = () => { playing = false; scrubbing = false; animT = 0; syncPlayBtn(); pose(model, anim, 0); $('#time-slider').value = 0; $('#time-label').textContent = 't 0.00s'; };
+      $('#chk-target').onchange = (e) => {
+        const on = e.target.checked;
+        foe.visible = on;
+        simState.kontak = on;
+        $('#vp-dummy').classList.toggle('active', on);
+        $('#rail-toggle-dummy').classList.toggle('active', on);
+      };
+      $('#time-slider').oninput = (e) => { playing = false; scrubbing = true; syncPlayBtn(); animT = +e.target.value; pose(model, anim, animT); $('#time-label').textContent = `t ${animT.toFixed(2)}s`; };
+      $('#spd-slider').oninput = (e) => { $('#spd-label').textContent = (+e.target.value).toFixed(1) + 'x'; };
+      $('#spd-slider').onchange = () => pushHistory();
+
+      // Global shortcuts
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) || '';
+        const typing = /INPUT|TEXTAREA|SELECT/.test(tag);
+        if (!$('#modal-root').classList.contains('hidden')) return; // dialog sedang terbuka
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { if (!typing) { e.preventDefault(); undo(); } return; }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { if (!typing) { e.preventDefault(); redo(); } return; }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveLocal(); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); exportJSON(); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateActiveModel(); return; }
+        if (e.key === 'F9') { e.preventDefault(); toggleFocusMode(); return; }
+        if (typing) return;
+        const k = e.key.toLowerCase();
+        if (k === 'q') setGizmoTool('select');
+        else if (k === 'g') setGizmoTool('translate');
+        else if (k === 'r') setGizmoTool('rotate');
+        else if (k === 's') setGizmoTool('scale');
+        else if (k === 'f') focusCameraOnActive();
+        else if (k === ' ') { e.preventDefault(); playing = !playing; syncPlayBtn(); }
+        else if ((k === 'delete' || k === 'x') && !e.repeat && !e.altKey) { e.preventDefault(); deleteActiveCustomModel(); }
+      });
+
+      // Responsive ResizeObserver
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(resizeViewport).observe(vpWrap);
+      }
+      window.addEventListener('resize', resizeViewport);
+    }
+

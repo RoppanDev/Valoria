@@ -1,0 +1,843 @@
+    // ===================== JALAN NODE-SPLINE (TAHAP 2) =====================
+    const ROAD_PRESETS = { dirt: ['Tanah', '#8e7b63'], cobble: ['Cobble', '#8a857c'], stone: ['Batu', '#9a958a'], asphalt: ['Aspal', '#3a3d42'], sand: ['Pasir', '#c2ab7a'], custom: ['Custom', '#8c867c'] };
+    const roadEd = { active: false, subTool: 'add', roadId: null, nodeId: null, snap: true, snapRadius: 2, drag: null, group: null, scratch: null, buf: null, timer: 0, tiles: new Map() };
+    const clampNum = (v, min, max, def) => Number.isFinite(+v) ? Math.max(min, Math.min(max, +v)) : def;
+    const roadUid = (p) => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const currentRoad = () => (state.world.roads || []).find((r) => r.id === roadEd.roadId) || null;
+
+    function sanitizeRoads(list) {
+      return (Array.isArray(list) ? list : []).filter((r) => r && Array.isArray(r.nodes)).map((r) => ({
+        id: String(r.id || roadUid('rd')), name: String(r.name || 'Jalan').slice(0, 32), closed: !!r.closed,
+        curveMode: r.curveMode === 'linear' ? 'linear' : 'spline', tension: clampNum(r.tension, 0, 1, 0.5),
+        uvMode: r.uvMode === 'world-space' ? 'world-space' : 'follow-path', textureId: Number.isInteger(r.textureId) ? r.textureId : null,
+        roadPreset: ROAD_PRESETS[r.roadPreset] ? r.roadPreset : 'dirt', color: /^#[0-9a-f]{6}$/i.test(r.color) ? r.color.toLowerCase() : '#8e7b63',
+        width: clampNum(r.width, 0.5, 24, 4), feather: clampNum(r.feather, 0, 8, 1.2), tileScale: clampNum(r.tileScale, 0.5, 32, 4),
+        opacity: clampNum(r.opacity, 0.05, 1, 1), roadExclude: r.roadExclude !== false, excludePadding: clampNum(r.excludePadding, 0, 8, 0.75),
+        nodes: r.nodes.filter((n) => n && Number.isFinite(n.x) && Number.isFinite(n.z)).map((n) => ({ id: String(n.id || roadUid('rn')), x: n.x, z: n.z, widthMul: clampNum(n.widthMul, 0.3, 2.5, 1) }))
+      }));
+    }
+    // Catmull-Rom centripetal (Barry & Goldman), hasil berupa titik rapat dengan panjang busur
+    function sampleRoadCurve(road, step) {
+      const n = road.nodes, count = n.length, out = [];
+      if (count < 2) return out;
+      const closed = road.closed && count >= 3;
+      const get = (i) => {
+        if (closed) return n[(i + count) % count];
+        if (i < 0) return { x: 2 * n[0].x - n[1].x, z: 2 * n[0].z - n[1].z };
+        if (i >= count) return { x: 2 * n[count - 1].x - n[count - 2].x, z: 2 * n[count - 1].z - n[count - 2].z };
+        return n[i];
+      };
+      const lerp = (a, b, ta, tb, t) => { const k = (t - ta) / (tb - ta); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }; };
+      let s = 0;
+      for (let i = 0; i < (closed ? count : count - 1); i++) {
+        const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+        const knot = (a, b) => Math.pow(Math.max(Math.hypot(b.x - a.x, b.z - a.z), 1e-4), road.tension);
+        const t1 = knot(p0, p1), t2 = t1 + knot(p1, p2), t3 = t2 + knot(p2, p3);
+        const steps = Math.max(road.curveMode === 'spline' ? 12 : 1, Math.ceil(Math.hypot(p2.x - p1.x, p2.z - p1.z) / step));
+        for (let k = out.length ? 1 : 0; k <= steps; k++) {
+          const f = k / steps;
+          let c;
+          if (road.curveMode === 'spline') {
+            const t = t1 + (t2 - t1) * f;
+            const a1 = lerp(p0, p1, 0, t1, t), a2 = lerp(p1, p2, t1, t2, t), a3 = lerp(p2, p3, t2, t3, t);
+            c = lerp(lerp(a1, a2, 0, t2, t), lerp(a2, a3, t1, t3, t), t1, t2, t);
+          } else c = { x: p1.x + (p2.x - p1.x) * f, z: p1.z + (p2.z - p1.z) * f };
+          const last = out[out.length - 1];
+          if (last) s += Math.hypot(c.x - last.x, c.z - last.z);
+          out.push({ x: c.x, z: c.z, s, hw: road.width / 2 * (p1.widthMul + (p2.widthMul - p1.widthMul) * f), seg: i });
+        }
+      }
+      return out;
+    }
+    // Pola terang-gelap deterministik per preset (128×128, berulang)
+    function presetTile(name) {
+      if (roadEd.tiles.has(name)) return roadEd.tiles.get(name);
+      const S = 128, data = new Float32Array(S * S);
+      const hash = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        let v = 0.9 + hash(x, y) * 0.2;
+        if (name === 'dirt') v += (hash(x >> 3, y >> 3) - 0.5) * 0.25;
+        else if (name === 'cobble') { const row = y >> 4, cx = (x + (row % 2) * 8) % S; const dx = (cx % 16) - 7.5, dy = (y % 16) - 7.5; v = dx * dx + dy * dy > 52 ? 0.6 : v + (hash(cx >> 4, row) - 0.5) * 0.3; }
+        else if (name === 'stone') { const row = y >> 5, cx = (x + (row % 2) * 32) % S; v = (y % 32 < 2 || cx % 64 < 2) ? 0.62 : v + (hash(cx >> 6, row) - 0.5) * 0.25; }
+        else if (name === 'asphalt') v = 0.82 + hash(x, y) * 0.36;
+        else if (name === 'sand') v += Math.sin((y + Math.sin(x * Math.PI / 32) * 6) * Math.PI / 8) * 0.06;
+        data[y * S + x] = v;
+      }
+      roadEd.tiles.set(name, data); return data;
+    }
+    function textureTile(road) {
+      if (road.textureId === null) return null;
+      const b = BIOME_REGISTRY.find((x) => x.numericId === road.textureId), img = b && biomeImages.get(b.slug);
+      if (!img) return null;
+      const key = 'tex:' + b.slug;
+      if (!roadEd.tiles.has(key)) { const c = makeCanvas(128), g = c.getContext('2d'); g.drawImage(img, 0, 0, 128, 128); roadEd.tiles.set(key, g.getImageData(0, 0, 128, 128).data); }
+      return roadEd.tiles.get(key);
+    }
+
+    function rebuildRoadLayer(preview) {
+      const R = albedoRes, W = state.world.width, D = state.world.depth, layer = roadLayerCanvas.getContext('2d');
+      layer.clearRect(0, 0, R, R); roadExcludeMap.fill(0);
+      if (!roadEd.buf || roadEd.buf.res !== R) roadEd.buf = { res: R, a: new Float32Array(R * R), d: new Float32Array(R * R), u: new Float32Array(R * R), v: new Float32Array(R * R) };
+      const { a: A, d: Dist, u: U, v: V } = roadEd.buf, smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0 || 1e-6))); return t * t * (3 - 2 * t); };
+      const toPx = (w, size) => (w / size + 0.5) * R, clampPx = (v) => Math.max(0, Math.min(R - 1, Math.floor(v)));
+      (state.world.roads || []).forEach((road) => {
+        const pts = sampleRoadCurve(road, preview ? Math.max(0.8, road.width * 0.5) : Math.max(0.35, road.width * 0.25));
+        if (!pts.length) return;
+        const reach = (p) => p.hw + road.feather + road.excludePadding + 1;
+        let bx0 = R, by0 = R, bx1 = 0, by1 = 0;
+        const boxes = [];
+        for (let i = 1; i < pts.length; i++) {
+          const p = pts[i - 1], q = pts[i], m = Math.max(reach(p), reach(q));
+          const box = [clampPx(toPx(Math.min(p.x, q.x) - m, W)), clampPx(toPx(Math.min(p.z, q.z) - m, D)), clampPx(toPx(Math.max(p.x, q.x) + m, W)), clampPx(toPx(Math.max(p.z, q.z) + m, D))];
+          boxes.push(box); bx0 = Math.min(bx0, box[0]); by0 = Math.min(by0, box[1]); bx1 = Math.max(bx1, box[2]); by1 = Math.max(by1, box[3]);
+        }
+        for (let y = by0; y <= by1; y++) { const from = y * R + bx0, to = y * R + bx1 + 1; A.fill(0, from, to); Dist.fill(1e9, from, to); }
+        boxes.forEach(([x0, y0, x1, y1], i) => {
+          const p = pts[i], q = pts[i + 1], dx = q.x - p.x, dz = q.z - p.z, len2 = dx * dx + dz * dz;
+          if (len2 < 1e-8) return;
+          const len = Math.sqrt(len2);
+          for (let py = y0; py <= y1; py++) {
+            const wz = ((py + 0.5) / R - 0.5) * D;
+            for (let px = x0; px <= x1; px++) {
+              const wx = ((px + 0.5) / R - 0.5) * W;
+              const t = Math.max(0, Math.min(1, ((wx - p.x) * dx + (wz - p.z) * dz) / len2));
+              const ex = wx - p.x - dx * t, ez = wz - p.z - dz * t, d = Math.sqrt(ex * ex + ez * ez), idx = py * R + px;
+              if (d >= Dist[idx]) continue;
+              const hw = p.hw + (q.hw - p.hw) * t;
+              const alpha = d <= hw ? 1 : road.feather <= 1e-4 ? 0 : 1 - smooth(hw, hw + road.feather, d);
+              Dist[idx] = d; A[idx] = Math.max(A[idx], alpha);
+              U[idx] = (ex * -dz + ez * dx) / len / Math.max(hw + road.feather, 1e-4);
+              V[idx] = p.s + (q.s - p.s) * t;
+              if (road.roadExclude) {
+                const outer = hw + road.feather * 0.5 + road.excludePadding;
+                const value = d <= hw ? 255 : d <= outer ? Math.round(255 * (1 - smooth(hw, outer, d))) : 0;
+                if (value) { const gi = Math.floor((py + 0.5) / R * BIOME_GRID_RES) * BIOME_GRID_RES + Math.floor((px + 0.5) / R * BIOME_GRID_RES); if (value > roadExcludeMap[gi]) roadExcludeMap[gi] = value; }
+              }
+            }
+          }
+        });
+        const w = bx1 - bx0 + 1, h = by1 - by0 + 1;
+        if (!roadEd.scratch) roadEd.scratch = makeCanvas(1);
+        roadEd.scratch.width = w; roadEd.scratch.height = h;
+        const g = roadEd.scratch.getContext('2d'), img = g.createImageData(w, h), out = img.data;
+        const tex = textureTile(road), tile = tex ? null : presetTile(road.roadPreset), rgb = parseInt(road.color.slice(1), 16), T = road.tileScale;
+        const follow = road.uvMode === 'follow-path', wrap = (v) => Math.floor((v - Math.floor(v)) * 128) & 127;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const idx = (by0 + y) * R + bx0 + x; if (!A[idx]) continue;
+          const tu = wrap(follow ? U[idx] * 0.5 + 0.5 : ((bx0 + x + 0.5) / R - 0.5) * W / T), tv = wrap(follow ? V[idx] / T : ((by0 + y + 0.5) / R - 0.5) * D / T);
+          const k = tv * 128 + tu, o = (y * w + x) * 4;
+          if (tex) { out[o] = tex[k * 4]; out[o + 1] = tex[k * 4 + 1]; out[o + 2] = tex[k * 4 + 2]; }
+          else { out[o] = (rgb >> 16 & 255) * tile[k]; out[o + 1] = (rgb >> 8 & 255) * tile[k]; out[o + 2] = (rgb & 255) * tile[k]; }
+          out[o + 3] = Math.round(A[idx] * 255);
+        }
+        g.putImageData(img, 0, 0);
+        layer.globalAlpha = road.opacity; layer.drawImage(roadEd.scratch, bx0, by0); layer.globalAlpha = 1;
+      });
+      compositeTerrainAlbedo();
+    }
+    function scheduleRoadRebuild(preview) {
+      clearTimeout(roadEd.timer);
+      roadEd.timer = setTimeout(() => rebuildRoadLayer(preview), preview ? 45 : 0);
+    }
+
+    // ---- Gizmo 3D ----
+    function drawRoadGizmo() {
+      if (!roadEd.group) { roadEd.group = new THREE.Group(); roadEd.group.userData.isEditorGizmo = true; scene.add(roadEd.group); }
+      const G = roadEd.group;
+      G.children.slice().forEach((o) => { G.remove(o); o.geometry.dispose(); o.material.dispose(); });
+      if (!roadEd.active) return;
+      const v3 = (p, lift) => new THREE.Vector3(p.x, getTerrainHeight(p.x, p.z) + lift, p.z);
+      const add = (Type, points, material) => { const o = new Type(new THREE.BufferGeometry().setFromPoints(points), material); o.renderOrder = 998; G.add(o); };
+      const dots = (points, color, size) => { if (points.length) add(THREE.Points, points, new THREE.PointsMaterial({ color, size, sizeAttenuation: false, depthTest: false, transparent: true })); };
+      (state.world.roads || []).forEach((road) => {
+        const active = road.id === roadEd.roadId, pts = sampleRoadCurve(road, 1);
+        if (pts.length) add(THREE.Line, pts.map((p) => v3(p, 0.16)), new THREE.LineBasicMaterial({ color: active ? 0xffffff : 0x94a3b8, depthTest: false, transparent: true, opacity: active ? 1 : 0.5 }));
+        if (!active) { dots(road.nodes.map((n) => v3(n, 0.2)), 0x94a3b8, 8); return; }
+        [-1, 1].forEach((side) => {
+          if (pts.length) add(THREE.Line, pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return v3({ x: p.x - (b.z - a.z) / l * p.hw * side, z: p.z + (b.x - a.x) / l * p.hw * side }, 0.16); }), new THREE.LineBasicMaterial({ color: 0x38bdf8, depthTest: false, transparent: true, opacity: 0.6 }));
+        });
+        dots(roadMidpoints(road).map((m) => v3(m, 0.25)), 0xffffff, 9);
+        road.nodes.forEach((n, i) => dots([v3(n, 0.3)], n.id === roadEd.nodeId ? 0x22d3ee : i === 0 ? 0x10b981 : 0xf59e0b, 16));
+      });
+    }
+    function roadMidpoints(road) {
+      const pts = sampleRoadCurve(road, 1), mids = [];
+      for (let seg = 0; seg < road.nodes.length; seg++) { const part = pts.filter((p) => p.seg === seg); if (part.length) mids.push({ ...part[Math.floor(part.length / 2)], after: seg }); }
+      return mids;
+    }
+
+    // ---- Interaksi ----
+    function findSnapTarget(x, z, roadId, nodeId) {
+      if (!roadEd.snap) return { x, z };
+      let best = null, dist = roadEd.snapRadius;
+      const test = (px, pz) => { const d = Math.hypot(px - x, pz - z); if (d < dist) { dist = d; best = { x: px, z: pz }; } };
+      state.world.roads.forEach((r) => { if (r.id !== roadId) r.nodes.forEach((n) => test(n.x, n.z)); });
+      if (best) return best; // prioritas node, lalu garis tengah (simpang T)
+      state.world.roads.forEach((r) => {
+        if (r.id === roadId) return;
+        const pts = sampleRoadCurve(r, 1);
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], dx = pts[i].x - a.x, dz = pts[i].z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+          test(a.x + dx * t, a.z + dz * t);
+        }
+      });
+      return best || { x, z };
+    }
+    function pickRoadPoint(e, list) {
+      const rect = $('#viewport-canvas').getBoundingClientRect(), reach = e.pointerType === 'touch' ? 26 : 16;
+      let best = null, dist = reach;
+      list.forEach((item) => {
+        const v = new THREE.Vector3(item.x, getTerrainHeight(item.x, item.z) + 0.3, item.z).project(activeCamera());
+        const d = Math.hypot(rect.left + (v.x + 1) / 2 * rect.width - e.clientX, rect.top + (1 - v.y) / 2 * rect.height - e.clientY);
+        if (d < dist) { dist = d; best = item; }
+      });
+      return best;
+    }
+    function commitRoads() { rebuildRoadLayer(false); drawRoadGizmo(); renderRoadPanel(); pushHistory(); }
+    function newRoad() {
+      const road = sanitizeRoads([{ name: 'Jalan ' + (state.world.roads.length + 1), nodes: [] }])[0];
+      state.world.roads.push(road); roadEd.roadId = road.id; roadEd.nodeId = null; return road;
+    }
+    function deleteRoadNode(road, id) {
+      road.nodes = road.nodes.filter((n) => n.id !== id); roadEd.nodeId = null;
+      if (!road.nodes.length) { state.world.roads.splice(state.world.roads.indexOf(road), 1); roadEd.roadId = null; }
+      commitRoads();
+    }
+    function onRoadPointerDown(e) {
+      if (!roadEd.active || e.button !== 0 || !e.isPrimary || e.target !== $('#viewport-canvas')) return;
+      e.stopPropagation(); e.preventDefault();
+      let road = currentRoad();
+      const all = []; state.world.roads.forEach((r) => r.nodes.forEach((n) => all.push({ x: n.x, z: n.z, road: r, node: n })));
+      const hit = pickRoadPoint(e, roadEd.subTool === 'add' ? all.filter((i) => i.road === road) : all);
+      if (roadEd.subTool === 'delete') { if (hit) { roadEd.roadId = hit.road.id; deleteRoadNode(hit.road, hit.node.id); } return; }
+      if (hit) { road = hit.road; roadEd.roadId = road.id; roadEd.nodeId = hit.node.id; roadEd.drag = { node: hit.node, x: hit.node.x, z: hit.node.z }; }
+      else if (roadEd.subTool === 'select') {
+        const mid = road && pickRoadPoint(e, roadMidpoints(road));
+        if (!mid) { roadEd.nodeId = null; drawRoadGizmo(); renderRoadPanel(); return; }
+        const node = { id: roadUid('rn'), x: mid.x, z: mid.z, widthMul: 1 };
+        road.nodes.splice(mid.after + 1, 0, node); roadEd.nodeId = node.id; roadEd.drag = { node, x: Infinity, z: Infinity };
+      } else {
+        const ground = getPointerGroundHit(e); if (!ground) return;
+        road = road || newRoad();
+        const at = findSnapTarget(ground.x, ground.z, road.id);
+        const node = { id: roadUid('rn'), x: at.x, z: at.z, widthMul: 1 };
+        road.nodes.push(node); roadEd.nodeId = node.id; commitRoads(); return;
+      }
+      $('#viewport-canvas').setPointerCapture(e.pointerId); drawRoadGizmo(); renderRoadPanel();
+    }
+    function onRoadPointerMove(e) {
+      if (!roadEd.drag) return;
+      e.stopPropagation();
+      const ground = getPointerGroundHit(e); if (!ground) return;
+      const at = findSnapTarget(ground.x, ground.z, roadEd.roadId, roadEd.drag.node.id);
+      roadEd.drag.node.x = at.x; roadEd.drag.node.z = at.z;
+      drawRoadGizmo(); scheduleRoadRebuild(true);
+    }
+    function onRoadPointerUp() {
+      const drag = roadEd.drag; if (!drag) return;
+      roadEd.drag = null; clearTimeout(roadEd.timer);
+      if (Math.hypot(drag.node.x - drag.x, drag.node.z - drag.z) > 0.01) commitRoads(); else { drawRoadGizmo(); renderRoadPanel(); }
+    }
+
+    // ---- Panel ----
+    function renderRoadPanel() {
+      const panel = $('#road-panel'); panel.style.display = roadEd.active ? 'block' : 'none';
+      $('#btn-road-tool').textContent = roadEd.active ? '✕ Tutup Jalan' : '🛣 Jalan Spline';
+      if (!roadEd.active) return;
+      panel.innerHTML = '';
+      const el = (tag, cls, props) => Object.assign(document.createElement(tag), { className: cls || '' }, props);
+      const row = (...children) => { const r = el('div', 'flex flex-wrap items-center gap-1'); r.append(...children); panel.appendChild(r); return r; };
+      const btn = (text, onclick, on) => el('button', 'px-2 rounded border border-studio-border min-h-[36px] ' + (on ? 'bg-studio-accent text-white' : 'bg-studio-panel2'), { textContent: text, onclick });
+      row(...[['add', 'Tambah'], ['select', 'Geser/Pilih'], ['delete', 'Hapus']].map(([k, t]) => btn(t, () => { roadEd.subTool = k; renderRoadPanel(); }, roadEd.subTool === k)),
+        btn('+ Jalan Baru', () => { newRoad(); roadEd.subTool = 'add'; drawRoadGizmo(); renderRoadPanel(); }));
+      row(...state.world.roads.map((r) => btn(r.name, () => { roadEd.roadId = r.id; roadEd.nodeId = null; drawRoadGizmo(); renderRoadPanel(); }, r.id === roadEd.roadId)));
+      const snap = el('input', '', { type: 'checkbox', checked: roadEd.snap, onchange: (e) => { roadEd.snap = e.target.checked; } });
+      const snapLabel = el('label', 'flex items-center gap-1'); snapLabel.append(snap, 'Snap persimpangan'); row(snapLabel);
+      const road = currentRoad(); if (!road) return;
+      const select = (label, key, options) => {
+        const s = el('select', 'flex-1 bg-studio-bg border border-studio-border rounded text-white min-h-[32px]');
+        options.forEach(([value, text]) => s.add(new Option(text, value)));
+        s.value = key === 'textureId' ? String(road.textureId ?? '') : road[key];
+        s.onchange = () => {
+          road[key] = key === 'textureId' ? (s.value === '' ? null : +s.value) : s.value;
+          if (key === 'roadPreset') { road.color = ROAD_PRESETS[s.value][1]; road.textureId = null; }
+          commitRoads();
+        };
+        row(el('span', 'w-16', { textContent: label }), s);
+      };
+      const slider = (label, target, key, min, max, stepSize) => {
+        const input = el('input', 'studio-range flex-1', { type: 'range', min, max, step: stepSize }); input.value = target[key];
+        const out = el('span', 'w-8 text-right font-mono', { textContent: target[key] });
+        input.oninput = () => { target[key] = +input.value; out.textContent = input.value; scheduleRoadRebuild(true); drawRoadGizmo(); };
+        input.onchange = () => { clearTimeout(roadEd.timer); commitRoads(); };
+        row(el('span', 'w-16', { textContent: label }), input, out);
+      };
+      select('Kurva', 'curveMode', [['spline', 'Lengkung'], ['linear', 'Lurus']]);
+      select('Arah UV', 'uvMode', [['follow-path', 'Ikuti jalur'], ['world-space', 'World-space']]);
+      select('Preset', 'roadPreset', Object.entries(ROAD_PRESETS).map(([k, v]) => [k, v[0]]));
+      select('Tekstur', 'textureId', [['', 'Pakai preset'], ...BIOME_REGISTRY.filter((b) => biomeImages.has(b.slug)).map((b) => [b.numericId, b.label])]);
+      row(el('span', 'w-16', { textContent: 'Warna' }), el('input', 'w-10 h-7 bg-transparent', { type: 'color', value: road.color, onchange: (e) => { road.color = e.target.value; commitRoads(); } }));
+      slider('Lebar', road, 'width', 0.5, 24, 0.5); slider('Feather', road, 'feather', 0, 8, 0.1); slider('Tile', road, 'tileScale', 0.5, 32, 0.5);
+      slider('Opacity', road, 'opacity', 0.05, 1, 0.05); slider('Lengkung', road, 'tension', 0, 1, 0.05); slider('Padding', road, 'excludePadding', 0, 8, 0.25);
+      const node = road.nodes.find((n) => n.id === roadEd.nodeId);
+      if (node) { slider('Lebar node', node, 'widthMul', 0.3, 2.5, 0.1); row(btn('Hapus Node', () => deleteRoadNode(road, node.id))); }
+      row(btn('Tutup Loop', () => { road.closed = !road.closed; commitRoads(); }, road.closed),
+        btn('Blokir Scatter', () => { road.roadExclude = !road.roadExclude; commitRoads(); }, road.roadExclude),
+        btn('Hapus Jalan', () => { state.world.roads.splice(state.world.roads.indexOf(road), 1); roadEd.roadId = roadEd.nodeId = null; commitRoads(); }));
+    }
+    function setRoadTool(on) {
+      roadEd.active = on;
+      if (on) { if (state.mode === 'preview') setAppMode('layout'); state.selectedIds = []; setTool('select'); refreshSelectionVisuals(); }
+      drawRoadGizmo(); renderRoadPanel();
+    }
+    function refreshRoads() {
+      if (!currentRoad()) roadEd.roadId = roadEd.nodeId = null;
+      rebuildRoadLayer(false); drawRoadGizmo(); renderRoadPanel();
+    }
+    function initRoadEditor() {
+      if (!Array.isArray(state.world.roads)) state.world.roads = [];
+      const box = $('#viewport-container');
+      box.addEventListener('pointerdown', onRoadPointerDown, true);
+      box.addEventListener('pointermove', onRoadPointerMove, true);
+      ['pointerup', 'pointercancel', 'blur'].forEach((n) => window.addEventListener(n, onRoadPointerUp, true));
+      window.addEventListener('keydown', (e) => {
+        if (!roadEd.active || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+        if (e.key === 'Escape') { e.stopPropagation(); roadEd.nodeId = null; drawRoadGizmo(); renderRoadPanel(); }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && currentRoad() && roadEd.nodeId) { e.preventDefault(); e.stopPropagation(); deleteRoadNode(currentRoad(), roadEd.nodeId); }
+      }, true);
+      $('#btn-road-tool').onclick = () => setRoadTool(!roadEd.active);
+    }
+
+    // ---- Tekstur custom & IndexedDB ----
+    function textureStore(mode, run) {
+      return new Promise((resolve, reject) => {
+        const open = indexedDB.open('valoria_map_studio_db', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('custom_textures', { keyPath: 'slug' }).createIndex('numericId', 'numericId', { unique: true });
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result, tx = db.transaction('custom_textures', mode), req = run(tx.objectStore('custom_textures'));
+          tx.oncomplete = () => { db.close(); resolve(req && req.result); }; tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
+        };
+      });
+    }
+    function registerCustomBiome(m, image) {
+      const old = getBiomeBySlug(m.slug);
+      let id = old ? old.numericId : m.numericId;
+      if (!old && BIOME_REGISTRY.some((b) => b.numericId === id)) id = allocateCustomBiomeId();
+      if (id === null) return;
+      const entry = { numericId: id, slug: m.slug, label: m.label, group: m.category === 'alam' ? 'alam' : 'jalan', category: m.category, isExclude: !!m.isExclude, color: m.fallbackColor,
+        source: 'custom', tileMeters: m.defaultTileMeters || 4, hasTexture: !!image, textureSlug: m.slug, scatterEnabled: !m.isExclude, missing: !image };
+      if (old) Object.assign(old, entry); else BIOME_REGISTRY.push(entry);
+      if (image) biomeImages.set(m.slug, image);
+    }
+    async function decodeImage(blob) {
+      if (window.createImageBitmap) return createImageBitmap(blob);
+      const url = URL.createObjectURL(blob);
+      try { const img = new Image(); img.src = url; await img.decode(); return img; } finally { URL.revokeObjectURL(url); }
+    }
+    async function loadCustomTextures() {
+      try {
+        const list = await textureStore('readonly', (s) => s.getAll());
+        for (const rec of list) { customRecords.set(rec.slug, rec); registerCustomBiome(rec, await decodeImage(rec.blob)); }
+      } catch (e) { showToast('IndexedDB tidak tersedia; tekstur hanya bertahan selama sesi ini.', 'err'); }
+      renderBiomeSwatches();
+    }
+    async function addCustomTexture(file, label, category, size, tile) {
+      if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10 * 1048576) return showToast('Pilih PNG/JPG/WebP maksimal 10 MB.', 'err');
+      const id = allocateCustomBiomeId(); if (id === null) return;
+      const src = await decodeImage(file), side = Math.min(src.width, src.height);
+      if (Math.abs(src.width / src.height - 1) > 0.02) showToast('Gambar dipotong tengah menjadi 1:1.', 'info');
+      const c = makeCanvas(size), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.drawImage(src, (src.width - side) / 2, (src.height - side) / 2, side, side, 0, 0, size, size);
+      if (src.close) src.close();
+      const data = g.getImageData(0, 0, size, size).data;
+      let alpha = false; for (let i = 3; i < data.length; i += 4) if (data[i] < 250) { alpha = true; break; }
+      const toBlob = (type, q) => new Promise((r) => c.toBlob(r, type, q));
+      let blob = await toBlob(alpha ? 'image/png' : 'image/webp', 0.82);
+      if (!alpha && (!blob || blob.type !== 'image/webp')) blob = await toBlob('image/jpeg', 0.85);
+      const tiny = makeCanvas(8).getContext('2d'); tiny.drawImage(c, 0, 0, 8, 8);
+      const px = tiny.getImageData(0, 0, 8, 8).data, avg = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < px.length; i += 4) s += px[i]; return Math.round(s / 64).toString(16).padStart(2, '0'); });
+      const name = (label.trim() || 'Tekstur').slice(0, 24);
+      const rec = { numericId: id, slug: sanitizeBiomeSlug(name), label: name, category, isExclude: category !== 'alam', fallbackColor: '#' + avg.join(''), blob, mimeType: blob.type, width: size, height: size,
+        defaultTileMeters: Math.max(1, Math.min(32, tile || 4)), createdAt: Date.now() };
+      customRecords.set(rec.slug, rec); registerCustomBiome(rec, await decodeImage(blob));
+      try { await textureStore('readwrite', (s) => s.put(rec)); } catch (e) { showToast('Tekstur hanya tersimpan selama sesi ini.', 'err'); }
+      selectBiome(id); renderBiomeSwatches(); $('#modal-texture').classList.add('hidden');
+      $('#tex-file').value = ''; $('#tex-name').value = ''; $('#tex-slug').textContent = 'custom_tekstur';
+    }
+    function removeCustomBiome(b) {
+      showConfirm('Hapus tekstur', `Hapus "${b.label}"? Cat yang sudah ada tetap tampil.`, async () => {
+        const idx = BIOME_REGISTRY.indexOf(b);
+        if (idx === -1) return;
+        BIOME_REGISTRY.splice(idx, 1);
+        const img = biomeImages.get(b.slug); if (img && img.close) img.close();
+        biomeImages.delete(b.slug); biomePatterns.delete(b.slug); customRecords.delete(b.slug);
+        for (let i = 0; i < biomeIdMap.length; i++) if (biomeIdMap[i] === b.numericId) biomeIdMap[i] = 0;
+        paintCache = null;
+        try { await textureStore('readwrite', (s) => s.delete(b.slug)); } catch (e) {}
+        if (state.brush.biomeId === b.numericId) selectBiome(0);
+        renderBiomeSwatches();
+      });
+    }
+
+    // ---- Antarmuka ----
+    function selectBiome(id) {
+      const b = getBiomeById(id); state.brush.biomeId = b.numericId; state.brush.color = b.color;
+      $('#inp-paint-custom').value = b.color; $('#inp-tile').value = b.tileMeters; $('#lbl-tile').textContent = b.tileMeters + ' m';
+      $('#inp-tile').disabled = !b.hasTexture;
+    }
+    function renderBiomeSwatches() {
+      const boxes = { alam: $('#biome-swatches-nature'), jalan: $('#biome-swatches-road') };
+      Object.values(boxes).forEach((x) => { x.innerHTML = ''; });
+      $('#lbl-palette-count').textContent = `Palet Bioma & Jalan (${BIOME_REGISTRY.length})`;
+      BIOME_REGISTRY.forEach((sw) => {
+        const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || '' });
+        const b = el('button', `paint-swatch ${state.brush.biomeId === sw.numericId ? 'is-active' : ''} relative flex flex-col items-center gap-0.5 p-1 rounded bg-studio-panel2 border border-studio-border text-[8.5px] text-studio-muted hover:text-white`);
+        const chip = el('span', 'w-full h-4 rounded-sm border border-white/15'); chip.style.background = sw.color;
+        const rec = customRecords.get(sw.slug);
+        if (rec) { if (!rec.thumb) { const c = makeCanvas(32); c.getContext('2d').drawImage(biomeImages.get(sw.slug), 0, 0, 32, 32); rec.thumb = c.toDataURL(); } chip.style.backgroundImage = `url(${rec.thumb})`; chip.style.backgroundSize = 'cover'; }
+        b.append(chip, el('span', 'truncate w-full text-center leading-tight', sw.label));
+        if (sw.source === 'custom') {
+          b.title = sw.missing ? 'Tekstur lokal hilang (gunakan warna cadangan)' : sw.label;
+          b.append(el('span', 'text-[7px] text-sky-300', (sw.missing ? '⚠ HILANG' : 'TEX') + (sw.isExclude ? ' • BLOK' : '')));
+          const del = el('span', 'absolute top-0 right-0 w-7 h-7 flex items-center justify-center rounded bg-black/70 text-red-300 text-[13px]', '×'); del.onclick = (e) => { e.preventDefault(); e.stopPropagation(); removeCustomBiome(sw); }; b.append(del);
+        }
+        b.onclick = () => { selectBiome(sw.numericId); renderBiomeSwatches(); if (state.brush.type !== 'paint') setSculptBrush('paint'); };
+        boxes[sw.group].appendChild(b);
+      });
+    }
+    function initTerrainPaintUI() {
+      state.brush.biomeId = 0; selectBiome(0);
+      $('#inp-paint-custom').oninput = (e) => { state.brush.color = e.target.value; state.brush.biomeId = null; $$('.paint-swatch').forEach((x) => x.classList.remove('is-active')); $('#inp-tile').disabled = true; if (state.brush.type !== 'paint') setSculptBrush('paint'); };
+      $('#inp-tile').oninput = (e) => { const b = getBiomeById(state.brush.biomeId); b.tileMeters = +e.target.value; $('#lbl-tile').textContent = b.tileMeters + ' m'; };
+      $('#sel-albedo-res').onchange = (e) => setAlbedoResolution(+e.target.value);
+      $('#btn-add-texture').onclick = () => $('#modal-texture').classList.remove('hidden');
+      $('#tex-cancel').onclick = () => $('#modal-texture').classList.add('hidden');
+      $('#tex-name').oninput = (e) => { $('#tex-slug').textContent = sanitizeBiomeSlug(e.target.value); };
+      $('#tex-save').onclick = () => addCustomTexture($('#tex-file').files[0], $('#tex-name').value, $('#tex-cat').value, +$('#tex-size').value, +$('#tex-tile').value).catch(() => showToast('Gambar gagal diproses.', 'err'));
+      window.ValoriaTerrainAPI = { BIOME_REGISTRY, getBiomeById, getBiomeBySlug, biomeIdMap, roadExcludeMap, BIOME_GRID_RES,
+        get baseTerrainCanvas() { return baseTerrainCanvas; }, get roadLayerCanvas() { return roadLayerCanvas; }, get albedoCanvas() { return albedoCanvas; }, get albedoTexture() { return albedoTexture; },
+        compositeTerrainAlbedo, markAlbedoDirty, worldToUV, worldToBiomeIndex, getTerrainDataSnapshot };
+      loadCustomTextures();
+    }
+
+
+    function renderAssetLibrary() {
+      const grid = $('#asset-grid');
+      const q = ($('#asset-search').value || '').toLowerCase().trim();
+      grid.innerHTML = '';
+
+      const all = [...ASSET_CATALOG, ...customCodeAssets, ...customPrefabs];
+      const filtered = all.filter((a) => {
+        if (state.assetCat !== 'all' && a.cat !== state.assetCat) return false;
+        if (q && !a.name.toLowerCase().includes(q) && !a.id.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      filtered.forEach((a) => {
+        const active = state.activeAssetId === a.id && state.tool === 'place';
+        const thumbUrl = renderAsset3DThumbnail(a.id);
+        const card = document.createElement('button');
+        card.className = `p-1.5 rounded-lg border text-left flex flex-col items-center gap-1 transition relative ${active ? 'bg-studio-accent/20 border-studio-accent text-white ring-1 ring-studio-accent/50' : 'bg-studio-panel2 border-studio-border hover:bg-studio-hover text-studio-muted hover:text-white'}`;
+        card.innerHTML = `
+          ${a.hasAnim ? '<span class="absolute top-1 left-1 z-10 text-[7.5px] px-1 rounded bg-violet-600/85 text-white font-bold">ANIM</span>' : ''}
+          ${(assetCodeOverrides[a.id] || a.id.includes('csg')) ? '<span class="absolute top-1 right-1 z-10 text-[7.5px] px-1 rounded bg-amber-600/85 text-white font-bold">CSG</span>' : ''}
+          <div class="asset-thumb-box w-full aspect-square rounded-md flex items-center justify-center overflow-hidden border border-white/5">
+            ${thumbUrl ? `<img src="${thumbUrl}" alt="${a.name}" class="w-full h-full object-contain pointer-events-none" />` : `<span class="text-xs opacity-60">3D</span>`}
+          </div>
+          <div class="text-[10px] font-medium text-center leading-tight line-clamp-1 w-full">${a.name}</div>`;
+        card.onclick = () => {
+          state.activeAssetId = a.id; setTool('place'); renderAssetLibrary();
+          showToast(`Mode Stamp: klik tanah untuk menaruh "${a.name}".`, 'info');
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    function refreshOutliner() {
+      const box = $('#outliner-list'); const q = ($('#outliner-search').value || '').toLowerCase().trim(); box.innerHTML = '';
+      $('#outliner-count').textContent = state.entities.length + ' obj'; $('#status-objs').textContent = state.entities.length + ' obj';
+      state.entities.forEach((ent) => {
+        if (q && !ent.name.toLowerCase().includes(q) && !ent.assetId.toLowerCase().includes(q)) return;
+        const sel = state.selectedIds.includes(ent.id);
+        const hasAnim = entityAnimMap.has(ent.id);
+        const row = document.createElement('button');
+        row.className = `w-full text-left px-2 py-1 rounded text-[11px] flex items-center justify-between gap-1 ${sel ? 'bg-studio-accent/25 border border-studio-accent/60 text-white' : 'hover:bg-studio-hover text-studio-muted hover:text-white'}`;
+        row.innerHTML = `<span class="truncate">${hasAnim ? '✦ ' : ''}${ent.name}</span><span class="font-mono text-[9px] opacity-60">${ent.subColliders && ent.subColliders.length ? ent.subColliders.length + 'B ' : ''}C${getChunkIndex(ent.pos[0], ent.pos[2]).idx}</span>`;
+        row.onclick = (e) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey) state.selectedIds = state.selectedIds.includes(ent.id) ? state.selectedIds.filter((x) => x !== ent.id) : [...state.selectedIds, ent.id];
+          else { state.selectedIds = [ent.id]; state.colEdit.subIdx = -1; }
+          refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI();
+        };
+        box.appendChild(row);
+      });
+    }
+
+    function refreshInspectorUI() {
+      $('#lc-btn-popout').classList.toggle('hidden', state.selectedIds.length !== 1);
+      const form = $('#sel-inspector-form'), noneMsg = $('#no-sel-msg'), quickBar = $('#selection-quick-bar');
+      const ent = state.entities.find((e) => e.id === state.selectedIds[0]);
+      quickBar.classList.toggle('hidden', !ent);
+      if (!ent) { form.classList.add('hidden'); noneMsg.classList.remove('hidden'); refreshLiveCodeTab(null); return; }
+      noneMsg.classList.add('hidden'); form.classList.remove('hidden');
+      const ch = getChunkIndex(ent.pos[0], ent.pos[2]);
+      $('#quick-sel-name').textContent = state.selectedIds.length > 1 ? `${state.selectedIds.length} objek` : ent.name;
+      $('#quick-sel-chunk').textContent = `C${ch.idx}`;
+      $('#p-name').value = ent.name;
+      $('#p-type-badge').textContent = ent.assetId;
+      $('#p-chunk-badge').textContent = `Chunk #${ch.idx}`;
+      $('#p-px').value = ent.pos[0].toFixed(2); $('#p-py').value = ent.pos[1].toFixed(2); $('#p-pz').value = ent.pos[2].toFixed(2);
+      $('#p-rx').value = (ent.rot[0] * 180 / Math.PI).toFixed(1); $('#p-ry').value = (ent.rot[1] * 180 / Math.PI).toFixed(1); $('#p-rz').value = (ent.rot[2] * 180 / Math.PI).toFixed(1);
+      $('#p-sx').value = ent.scale[0].toFixed(2); $('#p-sy').value = ent.scale[1].toFixed(2); $('#p-sz').value = ent.scale[2].toFixed(2);
+      $('#p-tint').value = ent.tint || (getAssetDef(ent.assetId).col || '#888888');
+
+      // Animasi box
+      const hasAnim = entityAnimMap.has(ent.id);
+      $('#p-anim-box').classList.toggle('hidden', !hasAnim);
+      $('#quick-btn-anim').classList.toggle('hidden', !hasAnim);
+      if (hasAnim) $('#p-anim-state-lbl').textContent = ent.animState && ent.animState.open ? 'TERBUKA / AKTIF' : 'TERTUTUP / NORMAL';
+
+      // Populate sub-collider dropdown
+      const subSel = $('#p-subcol-sel'); subSel.innerHTML = `<option value="-1">Collider Utama</option>`;
+      (ent.subColliders || []).forEach((sc, i) => {
+        const opt = document.createElement('option'); opt.value = i; opt.textContent = `Box #${i + 1}: ${sc.label || 'Dinding'}`; subSel.appendChild(opt);
+      });
+      if (state.colEdit.subIdx >= (ent.subColliders || []).length) state.colEdit.subIdx = -1;
+      subSel.value = String(state.colEdit.subIdx);
+
+      // Populate field dari target collider aktif (utama atau sub-collider!)
+      const tgt = getActiveColliderTarget(ent);
+      const o = tgt.obj;
+      $('#p-col-mode').value = tgt.isSub ? o.mode : ent.colMode;
+      $('#p-col-type').value = tgt.isSub ? (o.type || 'aabb') : ent.colType;
+      $('#p-col-h').value = tgt.isSub ? o.h : ent.colH;
+      $('#p-col-ox').value = tgt.isSub ? (o.ox || 0) : (ent.colOX || 0);
+      $('#p-col-oy').value = tgt.isSub ? (o.oy || 0) : (ent.colOY || 0);
+      $('#p-col-oz').value = tgt.isSub ? (o.oz || 0) : (ent.colOZ || 0);
+      $('#p-col-hw').value = tgt.isSub ? o.hw : ent.colHW;
+      $('#p-col-hd').value = tgt.isSub ? o.hd : ent.colHD;
+      $('#p-col-step').value = tgt.isSub ? (o.step ?? 0) : (ent.colStep ?? 0.35);
+      $('#p-col-ramp').checked = !!(tgt.isSub ? o.ramp : ent.colRamp);
+      $('#p-col-rail').checked = !!(tgt.isSub ? o.rail : ent.colRail);
+      $('#p-col-edit3d').classList.toggle('bg-amber-500', state.colEdit.active);
+      $('#p-col-edit3d').classList.toggle('text-black', state.colEdit.active);
+
+      const cols = getEntityColliderList(ent);
+      $('#p-col-dims').textContent = `Total Kotak Fisik: ${cols.length} • ${state.colEdit.active ? 'Sedang edit handle 3D!' : 'Klik "✎ Edit 3D" untuk tarik sisi kotak langsung!'}`;
+      refreshLiveCodeTab(ent);
+    }
+
+    let currentCodeEntityRef = null;
+    function refreshLiveCodeTab(obj) {
+      currentCodeEntityRef = obj;
+      $('#live-code-empty').classList.toggle('hidden', !!obj);
+      $('#live-code-wrap').classList.toggle('hidden', !obj);
+      if (!obj) return;
+      $('#lc-asset-title').textContent = obj.name;
+      $('#lc-asset-id').textContent = `assetId: ${obj.assetId}`;
+      if (document.activeElement !== $('#lc-textarea')) $('#lc-textarea').value = getEditableCodeForEntity(obj);
+    }
+
+    function applyLiveAssetCode() {
+      const obj = currentCodeEntityRef; if (!obj) return;
+      const code = $('#lc-textarea').value, isGlobal = $('#lc-scope').value === 'global', st = $('#lc-status');
+      try {
+        compileCodeFactory(code)(THREE, makeBuilderCtx(obj.tint || '#c9beaa', obj.meta, []), obj.tint || '#c9beaa', '#555');
+        if (isGlobal) {
+          assetCodeOverrides[obj.assetId] = code;
+          assetThumbCache.delete(obj.assetId);
+          state.entities.forEach((e) => {
+            if (e.assetId !== obj.assetId || e.customCode) return;
+            const r = mountEntityMesh(e);
+            if (r.subColliders && r.subColliders.length) { applyCodeColliders(e, r.subColliders); updateColliderHelper(e); }
+          });
+          localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg }));
+        } else {
+          obj.customCode = code;
+          const r = mountEntityMesh(obj);
+          if (r.subColliders && r.subColliders.length) { applyCodeColliders(obj, r.subColliders); updateColliderHelper(obj); }
+        }
+        refreshSelectionVisuals(); refreshOutliner(); renderAssetLibrary();
+        st.className = 'px-2 py-1 rounded text-[10px] font-mono bg-emerald-500/15 border border-emerald-500/40 text-emerald-300';
+        st.textContent = '✓ Tersinkron live (CSG + Animasi + Thumbnail diperbarui)!';
+      } catch (err) {
+        st.className = 'px-2 py-1 rounded text-[10px] font-mono bg-red-500/15 border border-red-500/40 text-red-300';
+        st.textContent = '✕ Error: ' + err.message;
+      }
+    }
+
+    // ---- FULLSCREEN CODE + CSG CUT + ANIMATION EDITOR ----
+    function disposeObject3D(root) {
+      root.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) [].concat(o.material).forEach((m) => { if (m) { if (m.map) m.map.dispose(); m.dispose(); } });
+      });
+    }
+    // Material preview SELALU salinan, supaya cache getMat() milik map tidak ikut berubah
+    function cloneMaterialsForPreview(grp) {
+      const cache = new Map();
+      const copy = (m) => { if (!m) return m; if (!cache.has(m)) cache.set(m, m.clone()); return cache.get(m); };
+      grp.traverse((o) => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(copy) : copy(o.material); });
+    }
+    function computeCaColliderSpec(grp, codeCols) {
+      const id = ($('#ca-id').value || 'csg_1').trim(), code = $('#ca-code-input').value.trim(), mode = $('#ca-col-mode').value;
+      grp.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(grp);
+      codeCols.forEach((c) => {
+        box.expandByPoint(new THREE.Vector3(c.ox - c.hw, c.oy, c.oz - c.hd));
+        box.expandByPoint(new THREE.Vector3(c.ox + c.hw, c.oy + c.h, c.oz + c.hd));
+      });
+      if (box.isEmpty()) box.set(new THREE.Vector3(-1, 0, -1), new THREE.Vector3(1, 1.5, 1));
+      const sz = box.getSize(new THREE.Vector3()), ct = box.getCenter(new THREE.Vector3()), r = (v) => +v.toFixed(2);
+      const spec = {
+        colMode: mode, colType: mode === 'none' ? 'none' : 'aabb',
+        hw: r(Math.max(0.2, sz.x / 2)), hd: r(Math.max(0.2, sz.z / 2)), h: r(Math.max(0.2, sz.y)),
+        colOX: r(ct.x), colOY: r(box.min.y), colOZ: r(ct.z), colStep: 0.35, colRamp: false, colRail: false,
+        defaultSubColliders: codeCols
+      };
+      if (codeCols.length) {
+        if (mode !== 'walkable_deck') { spec.colMode = 'none'; spec.colType = 'none'; }
+        return spec;
+      }
+      // Kode tanpa collider: pertahankan collider preset bawaan (agar pintu tetap tembus)
+      const tpl = ASSET_CATALOG.find((x) => x.id === id && x.defaultSubColliders)
+        || ASSET_CATALOG.find((x) => x.defaultSubColliders && BUILTIN_BUILDERS[x.id] && getFnBodyString(BUILTIN_BUILDERS[x.id]).trim() === code);
+      if (tpl) {
+        Object.assign(spec, { colMode: mode === 'none' ? 'none' : tpl.colMode, hw: tpl.hw, hd: tpl.hd, h: tpl.h, colOX: 0, colOY: tpl.colOY || 0, colOZ: 0,
+          colStep: tpl.colStep ?? 0.35, colRamp: !!tpl.colRamp, colRail: !!tpl.colRail, defaultSubColliders: JSON.parse(JSON.stringify(tpl.defaultSubColliders)) });
+        spec.colType = spec.colMode === 'none' ? 'none' : tpl.colType;
+      }
+      return spec;
+    }
+
+    function describeCodeError(err, code) {
+      let line = 0, col = 0;
+      if (err instanceof SyntaxError) {
+        // new Function tidak memberi posisi; parse ulang lewat <script> (fungsi tidak dipanggil)
+        const grab = (ev) => { line = ev.lineno - 1; col = ev.colno; ev.preventDefault(); };
+        const tag = document.createElement('script');
+        tag.textContent = '(function(THREE,ctx,c1,c2){\n' + code + '\n});';
+        window.addEventListener('error', grab);
+        document.head.appendChild(tag);
+        window.removeEventListener('error', grab);
+        tag.remove();
+      } else {
+        const m = /(?:<anonymous>|Function):(\d+):(\d+)/.exec(err.stack || '');
+        if (m) { line = +m[1] - 2 + (code.slice(0, code.length - code.trimStart().length).split('\n').length - 1); col = +m[2]; }
+      }
+      const lines = code.split('\n');
+      if (line < 1) return `${err.name}: ${err.message}`;
+      line = Math.min(line, lines.length);
+      return `${err.name} di baris ${line}, kolom ${col}: ${err.message}  →  ${lines[line - 1].trim().slice(0, 80)}`;
+    }
+
+    function runCaPreview() { return applyFocusCode(); }
+
+    let focus = null;
+    const NEW_TEMPLATE = "const g = new THREE.Group();\n// tambahkan mesh di sini\nreturn g;";
+    function setCodeStatus(ok, text) {
+      const box = $('#ca-error-box'); box.textContent = text;
+      box.className = 'px-2 py-1 text-[10px] font-mono border-t border-studio-border ' + (ok ? 'text-emerald-300' : 'bg-red-500/15 text-red-300');
+    }
+    const isBuiltinId = (id) => !customCodeAssets.some((a) => a.id === id) && (!!BUILTIN_BUILDERS[id] || ASSET_CATALOG.some((a) => a.id === id) || customPrefabs.some((a) => a.id === id));
+    function lockId(locked) { $('#ca-id').readOnly = locked; $('#ca-id').classList.toggle('opacity-60', locked); }
+    function uniqueId(name) {
+      const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'aset';
+      let id = base, n = 2;
+      while (isBuiltinId(id) || customCodeAssets.some((a) => a.id === id)) id = base + '_' + n++;
+      return id;
+    }
+    function fillForm(o, locked) {
+      focus.cfg = JSON.parse(JSON.stringify(assetAnimCfg[o.id] || {})); focus.driver = null;
+      $('#ca-id').value = o.id; $('#ca-name').value = o.name; $('#ca-cat').value = o.cat || 'custom';
+      $('#ca-color').value = o.col || '#c9beaa'; $('#ca-col-mode').value = o.colMode || 'solid_walkable';
+      $('#ca-code-input').value = o.code; $('#ca-sel-example').value = ''; lockId(locked);
+      $('#ca-btn-delete').classList.toggle('hidden', !customCodeAssets.some((a) => a.id === o.id));
+    }
+    function removeAnchor() {
+      if (!focus.anchor) return;
+      scene.remove(focus.anchor); disposeObject3D(focus.anchor); focus.anchor = null;
+    }
+    function isolateFocus() {
+      entityMeshMap.forEach((m, id) => { m.visible = !!(focus.ent && focus.ent.id === id); });
+      colliderRoot.visible = false; selectionBoxesGroup.visible = false; gizmoRoot.visible = false;
+    }
+    function stopFocusAnim() { focus.playing = null; focus.st.open = false; if (focus.ent) focus.ent.animState.open = false; }
+    function focusDriver() {
+      const real = focus.ent ? entityMeshMap.get(focus.ent.id) : focus.anchor;
+      const has = focus.ent ? entityAnimMap.has(focus.ent.id) : !!focus.anchorAnim;
+      if (!real || !has) return null;
+      const ent = focus.ent, code = focus.appliedCode;
+      const factory = ent ? () => buildAssetResult(ent) : () => buildFromCode(code);
+      const drv = makeAnimDriver(factory, real, focus.cfg);
+      if (drv.parts.length) return drv;
+      const b = factory(); real.parent.remove(real); // animasi non-gerak (material/cahaya): jalankan apa adanya
+      b.group.position.copy(real.position); b.group.rotation.copy(real.rotation); b.group.scale.copy(real.scale);
+      real.parent.add(b.group); if (ent) entityMeshMap.set(ent.id, b.group); else focus.anchor = b.group;
+      const fn = (dt, t, st) => b.animate(dt, t, st); fn.parts = []; return fn;
+    }
+    function saveAnimCfg() {
+      const id = $('#ca-id').value;
+      assetAnimCfg[id] = focus.cfg; persistCustomCode();
+      state.entities.forEach((e) => { if (e.assetId === id && e !== focus.ent) mountEntityMesh(e); });
+      isolateFocus();
+    }
+    function playPart(key) {
+      const next = focus.playing === key ? null : key;
+      resetFocusPose();
+      if (next) { focus.playing = next; focus.st.open = true; if (focus.ent) focus.ent.animState.open = true; }
+      renderAnimList();
+    }
+    function renderAnimList() {
+      const l = $('#fc-anim-list'); l.innerHTML = '';
+      if (!focus.driver) { l.textContent = 'Belum ada animasi di kode ini.'; return; }
+      const el = (tag, cls, props) => Object.assign(document.createElement(tag), { className: cls || '' }, props);
+      const btn = (key, label) => el('button', 'px-2 rounded border border-studio-border hover:bg-studio-hover shrink-0', { textContent: focus.playing === key ? '■ Stop' : label, onclick: () => playPart(key) });
+      const openBox = el('input', '', { type: 'checkbox', checked: focus.st.open });
+      openBox.onchange = () => { focus.st.open = openBox.checked; if (focus.ent) focus.ent.animState.open = openBox.checked; };
+      const openLbl = el('label', 'flex items-center gap-1'); openLbl.append(openBox, 'Kondisi terbuka');
+      const top = el('div', 'flex justify-between gap-2'); top.append(openLbl, btn('*', '▶ Play semua')); l.appendChild(top);
+      focus.driver.parts.forEach((key) => {
+        const c = focus.cfg[key] || {};
+        const set = (prop, val) => { (focus.cfg[key] = focus.cfg[key] || {})[prop] = val; };
+        const box = el('div', 'p-1.5 rounded border border-studio-border space-y-1');
+        const head = el('div', 'flex items-center gap-1.5');
+        const on = el('input', '', { type: 'checkbox', checked: c.on !== false, title: 'Aktif di map' });
+        on.onchange = () => { set('on', on.checked); saveAnimCfg(); };
+        const name = el('input', 'flex-1 min-w-0 bg-transparent text-white outline-none', { value: c.label || key.replace(/([a-z])([A-Z0-9])/g, '$1 $2'), title: 'Ganti nama' });
+        name.onchange = () => { set('label', name.value); saveAnimCfg(); };
+        head.append(on, name, btn(key, '▶ Play')); box.appendChild(head);
+        [['speed', 'Kecepatan', 0.1, 4], ['amp', 'Jarak gerak', 0, 2]].forEach(([prop, text, min, max]) => {
+          const row = el('label', 'flex items-center gap-2');
+          const range = el('input', 'studio-range flex-1', { type: 'range', min, max, step: 0.1 });
+          range.value = c[prop] === undefined ? 1 : c[prop];
+          const out = el('span', 'w-8 text-right font-mono', { textContent: (+range.value).toFixed(1) + '×' });
+          range.oninput = () => { set(prop, +range.value); out.textContent = (+range.value).toFixed(1) + '×'; };
+          range.onchange = saveAnimCfg;
+          row.append(el('span', 'w-16 shrink-0', { textContent: text }), range, out); box.appendChild(row);
+        });
+        const rev = el('input', '', { type: 'checkbox', checked: !!c.reverse });
+        rev.onchange = () => { set('reverse', rev.checked); saveAnimCfg(); };
+        const revLbl = el('label', 'flex items-center gap-1'); revLbl.append(rev, 'Balik arah');
+        const def = el('button', 'underline', { textContent: 'Kembalikan default', onclick: () => { delete focus.cfg[key]; saveAnimCfg(); renderAnimList(); } });
+        const foot = el('div', 'flex justify-between'); foot.append(revLbl, def); box.appendChild(foot);
+        l.appendChild(box);
+      });
+    }
+    // Bangun ulang mesh dari kode yang sedang terpasang = pose default
+    function resetFocusPose() {
+      stopFocusAnim();
+      if (focus.ent) { mountEntityMesh(focus.ent); isolateFocus(); }
+      else if (focus.appliedCode) buildAnchor(focus.appliedCode);
+      focus.cfg = assetAnimCfg[$('#ca-id').value] || focus.cfg || {};
+      focus.driver = focusDriver();
+      renderAnimList();
+    }
+    function buildFromCode(code) {
+      const col = $('#ca-color').value, al = [], raw = compileCodeFactory(code)(THREE, makeBuilderCtx(col, {}, al), col, '#555');
+      const group = raw && raw.group ? raw.group : raw;
+      return { group, animate: (raw && raw.animate) || (al.length ? (dt, t, st) => al.forEach((f) => f(dt, t, st)) : null) };
+    }
+    function buildAnchor(code) {
+      const col = $('#ca-color').value, animList = [], ctx = makeBuilderCtx(col, {}, animList);
+      const raw = compileCodeFactory(code)(THREE, ctx, col, '#555');
+      let grp = raw, anim = null;
+      if (raw && raw.group && raw.group.isObject3D) { grp = raw.group; anim = raw.animate || null; }
+      else if (!raw || !raw.isObject3D) throw new Error('Wajib return THREE.Group atau { group, animate }');
+      cloneMaterialsForPreview(grp);
+      const spec = computeCaColliderSpec(grp, collectColliders(raw, ctx));
+      if (!focus.ent) {
+        removeAnchor(); focus.anchor = grp; focus.anchorAnim = !!(anim || animList.length);
+        grp.position.copy(focus.pos); scene.add(grp);
+        applyWireframeState(state.wireframe);
+      }
+      let meshes = 0; grp.traverse((m) => { if (m.isMesh) meshes++; });
+      $('#ca-prev-stats').textContent = `Mesh: ${meshes} • Collider: ${spec.defaultSubColliders.length}`;
+      return spec;
+    }
+    function applyFocusCode() {
+      const code = $('#ca-code-input').value;
+      try {
+        focus.playing = null; focus.st.open = false;
+        const spec = buildAnchor(code);
+        focus.appliedCode = code;
+        if (focus.ent) {
+          const e = focus.ent; e.animState.open = false;
+          e.customCode = code; e.tint = $('#ca-color').value;
+          const r = mountEntityMesh(e);
+          if (r.subColliders && r.subColliders.length) applyCodeColliders(e, r.subColliders);
+          updateColliderHelper(e); isolateFocus();
+        }
+        focus.cfg = assetAnimCfg[$('#ca-id').value] || focus.cfg || {};
+        focus.driver = focusDriver(); renderAnimList(); setCodeStatus(true, '✓ Kode diterapkan');
+        return spec;
+      } catch (err) { setCodeStatus(false, '✕ ' + describeCodeError(err, code)); return null; }
+    }
+    function startNewAsset() {
+      removeAnchor(); stopFocusAnim();
+      if (focus.ent) { mountEntityMesh(focus.ent); focus.ent = null; }
+      focus.anims = [];
+      const name = 'Aset Baru';
+      fillForm({ id: uniqueId(name), name, code: NEW_TEMPLATE }, false);
+      focus.autoId = true; isolateFocus(); applyFocusCode();
+    }
+    function openSavedAsset(a) {
+      removeAnchor(); stopFocusAnim();
+      if (focus.ent) { mountEntityMesh(focus.ent); focus.ent = null; }
+      focus.autoId = false; fillForm(a, true); isolateFocus(); applyFocusCode();
+    }
+    function enterFocusMode(target) {
+      if (focus) return;
+      if (state.mode === 'preview') setAppMode('layout');
+      setTool('select'); toggleColEditMode(false);
+      const ent = target || null, pos = camOrbit.target.clone();
+      pos.y = getTerrainHeight(pos.x, pos.z);
+      focus = { ent, returnId: ent ? ent.id : null, anchor: null, anchorAnim: false, driver: null, cfg: {}, playing: null, time: 0, st: { open: false }, pos,
+        colVisible: colliderRoot.visible, autoId: false, appliedCode: '' };
+      document.body.classList.add('focus-mode');
+      renderCaSavedList();
+      if (ent) {
+        const def = getAssetDef(ent.assetId) || {};
+        fillForm({ id: ent.assetId, name: def.name || ent.name, cat: def.cat, col: ent.tint || def.col, colMode: ent.colMode || def.colMode, code: getEditableCodeForEntity(ent) }, true);
+        resetFocusPose(); isolateFocus();
+        focus.appliedCode = $('#ca-code-input').value; setCodeStatus(true, '✓ Siap diedit');
+        const box = new THREE.Box3().setFromObject(entityMeshMap.get(ent.id));
+        if (!box.isEmpty()) { box.getCenter(camOrbit.target); camOrbit.radius = Math.max(8, box.getSize(new THREE.Vector3()).length() * 1.6); }
+      } else { startNewAsset(); camOrbit.target.copy(focus.pos); camOrbit.radius = 14; }
+      resizeAfterFocus();
+    }
+    function focusFromSelection() {
+      enterFocusMode(state.selectedIds.length === 1 ? state.entities.find((e) => e.id === state.selectedIds[0]) : null);
+    }
+    function exitFocusMode() {
+      if (!focus) return;
+      stopFocusAnim(); removeAnchor();
+      const { returnId, colVisible } = focus;
+      if (focus.ent) mountEntityMesh(focus.ent);
+      focus = null;
+      state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m) m.visible = !e.hidden; });
+      colliderRoot.visible = colVisible; selectionBoxesGroup.visible = true;
+      document.body.classList.remove('focus-mode', 'code-collapsed');
+      state.selectedIds = state.entities.some((e) => e.id === returnId) ? [returnId] : [];
+      applyWireframeState(state.wireframe);
+      refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); pushHistory(); updateDiagnostics();
+      resizeAfterFocus();
+    }
+
+    function persistCustomCode() {
+      try { localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg })); return true; }
+      catch (e) { showToast('Gagal menyimpan ke browser (penyimpanan penuh/diblokir).', 'err'); return false; }
+    }
+
+    function renderCaSavedList() {
+      const l = $('#ca-saved-list'); l.innerHTML = '';
+      customCodeAssets.forEach((a) => {
+        const b = document.createElement('button');
+        b.className = 'w-full text-left px-2 py-1 rounded bg-studio-bg hover:bg-studio-hover border border-studio-border text-[10px] text-white truncate';
+        b.textContent = `📦 ${a.name}`;
+        b.onclick = () => {
+          openSavedAsset(a);
+        };
+        l.appendChild(b);
+      });
+    }
+

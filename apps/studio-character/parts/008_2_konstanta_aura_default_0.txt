@@ -1,0 +1,157 @@
+    // =========================================================================
+    // 2. KONSTANTA & AURA DEFAULT (+0 s/d +15)
+    // =========================================================================
+    const AURA = Object.fromEntries(Array.from({ length: 16 }, (_, l) => [l, {
+      level: l, name: l ? `Level +${l}` : 'Polos (Tanpa Aura)', primaryColor: 9741240, secondaryColor: 13358561, glowColor: 16777215, slashColor: 16777215,
+      emissiveIntensity: 0, bladeAura: false, bladeAuraOpacity: 0, bladeAuraScale: 1, particleType: 'none', particleRate: 0.1,
+      particleSize: 0.025, particleSpread: 0.18, particleSpeed: 0.8, orbitRings: false, ringCount: 0, ringRadius: 0.3, ringSpeed: 2, floorSeal: false
+    }]));
+
+    const SLOTS = {
+      weapon: 'weapons', shield: 'shields', head: 'head', torso: 'torso',
+      shoulders: 'shoulders', arms: 'arms', cape: 'cape', legs: 'legs', boots: 'boots',
+      hairStyle: ['bald'],
+      bangs: ['none'],
+      beard: ['none'],
+      face: ['netral']
+    };
+    const SLOT_LABELS = {
+      weapon: 'Senjata', shield: 'Perisai', head: 'Helm', torso: 'Torso',
+      shoulders: 'Bahu', arms: 'Lengan', cape: 'Jubah', legs: 'Kaki', boots: 'Boots',
+      hairStyle: 'Rambut', bangs: 'Poni', beard: 'Jenggot', face: 'Ekspresi'
+    };
+    const NODE = {
+      weapon: 'weapon', shield: 'shield', head: 'head', hairStyle: 'head', bangs: 'head', beard: 'head', face: 'head',
+      torso: 'torso', cape: 'cape', shoulders: 'shoulderR', arms: 'armR', legs: 'legR', boots: 'bootR'
+    };
+    const PART_TO_SLOT = {
+      weapon: 'weapon', shield: 'shield', head: 'head', torso: 'torso', cape: 'cape',
+      shoulderR: 'shoulders', shoulderL: 'shoulders', armR: 'arms', armL: 'arms',
+      legR: 'legs', legL: 'legs', bootR: 'boots', bootL: 'boots'
+    };
+    const OUTLINER_NODES = [
+      { id: 'weapon', label: 'Weapon (Kanan)', icon: '⚔️' },
+      { id: 'shield', label: 'Shield (Kiri)', icon: '🛡️' },
+      { id: 'head', label: 'Head & Hair', icon: '🪖' },
+      { id: 'torso', label: 'Torso / Armor', icon: '🦺' },
+      { id: 'cape', label: 'Cape / Jubah', icon: '🧣' },
+      { id: 'shoulderR', label: 'Pauldron R', icon: '🦾' },
+      { id: 'shoulderL', label: 'Pauldron L', icon: '🦾' },
+      { id: 'armR', label: 'Arm R', icon: '💪' },
+      { id: 'armL', label: 'Arm L', icon: '💪' },
+      { id: 'legR', label: 'Leg R', icon: '🦵' },
+      { id: 'legL', label: 'Leg L', icon: '🦵' },
+      { id: 'bootR', label: 'Boot R', icon: '🥾' },
+      { id: 'bootL', label: 'Boot L', icon: '🥾' }
+    ];
+    const BODY_SLIDERS = [
+      ['height', 'Tinggi Badan', 0.6, 1.6],
+      ['shoulderWidth', 'Lebar Bahu', 0.7, 1.5],
+      ['torsoHeight', 'Tinggi Torso', 0.7, 1.4],
+      ['chestDepth', 'Tebal Dada', 0.7, 1.5],
+      ['waistWidth', 'Lebar Pinggang', 0.7, 1.5],
+      ['armThickness', 'Tebal Lengan', 0.6, 1.6],
+      ['armLength', 'Panjang Lengan', 0.7, 1.4],
+      ['legThickness', 'Tebal Kaki', 0.6, 1.6],
+      ['legLength', 'Panjang Kaki', 0.7, 1.4],
+      ['neckLength', 'Panjang Leher', 0.5, 1.8],
+      ['headScale', 'Ukuran Kepala', 0.7, 1.5]
+    ];
+    const BODY_PRESETS = {
+      normal: { label: 'Normal', vals: { height: 1, shoulderWidth: 1, waistWidth: 1, chestDepth: 1, torsoHeight: 1, armThickness: 1, armLength: 1, legThickness: 1, legLength: 1, neckLength: 1, headScale: 1 } },
+      slim: { label: 'Ramping', vals: { height: 1.02, shoulderWidth: 0.86, waistWidth: 0.86, chestDepth: 0.86, torsoHeight: 1.04, armThickness: 0.82, armLength: 1.04, legThickness: 0.82, legLength: 1.06, neckLength: 1.1, headScale: 0.98 } },
+      buff: { label: 'Kekar', vals: { height: 1.08, shoulderWidth: 1.28, waistWidth: 1.08, chestDepth: 1.24, torsoHeight: 1.05, armThickness: 1.28, armLength: 1.0, legThickness: 1.22, legLength: 0.98, neckLength: 0.9, headScale: 0.92 } },
+      chibi: { label: 'Chibi / Mini', vals: { height: 0.74, shoulderWidth: 1.05, waistWidth: 1.05, chestDepth: 1.05, torsoHeight: 0.92, armThickness: 1.1, armLength: 0.82, legThickness: 1.08, legLength: 0.78, neckLength: 0.65, headScale: 1.42 } },
+      giant: { label: 'Raksasa', vals: { height: 1.36, shoulderWidth: 1.18, waistWidth: 1.1, chestDepth: 1.18, torsoHeight: 1.06, armThickness: 1.2, armLength: 1.06, legThickness: 1.16, legLength: 1.08, neckLength: 0.92, headScale: 0.86 } }
+    };
+
+    const CODE_SNIPPETS = [
+      {
+        label: 'Warna Emas',
+        code: `// Warnai semua mesh di item ini menjadi emas berkilau\nnode.traverse(o => {\n  if (o.isMesh && o.name !== 'fx') {\n    o.material = ctx.getMat(0xd4a947, { rough: 0.25, metal: 0.9 });\n  }\n});`
+      },
+      {
+        label: 'Crystal Glow',
+        code: `// Tambahkan permata kristal bercahaya di atas item\nconst gem = new THREE.Mesh(\n  new THREE.OctahedronGeometry(0.08, 0),\n  ctx.getMat(0x38bdf8, { emissive: 0x0ea5e9, emInt: 1.4, rough: 0.1 })\n);\ngem.position.set(0, 0.36, 0);\nnode.add(gem);`
+      },
+      {
+        label: 'Tanduk / Sayap',
+        code: `// Tambah sepasang tanduk simetris\n[-1, 1].forEach(s => {\n  const horn = new THREE.Mesh(\n    new THREE.ConeGeometry(0.032, 0.22, 5),\n    ctx.getMat(0xfef3c7, { rough: 0.5, metal: 0.2 })\n  );\n  horn.position.set(s * 0.12, 0.34, 0.02);\n  horn.rotation.z = s * -0.55;\n  node.add(horn);\n});`
+      },
+      {
+        label: 'Pakai Tekstur',
+        code: `// Pasang tekstur dari Texture Library ke item ini\nconst id = ctx.texIds[0];\nif (id) {\n  const mat = ctx.getMat(0xffffff, { map: id, repeatX: 2, repeatY: 2, rough: 0.65 });\n  node.traverse(o => { if (o.isMesh && o.name !== 'fx') o.material = mat; });\n}`
+      },
+      {
+        label: 'Rambut Lentur',
+        code: `// Rambut kena gravitasi + gerakan (pilih item di kategori Rambut, mis. bald)
+const tex = ctx.makeCanvasTex(32, 128, (c, w, h) => {
+  c.fillStyle = '#6b3f1f'; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(255,220,160,0.35)';
+  for (let x = 0; x < w; x += 4) c.fillRect(x, 0, 1, h);
+});
+const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
+const hair = [];
+for (let i = 0; i < 9; i++) {
+  const s = i / 8 * 2 - 1;
+  hair.push(ctx.strand(node, {
+    x: s * 0.13, y: 0.3, z: -0.13 + Math.abs(s) * 0.05,
+    length: 0.42, segments: 6, radius: 0.035, material: mat,
+    gravity: 6, stiffness: 0.03, damping: 0.08, head: [0, 0.19, 0, 0.17]
+  }));
+}
+return { animate: (dt) => hair.forEach(h => h.update(dt)) };`
+      },
+      {
+        label: 'Senjata All-in-One',
+        code: `// Model + tekstur + animasi + aura + VFX + SFX (pilih slot senjata)
+const tex = ctx.makeCanvasTex(64, 64, (c, w, h) => {
+  c.fillStyle = '#1e293b'; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#38bdf8'; c.lineWidth = 3;
+  for (let y = 8; y < h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + 8); c.stroke(); }
+}, 1, 4);
+const g = new THREE.Group();
+const rune = ctx.addPart(g, new THREE.TorusGeometry(0.09, 0.012, 6, 20),
+  ctx.getMat('#7dd3fc', { emissive: '#38bdf8' }), 0, 0.3, 0, Math.PI / 2);
+ctx.addPart(g, new THREE.BoxGeometry(0.06, 0.8, 0.025),
+  new THREE.MeshStandardMaterial({ map: tex, metalness: 0.5, roughness: 0.4 }), 0, 0.65, 0);
+return {
+  group: g,
+  animate: (dt, t) => { rune.rotation.z += dt * 3; rune.position.y = 0.45 + Math.sin(t * 3) * 0.2; },
+  aura: { primaryColor: '#38bdf8', secondaryColor: '#e0f2fe', orbitRings: false },
+  vfx: {
+    swing: { color: '#7dd3fc', count: 14 },
+    hit: { color: '#fbbf24', count: 30, speed: 3.5, size: 0.06 }
+  },
+  sfx: {
+    swing: { type: 'sawtooth', from: 700, to: 120, dur: 0.18 },
+    hit: { type: 'square', from: 220, to: 50, dur: 0.25 }
+  }
+};`
+      },
+      {
+        label: 'Gaya Map Studio',
+        code: `// Tekstur prosedural + part + animasi (bisa paste gaya Map Studio)
+const g = new THREE.Group();
+const tex = ctx.makeCanvasTex(128, 128, (c, w, h) => {
+  c.fillStyle = '#784c2e';
+  c.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 4) {
+    c.fillStyle = Math.random() > 0.5 ? 'rgba(40,20,5,0.25)' : 'rgba(180,120,70,0.2)';
+    c.fillRect(0, y, w, 2);
+  }
+}, 1, 2);
+const mWood = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.88, flatShading: true });
+const gem = ctx.addPart(g, new THREE.OctahedronGeometry(0.08), ctx.getMat('#ffcf66', { emissive: '#ffaa22', emInt: 0.9 }), 0, 0.55, 0);
+ctx.addPart(g, new THREE.BoxGeometry(0.09, 0.4, 0.09), mWood, 0, 0.25, 0);
+return {
+  group: g,
+  animate: (dt) => { gem.rotation.y += dt * 2; }
+};`
+      },
+      {
+        label: 'Hapus Asli + Box',
+        code: `// Kosongkan mesh bawaan dan buat model kustom baru\nwhile (node.children.length) node.remove(node.children[0]);\nconst mat = ctx.getMat(0x38bdf8, { rough: 0.35, metal: 0.7 });\nconst blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.025), mat);\nblade.position.y = 0.58;\nnode.add(blade);`
+      }
+    ];
+
