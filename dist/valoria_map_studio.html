@@ -4865,6 +4865,7 @@
         customCodeAssets: customCodeAssets.slice(),
         assetCodeOverrides: Object.assign({}, assetCodeOverrides),
         assetAnimCfg: JSON.parse(JSON.stringify(assetAnimCfg)),
+        waterTris: riverMeshesGroup.children.map((m) => Array.from(m.geometry.attributes.position.array, (v) => +v.toFixed(2))),
         schemaVersion: 2, terrainData: getTerrainDataSnapshot()
       };
     }
