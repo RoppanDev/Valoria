@@ -3,7 +3,8 @@
          Berkas ini disisipkan ke game oleh tools/build.py.
          ======================================================================= */
       const ProjectCreatures = (() => {
-        const SLOTS = { golem: 'golemModel', goblin: 'goblinModel' };
+        const SLOTS = { golem: 'golemModel', goblin: 'goblinModel', slime: 'slimeModel' };
+        window.__valoriaGround = getTerrainHeight;
         const loaded = {};
         const waiting = [];
         const effectTickers = new Map();
@@ -67,9 +68,12 @@
             built.model.traverse(n => {
               if (!flash.length && n.isMesh && n.material && n.material.emissive) flash.push(n.material);
             });
+            /* Pembungkus menjaga skala studio dari efek lompat bawaan pada enemy.body. */
+            const wrapper = new THREE.Group();
+            wrapper.add(built.holder);
             enemy.mesh.remove(enemy.body);
-            enemy.mesh.add(built.holder);
-            enemy.body = built.holder;
+            enemy.mesh.add(wrapper);
+            enemy.body = wrapper;
             enemy.flashMats = flash;
             enemy[slot] = built.model;
           } catch (error) {
@@ -103,6 +107,23 @@
           const enemy = originalCreate.apply(this, arguments);
           waiting.push({ enemy, scene: this.scene });
           return enemy;
+        };
+
+        /* Slime tidak memiliki animasi model di game bawaan, sehingga digerakkan di sini. */
+        const originalUpdate = EnemyManager.prototype.update;
+        EnemyManager.prototype.update = function (dt, player, elapsedTime) {
+          const result = originalUpdate.apply(this, arguments);
+          for (const e of this.enemies) {
+            if (!e.slimeModel || !e.alive) continue;
+            e.body.position.set(0, 0, 0);
+            e.body.scale.set(1, 1, 1);
+            const moving = Math.hypot(e.x - e.targetX, e.z - e.targetZ) >= 0.7;
+            const clip = e.flashTimer > 0 ? 'hit' : e.telegraphTimer > 0 ? 'attack' : moving ? 'walk' : 'idle';
+            if (clip !== e.slimeClip) { e.slimeClip = clip; e.slimeTime = 0; e.slimeState = {}; }
+            e.slimeTime += dt;
+            animate(e.slimeModel, clip, e.slimeTime, elapsedTime + e.phase, e.slimeState);
+          }
+          return result;
         };
 
         let lastTick = performance.now();

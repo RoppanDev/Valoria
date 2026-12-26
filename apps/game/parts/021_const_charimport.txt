@@ -9,10 +9,26 @@
           tier:{knight:'iron',ranger:'scout',paladin:'champion',rogue:'scout',viking:'warrior',mage:'scout'}};
         const WEAPON={wooden_sword:'wooden',iron_dagger:'iron',knight_sword:'excalibur',war_axe:'heavy'};
         let data=null,BP=null,build=null,base=null,cur=null,projectChars=[],activeProjectId=null;
+        /* Menyesuaikan kode VFX dari studio (lantai datar) dengan medan game saat karakter dimuat. */
+        function followTerrain(node){
+          if(typeof node==='string'){
+            const ground='(window.__valoriaGround?window.__valoriaGround(tmpModelPos.x,tmpModelPos.z):tmpModelPos.y)';
+            return node
+              .replace(/if \(pos\.y < 0\.45\) pos\.y = 0\.45;\s*model\.getWorldPosition\(tmpModelPos\);/g,
+                'model.getWorldPosition(tmpModelPos);\nif (pos.y < '+ground+' + 0.45) pos.y = '+ground+' + 0.45;')
+              .replace(/\(tmpModelPos\.y > 0\.7 \? tmpModelPos\.y : 0\.0\)/g, ground)
+              .replace(/if \(impactPosScratch\.y < 0\.55\) impactPosScratch\.y = 0\.55;/g,
+                'model.getWorldPosition(modelPosScratch);\nif (impactPosScratch.y < modelPosScratch.y + 0.55) impactPosScratch.y = modelPosScratch.y + 0.55;');
+          }
+          if(Array.isArray(node))return node.map(followTerrain);
+          if(node&&typeof node==='object')return Object.fromEntries(Object.entries(node).map(([k,v])=>[k,followTerrain(v)]));
+          return node;
+        }
         function compile(d){
           if(!d||d.valoria!==1||!d.core||!d.build||!d.anims)throw new Error('Ini bukan kode karakter dari studio');
           const bp=new Function(d.core+'\nreturn BP;')(),fn=new Function('return ('+d.build+')')();
           Object.keys(d.anims).forEach(n=>bp.compiledAnims()[n]=new Function('p','model','animTime','elapsed','state','ctx',d.anims[n]));
+          if(d.studio)d.studio=followTerrain(d.studio);
           fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
         }
         const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});

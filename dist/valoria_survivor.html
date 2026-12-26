@@ -7486,7 +7486,8 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
          Berkas ini disisipkan ke game oleh tools/build.py.
          ======================================================================= */
       const ProjectCreatures = (() => {
-        const SLOTS = { golem: 'golemModel', goblin: 'goblinModel' };
+        const SLOTS = { golem: 'golemModel', goblin: 'goblinModel', slime: 'slimeModel' };
+        window.__valoriaGround = getTerrainHeight;
         const loaded = {};
         const waiting = [];
         const effectTickers = new Map();
@@ -7550,9 +7551,12 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
             built.model.traverse(n => {
               if (!flash.length && n.isMesh && n.material && n.material.emissive) flash.push(n.material);
             });
+            /* Pembungkus menjaga skala studio dari efek lompat bawaan pada enemy.body. */
+            const wrapper = new THREE.Group();
+            wrapper.add(built.holder);
             enemy.mesh.remove(enemy.body);
-            enemy.mesh.add(built.holder);
-            enemy.body = built.holder;
+            enemy.mesh.add(wrapper);
+            enemy.body = wrapper;
             enemy.flashMats = flash;
             enemy[slot] = built.model;
           } catch (error) {
@@ -7586,6 +7590,23 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
           const enemy = originalCreate.apply(this, arguments);
           waiting.push({ enemy, scene: this.scene });
           return enemy;
+        };
+
+        /* Slime tidak memiliki animasi model di game bawaan, sehingga digerakkan di sini. */
+        const originalUpdate = EnemyManager.prototype.update;
+        EnemyManager.prototype.update = function (dt, player, elapsedTime) {
+          const result = originalUpdate.apply(this, arguments);
+          for (const e of this.enemies) {
+            if (!e.slimeModel || !e.alive) continue;
+            e.body.position.set(0, 0, 0);
+            e.body.scale.set(1, 1, 1);
+            const moving = Math.hypot(e.x - e.targetX, e.z - e.targetZ) >= 0.7;
+            const clip = e.flashTimer > 0 ? 'hit' : e.telegraphTimer > 0 ? 'attack' : moving ? 'walk' : 'idle';
+            if (clip !== e.slimeClip) { e.slimeClip = clip; e.slimeTime = 0; e.slimeState = {}; }
+            e.slimeTime += dt;
+            animate(e.slimeModel, clip, e.slimeTime, elapsedTime + e.phase, e.slimeState);
+          }
+          return result;
         };
 
         let lastTick = performance.now();
@@ -8577,10 +8598,26 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
           tier:{knight:'iron',ranger:'scout',paladin:'champion',rogue:'scout',viking:'warrior',mage:'scout'}};
         const WEAPON={wooden_sword:'wooden',iron_dagger:'iron',knight_sword:'excalibur',war_axe:'heavy'};
         let data=null,BP=null,build=null,base=null,cur=null,projectChars=[],activeProjectId=null;
+        /* Menyesuaikan kode VFX dari studio (lantai datar) dengan medan game saat karakter dimuat. */
+        function followTerrain(node){
+          if(typeof node==='string'){
+            const ground='(window.__valoriaGround?window.__valoriaGround(tmpModelPos.x,tmpModelPos.z):tmpModelPos.y)';
+            return node
+              .replace(/if \(pos\.y < 0\.45\) pos\.y = 0\.45;\s*model\.getWorldPosition\(tmpModelPos\);/g,
+                'model.getWorldPosition(tmpModelPos);\nif (pos.y < '+ground+' + 0.45) pos.y = '+ground+' + 0.45;')
+              .replace(/\(tmpModelPos\.y > 0\.7 \? tmpModelPos\.y : 0\.0\)/g, ground)
+              .replace(/if \(impactPosScratch\.y < 0\.55\) impactPosScratch\.y = 0\.55;/g,
+                'model.getWorldPosition(modelPosScratch);\nif (impactPosScratch.y < modelPosScratch.y + 0.55) impactPosScratch.y = modelPosScratch.y + 0.55;');
+          }
+          if(Array.isArray(node))return node.map(followTerrain);
+          if(node&&typeof node==='object')return Object.fromEntries(Object.entries(node).map(([k,v])=>[k,followTerrain(v)]));
+          return node;
+        }
         function compile(d){
           if(!d||d.valoria!==1||!d.core||!d.build||!d.anims)throw new Error('Ini bukan kode karakter dari studio');
           const bp=new Function(d.core+'\nreturn BP;')(),fn=new Function('return ('+d.build+')')();
           Object.keys(d.anims).forEach(n=>bp.compiledAnims()[n]=new Function('p','model','animTime','elapsed','state','ctx',d.anims[n]));
+          if(d.studio)d.studio=followTerrain(d.studio);
           fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
         }
         const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});
