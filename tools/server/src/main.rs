@@ -18,6 +18,7 @@ fn root() -> PathBuf {
 fn kind_info(kind: &str) -> Option<(&'static str, &'static str, &'static str)> {
     match kind {
         "characters" => Some(("characters", ".character.json", "valoria")),
+        "creatures" => Some(("creatures", ".creature.json", "valoriaCreature")),
         _ => None,
     }
 }
@@ -31,18 +32,35 @@ fn valid_id(id: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
 
-/// Memperbarui content/manifest.json berdasarkan berkas karakter yang tersimpan.
-fn write_manifest() -> io::Result<()> {
-    let dir = root().join("content/characters");
+/// Membaca daftar ID konten yang valid pada subfolder tertentu.
+fn list_ids(folder: &str, suffix: &str) -> io::Result<Vec<String>> {
+    let dir = root().join("content").join(folder);
+    if !dir.exists() {
+        return Ok(Vec::new());
+    }
     let mut ids: Vec<String> = fs::read_dir(dir)?
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter_map(|n| n.strip_suffix(".character.json").map(String::from))
+        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+        .filter_map(|name| name.strip_suffix(suffix).map(String::from))
+        .filter(|id| valid_id(id))
         .collect();
     ids.sort();
-    fs::write(
-        root().join("content/manifest.json"),
-        json!({ "characters": ids }).to_string(),
-    )
+    Ok(ids)
+}
+
+/// Memperbarui content/manifest.json secara atomik untuk seluruh jenis konten aktif.
+fn write_manifest() -> io::Result<()> {
+    let content_dir = root().join("content");
+    fs::create_dir_all(&content_dir)?;
+    let characters = list_ids("characters", ".character.json")?;
+    let creatures = list_ids("creatures", ".creature.json")?;
+    let manifest = json!({
+        "characters": characters,
+        "creatures": creatures
+    });
+    let file = content_dir.join("manifest.json");
+    let tmp = content_dir.join("manifest.json.tmp");
+    fs::write(&tmp, manifest.to_string())?;
+    fs::rename(&tmp, &file)
 }
 
 /// Menampilkan halaman indeks sederhana untuk mengakses permainan dan seluruh studio.

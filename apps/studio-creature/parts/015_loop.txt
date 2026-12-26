@@ -35,4 +35,179 @@ rebuild(); frame(); setTool('select'); refresh();
 requestAnimationFrame(loop);
 
 </script>
+  <!-- SIMPAN KE PROYEK (mulai) -->
+  <style>
+    #proj-save-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      flex-shrink: 0;
+      background: var(--bg-app);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      transition: border-color .15s;
+    }
+    #proj-save-group:focus-within {
+      border-color: #2b7fa8;
+    }
+    #proj-name {
+      width: 84px;
+      min-width: 0;
+      height: 22px;
+      padding: 0 6px;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--text-main);
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #proj-name::placeholder {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    #top-header #proj-save {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: #14384a;
+      border: 1px solid #2b7fa8;
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    #top-header #proj-save:hover:not(:disabled) {
+      background: #1a4a62;
+      color: #fff;
+    }
+    #top-header #proj-save:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+    #top-header #proj-save.saved {
+      background: #0f9d6c;
+      border-color: #0f9d6c;
+      color: #fff;
+    }
+    @media (max-width: 1240px) {
+      #proj-name { width: 64px; }
+    }
+  </style>
+  <script>
+    (() => {
+      const header = document.getElementById('top-header');
+      if (!header) return;
+
+      const wrap = document.createElement('div');
+      wrap.id = 'proj-save-group';
+      wrap.innerHTML =
+        '<input id="proj-name" value="" maxlength="40" placeholder="id_makhluk" aria-label="Nama berkas makhluk proyek" title="Nama berkas di content/creatures/">' +
+        '<button id="proj-save" type="button" title="Simpan langsung ke content/creatures/ (Server Lokal)">' +
+        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+        '<path d="M12 13v8M8 17l4-4 4 4" />' +
+        '<path d="M20 16.5A4.5 4.5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.3" />' +
+        '</svg>' +
+        '<span>Simpan Proyek</span>' +
+        '</button>';
+
+      const jsBtn = document.getElementById('b-js');
+      if (jsBtn) {
+        jsBtn.insertAdjacentElement('beforebegin', wrap);
+      } else {
+        header.appendChild(wrap);
+      }
+
+      const nameInput = document.getElementById('proj-name');
+      const saveBtn = document.getElementById('proj-save');
+      const defaultBtnHtml = saveBtn.innerHTML;
+      let resetTimer = null;
+      let lastCreatureId = '';
+
+      /** Menormalkan nama berkas agar sesuai aturan validasi server proyek. */
+      const sanitizeId = (raw) => String(raw || '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 40);
+
+      /** Menyelaraskan kolom nama berkas dengan makhluk yang sedang aktif di editor. */
+      const syncProjectName = () => {
+        try {
+          const current = typeof C === 'function' ? C() : null;
+          const curKey = (typeof S === 'object' && S && S.cur) ? S.cur : (current && current.id) || '';
+          if (curKey && curKey !== lastCreatureId) {
+            lastCreatureId = curKey;
+            nameInput.value = sanitizeId(curKey);
+          }
+        } catch (e) {}
+      };
+
+      if (typeof refresh === 'function') {
+        const origRefresh = refresh;
+        refresh = function (...args) {
+          const result = origRefresh.apply(this, args);
+          syncProjectName();
+          return result;
+        };
+      }
+      syncProjectName();
+
+      /** Menjalankan penyimpanan makhluk aktif ke server proyek lokal. */
+      const saveToProject = async () => {
+        const rawId = nameInput.value.trim().toLowerCase() || sanitizeId(lastCreatureId);
+        if (!/^[a-z0-9_-]{1,40}$/.test(rawId)) {
+          toast('Nama hanya boleh huruf kecil a-z, 0-9, - dan _');
+          nameInput.focus();
+          return;
+        }
+        nameInput.value = rawId;
+        saveBtn.disabled = true;
+        saveBtn.classList.remove('saved');
+        saveBtn.textContent = 'Menyimpan...';
+        if (resetTimer) clearTimeout(resetTimer);
+        try {
+          const current = C();
+          const payload = Object.assign(JSON.parse(JSON.stringify(current)), { valoriaCreature: 1 });
+          const res = await fetch('/api/save/creatures/' + encodeURIComponent(rawId), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const msg = await res.text();
+          if (!res.ok) throw new Error(msg || String(res.status));
+          saveBtn.classList.add('saved');
+          saveBtn.textContent = '✓ Tersimpan';
+          toast('Tersimpan: ' + msg);
+          resetTimer = setTimeout(() => {
+            saveBtn.classList.remove('saved');
+            saveBtn.innerHTML = defaultBtnHtml;
+          }, 1600);
+        } catch (e) {
+          saveBtn.innerHTML = defaultBtnHtml;
+          toast('Gagal simpan: ' + e.message);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      };
+
+      ['keydown', 'keyup', 'keypress'].forEach((ev) => {
+        nameInput.addEventListener(ev, (e) => {
+          e.stopPropagation();
+          if (ev === 'keydown' && e.key === 'Enter') {
+            e.preventDefault();
+            saveToProject();
+          }
+        });
+      });
+      saveBtn.onclick = saveToProject;
+    })();
+  </script>
+  <!-- SIMPAN KE PROYEK (selesai) -->
 </body></html>
