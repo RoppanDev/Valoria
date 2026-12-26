@@ -493,6 +493,7 @@
       }
 
       function getTerrainHeight(x, z) {
+        if (window.VALORIA_MAP) return window.VALORIA_MAP.height(x, z);
         const T = MAP_CONFIG.terrain, M = MAP_CONFIG.moat;
         const edge = Math.max(Math.abs(x), Math.abs(z));
         const blend = clamp((edge - T.rollingStart) / (T.rollingFull - T.rollingStart), 0, 1);

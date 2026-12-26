@@ -33,6 +33,8 @@
     "020_DATA_jangan_dibuka.txt",
     "021_const_charimport.txt",
     "022_sistem_pertanian.txt",
-    "023_pembuat_aset_dipakai_studio_game.txt"
+    "023_pembuat_aset_dipakai_studio_game.txt",
+    "024_muat_map.txt",
+    "025_penutup.txt"
   ]
 }
