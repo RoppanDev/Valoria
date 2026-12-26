@@ -1,62 +1,3 @@
-// ================= thumbnail 3D =================
-const thumbR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
-thumbR.setSize(144, 144);
-const thumbs = new Map();
-function snapshotOf(obj) {
-  const sc = new THREE.Scene(); lights(sc); sc.add(obj);
-  obj.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), r = Math.max(0.05, box.getSize(new THREE.Vector3()).length() / 2);
-  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
-  cam.position.set(c.x + r * 2.3, c.y + r * 1.1, c.z + r * 2.9); cam.lookAt(c);
-  thumbR.render(sc, cam);
-  return thumbR.domElement.toDataURL();
-}
-function thumbCreature(c) {
-  const key = JSON.stringify([c.model, c.parts, c.over, c.body, c.aura]);
-  if (!thumbs.has(key)) { const b = buildCreature(c); thumbs.set(key, snapshotOf(b.holder)); disposeTree(b.holder); }
-  return thumbs.get(key);
-}
-function thumbPart(node) {
-  const copy = node.clone(true), g = new THREE.Group();
-  node.getWorldQuaternion(copy.quaternion); node.getWorldScale(copy.scale); copy.position.set(0, 0, 0);
-  g.add(copy); return snapshotOf(g);
-}
-
-// ================= panel kiri =================
-function renderLeft() {
-  const box = $('#left-body'), top = box.scrollTop; box.textContent = '';
-  box.append(el('div', { className: 'wrap' }, btn('+ Hewan baru', () => addCreature('sheep'), 'primary'), btn('+ Tunggangan', () => addCreature('horse')), btn('Duplikat', () => addCreature(S.cur)),
-    btn(BUILTIN_IDS.includes(S.cur) ? 'Reset asli' : 'Hapus', removeOrReset, 'danger')));
-  CATS.forEach(([cat, label]) => {
-    const list = Object.values(S.creatures).filter(c => c.cat === cat);
-    if (!list.length) return;
-    box.append(el('div', { className: 'ttl', textContent: label }), el('div', { className: 'cards' }, list.map(c =>
-      el('button', { className: 'card' + (c.id === S.cur ? ' on' : ''), onclick: () => choose(c.id) }, el('img', { src: thumbCreature(c), alt: c.name }), el('span', { textContent: c.name })))));
-  });
-  const parts = Object.entries(cur.model.userData.parts).filter(([, n]) => n && n.isObject3D);
-  if (parts.length) box.append(el('div', { className: 'ttl', textContent: 'Aset bagian (3D)' }), el('div', { className: 'cards' }, parts.map(([name, n]) =>
-    el('button', { className: 'card' + (n.userData.path === selected ? ' on' : ''), onclick: () => { select(n.userData.path); renderLeft(); } }, el('img', { src: thumbPart(n), alt: name }), el('span', { textContent: name })))));
-  box.scrollTop = top;
-}
-function addCreature(from) {
-  const src = clone(S.creatures[from] || builtin(from));
-  let i = 1; while (S.creatures['makhluk' + i]) i++;
-  src.id = 'makhluk' + i; src.name = from === S.cur ? src.name + ' (salinan)' : 'Makhluk ' + i;
-  S.creatures[src.id] = src; commit(); choose(src.id);
-}
-function removeOrReset() {
-  const c = C(), base = BUILTIN_IDS.includes(c.id);
-  if (!confirm(base ? `Kembalikan ${c.name} ke kode asli?` : `Hapus ${c.name}?`)) return;
-  if (base) S.creatures[c.id] = builtin(c.id); else delete S.creatures[c.id];
-  commit(); choose(base ? c.id : 'horse');
-}
-function choose(id) {
-  S.cur = id; selected = ''; clip = 'idle'; t = 0;
-  if (mode === 'ride' && !C().ride.can) mode = 'solo';
-  particles.splice(0).forEach(drop);
-  rebuild(); frame(); save(); refresh();
-}
-
 // ================= bangun ulang =================
 let buildErrors = [];
 function rebuild() {
@@ -67,6 +8,12 @@ function rebuild() {
   legacyKey = '';
   if (!cur.at(selected)) selected = '';
   poseCreature(); poseRider(0); attachGizmo();
+}
+
+let rebuildQueued = false;
+function rebuildSoon() {
+  if (rebuildQueued) return;
+  rebuildQueued = true; requestAnimationFrame(() => { rebuildQueued = false; rebuild(); });
 }
 
 // ================= inspector =================
@@ -120,7 +67,7 @@ function applyFull(text) {
 }
 function renderInspector() {
   const c = C(), body = $('#insp-body'), keep = body.scrollTop;
-  $('#insp-head').textContent = `${c.name} › ${selected ? (cur.at(selected).name || 'mesh ' + selected) : 'seluruh model'}`;
+  $('#insp-head').textContent = `${c.name} › ${picks().length > 1 ? picks().length + ' bagian' : selected ? (cur.at(selected).name || 'mesh ' + selected) : 'seluruh model'}`;
   const tabs = $('#insp-tabs'); tabs.textContent = '';
   TABS.forEach(n => tabs.append(btn(n, () => { tab = n; renderInspector(); body.scrollTop = 0; }, tab === n ? 'on' : '')));
   body.textContent = '';
@@ -132,10 +79,12 @@ function tabObject(body, c) {
   cur.model.traverse(n => {
     if (n.name === 'fx' || n.userData.path === undefined) return;
     const depth = n.userData.path === '' ? 0 : n.userData.path.split('.').length;
-    list.append(el('div', { className: n.userData.path === selected ? 'on' : '', style: `padding-left:${6 + depth * 10}px`, textContent: (n === cur.model ? 'Model' : n.name || (n.isMesh ? 'mesh' : 'grup') + ' ' + n.userData.path), onclick: () => { select(n.userData.path); renderLeft(); } }));
+    list.append(el('div', { className: picks().includes(n.userData.path) ? 'on' : '', style: `padding-left:${6 + depth * 10}px`, textContent: (n === cur.model ? 'Model' : n.name || (n.isMesh ? 'mesh' : 'grup') + ' ' + n.userData.path), onclick: e => select(n.userData.path, e.shiftKey) }));
   });
   body.append(card('Outliner', list));
   if (!selected) { body.append(note('Klik bagian di viewport, outliner, atau aset 3D untuk mengedit posisi dan warnanya.')); return; }
+  const many = tops(), multiMode = picks().length > 1;
+  if (multiMode) body.append(note(`${picks().length} bagian terpilih. Pakai G / R / S untuk mengubah semuanya sekaligus. Material di bawah berlaku ke semua.`));
   const n = cur.at(selected), rest = cur.rest.find(x => x[0] === n) || [n, n.position, n.rotation, n.scale];
   const tf = () => c.over.transforms[selected] || (c.over.transforms[selected] = { pos: rest[1].toArray(), rot: [rest[2].x, rest[2].y, rest[2].z], scale: rest[3].toArray() });
   const vec = (title, key, arr, min, max, step) => card(title, ...['X', 'Y', 'Z'].map((ax, i) => slider(ax, arr[i], min, max, step, v => {
@@ -143,20 +92,20 @@ function tabObject(body, c) {
     const o = key === 'pos' ? rest[1] : key === 'rot' ? rest[2] : rest[3];
     o[ax.toLowerCase()] = v; poseCreature(); save();
   }, commit)));
-  body.append(
+  if (!multiMode) body.append(
     vec('Posisi', 'pos', rest[1].toArray(), -2, 3, 0.01),
     vec('Rotasi (radian)', 'rot', [rest[2].x, rest[2].y, rest[2].z], -3.14, 3.14, 0.01),
     vec('Skala', 'scale', rest[3].toArray(), 0.05, 3, 0.01));
   let mat = null; n.traverse(m => { if (!mat && m.isMesh && m.name !== 'fx' && m.material.color) mat = m.material; });
-  const setMat = (k, v) => { (c.over.materials[selected] || (c.over.materials[selected] = {}))[k] = v; rebuild(); save(); };
+  const setMat = (k, v) => { many.forEach(p => { (c.over.materials[p] || (c.over.materials[p] = {}))[k] = v; }); rebuildSoon(); save(); };
   if (mat) body.append(card('Material',
     el('label', { className: 'row muted' }, 'Warna', el('input', { type: 'color', className: 'st-color', value: hex(mat.color), oninput: e => setMat('color', e.target.value), onchange: commit })),
     el('label', { className: 'row muted' }, 'Cahaya', el('input', { type: 'color', className: 'st-color', value: mat.emissive ? hex(mat.emissive) : '#000000', oninput: e => setMat('emissive', e.target.value), onchange: commit })),
     ...[['emissiveIntensity', 'Intensitas', 0, 3], ['roughness', 'Kasar', 0, 1], ['metalness', 'Logam', 0, 1], ['opacity', 'Opasitas', 0.05, 1]].map(([k, l, a, b]) => slider(l, mat[k] ?? 0, a, b, 0.01, v => setMat(k, v), commit)),
     el('label', { className: 'row muted' }, el('input', { type: 'checkbox', checked: !!mat.wireframe, onchange: e => { setMat('wireframe', e.target.checked); commit(); } }), 'Wireframe')));
   body.append(el('div', { className: 'wrap' },
-    btn(n.visible ? 'Sembunyikan' : 'Tampilkan', () => { tf().visible = !n.visible; commit(); rebuild(); refresh(); }),
-    btn('Reset bagian ini', () => { delete c.over.transforms[selected]; delete c.over.materials[selected]; commit(); rebuild(); refresh(); }, 'danger')));
+    btn(n.visible ? 'Sembunyikan' : 'Tampilkan', () => { const show = !n.visible; many.forEach(p => { c.over.transforms[p] = Object.assign(c.over.transforms[p] || {}, { visible: show }); }); commit(); rebuild(); refresh(); }),
+    btn(multiMode ? 'Reset yang terpilih' : 'Reset bagian ini', () => { many.forEach(p => { delete c.over.transforms[p]; delete c.over.materials[p]; }); commit(); rebuild(); refresh(); }, 'danger')));
 }
 const PART_EXAMPLE = `// node = sendi yang dipilih
 ctx.cone(node, 0.05, 0.18, '#fef3c7', 0.08, 0.2, 0, 0, 0, -0.4);
@@ -224,7 +173,7 @@ function tabAura(body, c) {
     btn('Hapus aura', () => { ed.set(''); renderLeft(); }, 'danger'), ...ed.nodes, note('Pilih bagian dulu kalau asetnya mau nempel di bagian itu.')));
 }
 function tabBody(body, c) {
-  const apply = (k, v) => { c.body[k] = v; rebuild(); save(); };
+  const apply = (k, v) => { c.body[k] = v; rebuildSoon(); save(); };
   body.append(card('Proporsi', ...[['size', 'Ukuran total'], ['body', 'Badan'], ['head', 'Kepala'], ['neck', 'Leher'], ['legs', 'Kaki'], ['tail', 'Ekor']].map(([k, l]) => slider(l, c.body[k] || 1, 0.4, 2, 0.01, v => apply(k, v), () => { commit(); renderLeft(); }))),
     btn('Reset proporsi', () => { c.body = {}; commit(); rebuild(); refresh(); }, 'danger'),
     el('label', { className: 'row muted' }, 'Kategori', el('select', { className: 'st-select grow', onchange: e => { c.cat = e.target.value; commit(); renderLeft(); } }, CATS.map(([v, l]) => el('option', { value: v, textContent: l, selected: c.cat === v })))),

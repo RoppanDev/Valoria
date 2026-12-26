@@ -1,0 +1,38 @@
+// ================= loop =================
+let last = performance.now(), prevU = 0, prevStep = 0, frameNo = 0, shownT = '', shownHud = '';
+function loop(now) {
+  requestAnimationFrame(loop);
+  const raw = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = playing ? raw * speed : 0;
+  elapsed += dt; t += dt;
+  const c = C();
+  if (spin) yaw += raw * 0.5;
+  poseCreature();
+  cur.updates.forEach(f => { try { f(raw, now / 1000); } catch (e) { } });
+  poseRider(dt);
+  if (playing) {
+    const u = clip === 'attack' ? t % 1 : 0;
+    if (clip === 'attack') { if (prevU > u || (prevU < 0.3 && u >= 0.3)) { if (u >= 0.3) fire('attack'); } if (prevU < 0.5 && u >= 0.5) fire('hit'); }
+    prevU = u;
+    const st = clip === 'walk' || clip === 'run' ? Math.floor(elapsed * (clip === 'run' ? 3.2 : 1.7)) : 0;
+    if (st && st !== prevStep) fire('step');
+    prevStep = st;
+  }
+  stepParticles(dt); LEGACY_FX.updateEffects(dt);
+  if (playing || gizmo.dragging || ++frameNo % 6 === 0) helpers.forEach(h => h.update());
+  const tv = (t % 4).toFixed(2);
+  if (tv !== shownT) { shownT = tv; $('#time').value = tv; $('#tlabel').textContent = `t ${tv}s`; }
+  const err = buildErrors.join(' | ') || (animError && 'Animasi: ' + animError) || (mode !== 'solo' && riderError && 'Karakter: ' + riderError);
+  const hud = err ? '✕ ' + err : `${c.name} › ${clip}${mode === 'solo' ? '' : ' + ' + riderClip()}`;
+  if (hud !== shownHud) $('#hud').textContent = shownHud = hud;
+  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, lookY + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+  camera.lookAt(0, lookY, 0);
+  renderer.render(scene, camera);
+  drawAxes();
+}
+new ResizeObserver(() => { const w = wrap.clientWidth, h = wrap.clientHeight; if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } }).observe(wrap);
+rebuild(); frame(); setTool('select'); refresh();
+requestAnimationFrame(loop);
+
+</script>
+</body></html>

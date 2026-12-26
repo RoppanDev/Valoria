@@ -1,0 +1,97 @@
+// ================= thumbnail 3D =================
+const thumbR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
+thumbR.setSize(144, 144);
+const thumbs = new Map();
+function partThumb(name, node) {
+  const c = C(), key = 'part' + JSON.stringify([c.id, name, node.userData.path, c.model, c.parts, c.over, c.body, c.aura]);
+  if (!thumbs.has(key)) { if (thumbs.size > 200) thumbs.clear(); thumbs.set(key, thumbPart(node)); }
+  return thumbs.get(key);
+}
+function snapshotOf(obj) {
+  const sc = new THREE.Scene(); lights(sc); sc.add(obj);
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), r = Math.max(0.05, box.getSize(new THREE.Vector3()).length() / 2);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+  cam.position.set(c.x + r * 2.3, c.y + r * 1.1, c.z + r * 2.9); cam.lookAt(c);
+  thumbR.render(sc, cam);
+  return thumbR.domElement.toDataURL();
+}
+function thumbCreature(c) {
+  const key = JSON.stringify([c.model, c.parts, c.over, c.body, c.aura]);
+  if (!thumbs.has(key)) { if (thumbs.size > 200) thumbs.clear(); const b = buildCreature(c); thumbs.set(key, snapshotOf(b.holder)); disposeTree(b.holder); }
+  return thumbs.get(key);
+}
+function thumbPart(node) {
+  const copy = node.clone(true), g = new THREE.Group();
+  node.getWorldQuaternion(copy.quaternion); node.getWorldScale(copy.scale); copy.position.set(0, 0, 0);
+  g.add(copy); return snapshotOf(g);
+}
+
+// ================= panel kiri =================
+function shown(n) { for (; n; n = n.parent) if (!n.visible) return false; return true; }
+function cell(on, img, name, pick, del) {
+  return el('div', { className: 'cell' },
+    el('button', { className: 'card' + (on ? ' on' : ''), onclick: pick }, el('img', { src: img, alt: name }), el('span', { textContent: name })),
+    el('button', { className: 'del', textContent: '✕', title: 'Hapus ' + name, onclick: del }));
+}
+const NEW = { tunggangan: ['horse', 'Tunggangan'], hewan: ['sheep', 'Hewan'], monster: ['goblin', 'Monster'] };
+function renderLeft() {
+  const box = $('#left-body'), top = box.scrollTop; box.textContent = '';
+  CATS.forEach(([cat, label]) => {
+    const list = Object.values(S.creatures).filter(c => c.cat === cat);
+    box.append(el('div', { className: 'sec' }, el('span', { className: 'ttl', textContent: label }), btn('+ Buat baru', () => addCreature(NEW[cat][0], cat), 'primary')),
+      list.length ? el('div', { className: 'cards' }, list.map(c => cell(c.id === S.cur, thumbCreature(c), c.name, () => choose(c.id), () => removeCreature(c.id)))) : note('Belum ada. Klik + Buat baru.'));
+  });
+  const parts = Object.entries(cur.model.userData.parts).filter(([, n]) => n && n.isObject3D && shown(n));
+  if (parts.length) box.append(el('div', { className: 'ttl', textContent: 'Aset bagian (3D)' }), el('div', { className: 'cards' }, parts.map(([name, n]) => {
+    const path = n.userData.path, d = cell(picks().includes(path), partThumb(name, n), name, e => select(path, e.shiftKey), () => removePart(path, name));
+    d.dataset.path = path; return d;
+  })));
+  const gone = (S.removed || []).length;
+  if (gone) box.append(btn(`↺ Pulihkan bawaan (${gone})`, () => { S.removed.forEach(id => { S.creatures[id] = builtin(id); }); S.removed = []; commit(); refresh(); }));
+  box.scrollTop = top;
+}
+function addCreature(from, cat) {
+  const src = clone(cat ? builtin(from) : S.creatures[from]);
+  let i = 1; while (S.creatures['makhluk' + i]) i++;
+  src.id = 'makhluk' + i;
+  if (cat) { src.cat = cat; src.name = NEW[cat][1] + ' baru ' + i; if (cat === 'tunggangan') src.ride.can = true; }
+  else src.name += ' (salinan)';
+  S.creatures[src.id] = src; commit(); choose(src.id);
+}
+// dialog hapus: Enter = hapus, Esc = batal
+function ask(text, yes) {
+  if ($('#ask')) return;
+  const close = () => { $('#ask').remove(); removeEventListener('keydown', key, true); };
+  const ok = () => { close(); yes(); };
+  const no = btn('Batal (Esc)', close), go = btn('Hapus (Enter)', ok, 'red');
+  const key = e => { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter') { e.preventDefault(); document.activeElement === no ? close() : ok(); } };
+  document.body.append(el('div', { id: 'ask', onclick: e => { if (e.target.id === 'ask') close(); } }, el('div', { className: 'col', role: 'dialog' }, el('b', { textContent: text }), note('Bisa dibatalkan dengan Ctrl+Z.'), el('div', { className: 'row' }, el('span', { className: 'grow' }), no, go))));
+  addEventListener('keydown', key, true); go.focus();
+}
+function removeCreature(id) {
+  if (Object.keys(S.creatures).length < 2) return toast('Minimal harus ada 1 aset');
+  ask(`Hapus ${S.creatures[id].name}?`, () => {
+    delete S.creatures[id];
+    if (BUILTIN_IDS.includes(id)) S.removed = [...(S.removed || []), id];
+    const next = S.cur === id ? Object.keys(S.creatures)[0] : S.cur;
+    commit(); choose(next);
+  });
+}
+function removePart(path, name) {
+  ask(`Hapus bagian ${name || 'terpilih'}?`, () => { const o = C().over; o.hidden = [...(o.hidden || []), path]; selected = ''; commit(); rebuild(); refresh(); });
+}
+function removeSelected() {
+  const list = picks();
+  if (list.length > 1) return ask(`Hapus ${list.length} bagian terpilih?`, () => { const o = C().over; o.hidden = [...(o.hidden || []), ...list]; selected = ''; commit(); rebuild(); refresh(); });
+  if (!selected) return removeCreature(S.cur);
+  const hit = Object.entries(cur.model.userData.parts).find(([, n]) => n && n.userData && n.userData.path === selected);
+  removePart(selected, hit && hit[0]);
+}
+function choose(id) {
+  S.cur = id; selected = ''; clip = 'idle'; t = 0;
+  if (mode === 'ride' && !C().ride.can) mode = 'solo';
+  particles.splice(0).forEach(drop);
+  rebuild(); frame(); save(); refresh();
+}
+

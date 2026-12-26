@@ -9,9 +9,12 @@
     "006_script.txt",
     "007_util.txt",
     "008_scene.txt",
-    "009_animasi.txt",
-    "010_penunggang_dari_studio_karakter.txt",
-    "011_thumbnail_3d.txt",
-    "012_ekspor_impor.txt"
+    "009_bangun_makhluk.txt",
+    "010_efek.txt",
+    "011_kamera_kontrol.txt",
+    "012_thumbnail_3d.txt",
+    "013_bangun_ulang.txt",
+    "014_ekspor_impor.txt",
+    "015_loop.txt"
   ]
 }

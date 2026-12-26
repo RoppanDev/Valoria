@@ -1,0 +1,105 @@
+// ================= bangun makhluk =================
+function buildCreature(c, errors = []) {
+  const holder = new THREE.Group(), anims = [];
+  let model;
+  const tryRun = (label, fn) => { try { fn(); } catch (e) { errors.push(label + ': ' + e.message); } };
+  const fromLegacy = code => {
+    const names = [...code.matchAll(/function\s+([\w$]+)\s*\(/g)].map(m => m[1]);
+    const name = names.find(n => n.startsWith('create')) || names[0];
+    if (!name) throw new Error('butuh deklarasi function createX()');
+    const g = new Function('THREE', code + '\nreturn ' + name + ';')(THREE)();
+    if (!g || !g.isObject3D) throw new Error('fungsi harus mengembalikan THREE.Group');
+    return g;
+  };
+  const fromCtx = code => {
+    const g = new THREE.Group(); g.userData.parts = {};
+    new Function('THREE', 'model', 'ctx', code)(THREE, g, makeCtx(g, anims, matCache()));
+    return g;
+  };
+  try { model = c.legacy ? fromLegacy(c.model) : fromCtx(c.model); }
+  catch (e) {
+    errors.push('Model: ' + e.message);
+    const b = builtin(c.id) || builtin('sheep');
+    model = b.legacy ? fromLegacy(b.model) : fromCtx(b.model);
+  }
+  model.userData.parts = model.userData.parts || {};
+  holder.add(model);
+  const P = model.userData.parts, ctx = makeCtx(model, anims, matCache());
+  Object.entries(c.parts).forEach(([name, code]) => tryRun('Bagian ' + name, () => new Function('THREE', 'node', 'model', 'ctx', code)(THREE, P[name] || model, model, ctx)));
+  // proporsi
+  const B = c.body;
+  holder.scale.setScalar(B.size || 1);
+  Object.entries(P).forEach(([name, node]) => {
+    if (!node || !node.isObject3D) return;
+    const k = /^(body|torso)$/.test(name) ? B.body : /^head$/.test(name) ? B.head : /^neck$/.test(name) ? B.neck : /^tail$/.test(name) ? B.tail : /^leg/.test(name) ? B.legs : 0;
+    if (k) node.scale.multiplyScalar(k);
+  });
+  // override dari inspector (berdasarkan urutan anak)
+  const at = path => path === '' ? model : path.split('.').reduce((n, i) => n && n.children[i], model);
+  model.traverse(n => { n.userData.path = n === model ? '' : (n.parent.userData.path ? n.parent.userData.path + '.' : '') + n.parent.children.indexOf(n); });
+  Object.entries(c.over.transforms).forEach(([path, t]) => {
+    const n = at(path); if (!n) return;
+    if (t.pos) n.position.fromArray(t.pos);
+    if (t.rot) n.rotation.set(t.rot[0], t.rot[1], t.rot[2]);
+    if (t.scale) n.scale.fromArray(t.scale);
+    if (typeof t.visible === 'boolean') n.visible = t.visible;
+  });
+  Object.entries(c.over.materials).forEach(([path, o]) => {
+    const n = at(path); if (!n) return;
+    n.traverse(m => {
+      if (!m.isMesh || !m.material || !m.material.color || m.name === 'fx') return;
+      m.material = m.material.clone();
+      if (o.color) m.material.color.set(o.color);
+      if (o.emissive && m.material.emissive) m.material.emissive.set(o.emissive);
+      ['emissiveIntensity', 'roughness', 'metalness'].forEach(k => { if (k in o && k in m.material) m.material[k] = o[k]; });
+      if ('opacity' in o) { m.material.opacity = o.opacity; m.material.transparent = o.opacity < 1; }
+      if ('wireframe' in o) m.material.wireframe = o.wireframe;
+    });
+  });
+  (c.over.hidden || []).forEach(path => { const n = at(path); if (n) n.visible = false; });
+  if (c.aura.trim()) tryRun('Aura', () => new Function('THREE', 'model', 'ctx', c.aura)(THREE, model, ctx));
+  const rest = [];
+  model.traverse(n => { if (n !== model && n.name !== 'fx') rest.push([n, n.position.clone(), n.rotation.clone(), n.scale.clone()]); });
+  return { holder, model, rest, updates: anims, at };
+}
+function disposeTree(o) { o.traverse(n => { if (n.geometry) n.geometry.dispose(); if (n.material) [].concat(n.material).forEach(m => m.dispose()); }); }
+
+// ================= animasi =================
+const clipNames = c => c.legacy ? LEGACY_CLIPS : [...BASE_CLIPS, ...Object.keys(c.anims).filter(n => !BASE_CLIPS.includes(n))];
+const fnCache = new Map();
+const compile = (args, code) => {
+  const k = args.join() + '\0' + code;
+  if (!fnCache.has(k)) { if (fnCache.size > 150) fnCache.clear(); fnCache.set(k, new Function(...args, code)); }
+  return fnCache.get(k);
+};
+let cur = null, clip = 'idle', t = 0, elapsed = 0, playing = true, speed = 1, animError = '';
+const legacyState = {};
+let legacyFn = null, legacyKey = '';
+function legacyAnim(c) {
+  if (legacyKey === c.anim) return legacyFn;
+  legacyKey = c.anim; legacyFn = null;
+  if (!c.anim.trim()) return null;
+  const names = [...c.anim.matchAll(/function\s+([\w$]+)\s*\(/g)].map(m => m[1]);
+  const name = names.find(n => n.startsWith('update') && n !== 'updateEffects') || names[names.length - 1];
+  const code = c.anim.replace(/(?:const|let|var)\s+effects\s*=\s*\[\s*\]\s*;?/, 'const effects = __fx;');
+  legacyFn = new Function('THREE', 'scene', '__fx', 'currentType', 'spawnAttackEffect', 'spawnHitEffect', 'spawnGoblinSlashEffect', 'updateEffects', code + '\nreturn ' + name + ';')
+    (THREE, scene, LEGACY_FX.effects, c.id, LEGACY_FX.spawnAttackEffect, LEGACY_FX.spawnHitEffect, LEGACY_FX.spawnGoblinSlashEffect, LEGACY_FX.updateEffects);
+  return legacyFn;
+}
+function poseCreature() {
+  const c = C(), m = cur.model;
+  if (gizmo.dragging) return;
+  m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
+  cur.rest.forEach(([n, p, r, s]) => { n.position.copy(p); n.rotation.copy(r); n.scale.copy(s); });
+  // saat mengedit dengan gizmo, tampilkan pose diam
+  if (tool !== 'select') return;
+  try {
+    if (c.legacy) { const fn = legacyAnim(c); if (fn) fn(m, clip, t, elapsed, legacyState); }
+    else {
+      const code = c.anims[clip];
+      if (code) compile(['p', 'model', 'animTime', 'elapsed', 'state', 'ctx'], 'const t = animTime;\n' + code)(m.userData.parts, m, t, elapsed, legacyState, {});
+    }
+    animError = '';
+  } catch (e) { animError = e.message; }
+}
+

@@ -516,5 +516,3 @@
     .btn-add-asset:hover { color: #04121f; background: #38bdf8; border-color: #38bdf8; }
     .btn-add-asset:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
   </style>
-</head>
-

@@ -1,42 +1,3 @@
-// ================= animasi =================
-const clipNames = c => c.legacy ? LEGACY_CLIPS : [...BASE_CLIPS, ...Object.keys(c.anims).filter(n => !BASE_CLIPS.includes(n))];
-const fnCache = new Map();
-const compile = (args, code) => {
-  const k = args.join() + '\0' + code;
-  if (!fnCache.has(k)) { if (fnCache.size > 150) fnCache.clear(); fnCache.set(k, new Function(...args, code)); }
-  return fnCache.get(k);
-};
-let cur = null, clip = 'idle', t = 0, elapsed = 0, playing = true, speed = 1, animError = '';
-const legacyState = {};
-let legacyFn = null, legacyKey = '';
-function legacyAnim(c) {
-  if (legacyKey === c.anim) return legacyFn;
-  legacyKey = c.anim; legacyFn = null;
-  if (!c.anim.trim()) return null;
-  const names = [...c.anim.matchAll(/function\s+([\w$]+)\s*\(/g)].map(m => m[1]);
-  const name = names.find(n => n.startsWith('update') && n !== 'updateEffects') || names[names.length - 1];
-  const code = c.anim.replace(/(?:const|let|var)\s+effects\s*=\s*\[\s*\]\s*;?/, 'const effects = __fx;');
-  legacyFn = new Function('THREE', 'scene', '__fx', 'currentType', 'spawnAttackEffect', 'spawnHitEffect', 'spawnGoblinSlashEffect', 'updateEffects', code + '\nreturn ' + name + ';')
-    (THREE, scene, LEGACY_FX.effects, c.id, LEGACY_FX.spawnAttackEffect, LEGACY_FX.spawnHitEffect, LEGACY_FX.spawnGoblinSlashEffect, LEGACY_FX.updateEffects);
-  return legacyFn;
-}
-function poseCreature() {
-  const c = C(), m = cur.model;
-  if (gizmo.dragging) return;
-  m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1);
-  cur.rest.forEach(([n, p, r, s]) => { n.position.copy(p); n.rotation.copy(r); n.scale.copy(s); });
-  // saat mengedit dengan gizmo, tampilkan pose diam
-  if (tool !== 'select') return;
-  try {
-    if (c.legacy) { const fn = legacyAnim(c); if (fn) fn(m, clip, t, elapsed, legacyState); }
-    else {
-      const code = c.anims[clip];
-      if (code) compile(['p', 'model', 'animTime', 'elapsed', 'state', 'ctx'], 'const t = animTime;\n' + code)(m.userData.parts, m, t, elapsed, legacyState, {});
-    }
-    animError = '';
-  } catch (e) { animError = e.message; }
-}
-
 // ================= efek =================
 const particles = [], unit = new THREE.OctahedronGeometry(1);
 let ac;
@@ -84,5 +45,71 @@ function stepParticles(dt) {
     if (q.d) { q.m.position.addScaledVector(q.d, dt); q.d.y -= q.gravity * dt; q.m.scale.setScalar(q.size * (1 - k)); q.m.material.opacity = 1 - k; }
     else if (q.update) try { q.update(dt, k, q.m); } catch (e) { q.update = null; }
   }
+}
+
+// ================= penunggang (dari Studio Karakter) =================
+let charPkg, rider = null, riderError = '';
+const JOINTS = ['torso', 'head', 'armR', 'armL', 'forearmR', 'forearmL', 'legR', 'legL', 'shinR', 'shinL', 'weaponPivot'];
+function loadRider(pkg) {
+  if (!pkg || pkg.valoria !== 1 || !pkg.core || !pkg.build) throw new Error('Bukan file karakter Valoria (.json dari Studio Karakter)');
+  const BP = new Function(pkg.core + '\nreturn BP;')();
+  const make = new Function('return ' + pkg.build)();
+  const model = make(BP, pkg.loadout, pkg.body, pkg.transforms);
+  const holder = new THREE.Group(); holder.add(model);
+  const P = model.userData.parts;
+  const rest = JOINTS.map(n => P[n]).filter(Boolean).map(n => [n, n.position.clone(), n.rotation.clone()]);
+  if (rider) { scene.remove(rider.holder); }
+  rider = { holder, model, rest, time: 0, height: (pkg.body && pkg.body.height) || 1, legs: (pkg.body && pkg.body.legLength) || 1 };
+  charPkg = pkg;
+}
+try {
+  const saved = localStorage.getItem(CHAR_KEY);
+  loadRider(JSON.parse(saved || $('#charpkg').textContent));
+} catch (e) {
+  console.warn(e);
+  try { loadRider(JSON.parse($('#charpkg').textContent)); } catch (e2) { riderError = e2.message; }
+}
+let mode = 'solo', action = 'pet';
+const riderClip = () => mode === 'ride' ? (clip === 'run' ? 'ride_run' : clip === 'walk' ? 'ride_walk' : 'ride_idle') : action;
+function poseRider(dt) {
+  if (!rider) return;
+  if (mode === 'solo') { if (rider.holder.parent) rider.holder.parent.remove(rider.holder); return; }
+  const c = C(), P = rider.model.userData.parts, m = rider.model;
+  m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
+  rider.rest.forEach(([n, p, r]) => { n.position.copy(p); n.rotation.copy(r); });
+  try {
+    compile(['p', 'model', 'animTime', 'elapsed', 'state', 'ctx'], S.rider[riderClip()])(P, m, t, elapsed, {}, {});
+    riderError = '';
+  } catch (e) { riderError = e.message; }
+  rider.time += dt;
+  (m.userData.onUpdate || []).forEach(fn => { try { fn({ dt, time: rider.time, anim: riderClip() }); } catch (e) { riderError = e.message; } });
+  if (rider.holder.parent !== scene) scene.add(rider.holder);
+  if (mode === 'ride') {
+    // penunggang tidak dijadikan anak hewan (supaya tidak ikut terpilih / terskala), cukup mengikuti sendinya
+    const seat = cur.model.userData.parts.body || cur.model.userData.parts.torso || cur.model;
+    cur.holder.updateMatrixWorld(true);
+    const pos = new THREE.Vector3(c.ride.x, c.ride.y, c.ride.z);
+    seat.localToWorld(pos);
+    seat.getWorldQuaternion(rider.holder.quaternion);
+    pos.add(new THREE.Vector3(0, 0.09 - 0.89 * rider.legs * rider.height, 0).applyQuaternion(rider.holder.quaternion));
+    rider.holder.position.copy(pos); rider.holder.scale.set(1, 1, 1);
+  } else {
+    const box = new THREE.Box3().setFromObject(cur.holder), h = cur.model.userData.parts.head;
+    const z = h ? h.getWorldPosition(new THREE.Vector3()).z : box.max.z * 0.6;
+    rider.holder.position.set(Math.min(1.1, box.max.x) + 0.42, 0, z);
+    rider.holder.rotation.set(0, -Math.PI / 2, 0); rider.holder.scale.set(1, 1, 1);
+  }
+}
+function setMode(m) {
+  if (m !== 'solo' && !rider) return toast('Karakter belum termuat');
+  if (m === 'ride' && !C().ride.can) return toast(C().name + ' belum diatur sebagai tunggangan (tab Tunggang)');
+  mode = m; t = 0;
+  if (m === 'near') interact(action); else { clip = 'idle'; }
+  frame(); refresh();
+}
+function interact(a) {
+  action = a; mode = 'near'; t = 0; playing = true;
+  clip = clipNames(C()).includes(a === 'feed' ? 'eat' : 'happy') ? (a === 'feed' ? 'eat' : 'happy') : 'idle';
+  fire('interact'); refresh();
 }
 

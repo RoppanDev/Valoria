@@ -1,3 +1,42 @@
+<style>
+/* Preset tombol & panel ala Valoria Map Studio (hanya tampilan) */
+:root{--bg-app:#121419;--bg-panel:#1a1d23;--bg-panel-2:#20242b;--bg-elev:#262a33;--bg-hover:#313640;--border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.14);--text-dim:#a3a9b5;--accent:#ff4d6a;--accent-soft:rgba(255,77,106,.16)}
+[class*="bg-[#0b101b]"],[class*="bg-[#080c14]"]{background-color:var(--bg-panel)!important}
+.st-btn{background:#24282f;border:1px solid transparent;border-radius:6px;color:#d5d9e0;font-weight:600;box-shadow:none}
+.st-btn:hover{background:var(--bg-hover);color:#fff;border-color:var(--border-strong)}
+.st-btn:focus-visible,.rail-btn:focus-visible,.asset-card:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.st-btn.ghost{background:transparent}.st-btn.ghost:hover{background:var(--bg-hover)}
+.st-btn.active,.st-btn.ghost.active,.mode-btn.active{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important;box-shadow:none}
+.st-btn.primary{background:#14384a;border-color:#2b7fa8;color:#7dd3fc}.st-btn.primary:hover{background:#1a4a62;color:#fff}
+.st-btn.amber{background:#3a2f18;border-color:#8a6a1f;color:#fcd34d}
+.st-btn.danger{background:#3a1d25;border-color:#8a3446;color:#fda4af}.st-btn.danger:hover{background:var(--accent);color:#fff}
+.st-btn.emerald,#btn-export-html{background:#0f9d6c;border-color:#0f9d6c;color:#fff}
+#btn-save-json{background:var(--accent);border-color:var(--accent);color:#fff}
+.st-btn.emerald:hover,#btn-export-html:hover,#btn-save-json:hover{filter:brightness(1.12)}
+#top-header .st-btn:not(.emerald):not(.amber):not(.active):not(#btn-export-html){background:transparent}
+#top-header .st-btn:not(.emerald):not(.amber):not(.active):not(#btn-export-html):hover{background:var(--bg-hover)}
+#top-header label[title^="Buka"]{background:#14384a!important;border-color:#2b7fa8;color:#7dd3fc}
+.mode-btn{background:transparent!important}
+.rail-btn{border-radius:8px;border-color:transparent;background:transparent;box-shadow:none}
+.rail-btn:hover{background:var(--bg-hover)}
+.rail-btn.active{background:var(--accent)!important;border-color:var(--accent)!important;color:#fff!important}
+.glass-bar{background:rgba(30,33,40,.92)!important;border:1px solid var(--border)!important;border-radius:8px!important;backdrop-filter:blur(6px)}
+#insp-tabs{border-bottom:1px solid var(--border)}
+#insp-tabs .itab-btn{background:transparent!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0;color:var(--text-dim)!important}
+#insp-tabs .itab-btn.active{border-bottom-color:var(--accent)!important;color:#fff!important}
+.btn-add-asset{border-radius:6px;background:#14384a;border-color:#2b7fa8;color:#7dd3fc}
+.btn-add-asset:hover{background:#38bdf8;color:#04121f}
+.asset-card{background:var(--bg-panel-2);border-color:var(--border);border-radius:8px;box-shadow:none}
+.asset-card:hover{border-color:var(--border-strong)}
+.asset-card.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.asset-card .thumb-box{background:radial-gradient(circle at 50% 35%,#353a46,#1b1e25)}
+.st-select,.st-card{border-radius:6px}
+.st-range::-webkit-slider-thumb{background:var(--accent)}.st-range::-moz-range-thumb{background:var(--accent)}
+input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+.outliner-row.active{background:var(--accent-soft);border-color:var(--accent)}
+</style>
+</head>
+
 <body>
   <!-- =====================================================================
        APP SHELL (4 ZONA ALA VALORIA MAP STUDIO)

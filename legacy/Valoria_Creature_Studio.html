@@ -814,34 +814,57 @@ textarea.st-code{width:100%;resize:vertical}
 #vtools{position:absolute;right:10px;top:10px;display:flex;gap:3px;z-index:3}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0f766e;color:#fff;padding:7px 14px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
 @media(max-width:900px){#app-shell{--left-w:170px;--right-w:260px}.cards{grid-template-columns:1fr}}
+
+:root{--bg-app:#121419;--bg-panel:#1a1d23;--bg-panel-2:#22262e;--bg-elev:#282c35;--bg-hover:#323743;--accent:#ff4d6a;--accent-soft:rgba(255,77,106,.16);--left-w:292px}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#top-header{overflow:visible;position:relative;z-index:20}
+#top-header h1{color:var(--text-main);line-height:1.1}h1 small{display:block;font-size:9px;font-weight:500;color:var(--text-dim)}
+.logo{width:26px;height:26px;border-radius:6px;background:#ff6a3d;color:#fff;font-weight:800;display:grid;place-items:center}
+.menu{position:relative}.menu summary{list-style:none;cursor:pointer;padding:6px 8px;font-weight:600}
+.menu div{position:absolute;top:100%;left:0;min-width:170px;display:flex;flex-direction:column;background:var(--bg-elev);border:1px solid var(--border-strong);border-radius:8px;padding:4px}
+.menu div button{background:none;border:0;color:var(--text-main);text-align:left;padding:7px 9px;border-radius:5px;cursor:pointer}.menu div button:hover{background:var(--accent);color:#fff}
+.seg{flex-wrap:nowrap;background:var(--bg-app);border:1px solid var(--border);border-radius:8px;padding:2px}
+.st-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.st-btn.green{background:#0f9d6c;color:#fff}.st-btn.red{background:var(--accent);color:#fff}.st-btn.primary{background:#14384a;border-color:#2b7fa8;color:#7dd3fc}
+#tool-rail svg{width:18px;height:18px}#tool-rail button{width:100%;flex:none}#tool-rail hr{width:100%;border:0;border-top:1px solid var(--border)}
+.x{background:none;border:0;color:var(--text-dim);cursor:pointer;font-size:13px}.x:hover{color:var(--accent)}
+.dhead{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-weight:800;text-transform:uppercase;border-bottom:1px solid var(--border)}
+#right-drawer,#bottom-drawer{position:relative}#right-drawer>.x,#bottom-drawer>.x{position:absolute;right:6px;top:5px;z-index:2}#bottom-drawer{padding-right:30px}#insp-head{padding-right:30px}
+body.no-left #left-drawer,body.no-right #right-drawer,body.no-bottom #bottom-drawer{display:none}
+.ttl{color:var(--text-dim)}.sec{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.cell{position:relative;min-width:0}.cell .card{width:100%}
+.del{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:6px;border:0;background:rgba(10,12,16,.8);color:#cbd5e1;cursor:pointer}.del:hover{background:var(--accent);color:#fff}
+#vtools{left:10px;right:auto}#hud{top:auto;bottom:10px}
+#nav{position:absolute;right:10px;top:10px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:4px}#nav div{display:flex;gap:2px}
+#axes{width:84px;height:84px;border-radius:50%;background:rgba(20,22,28,.55);stroke:none}#axes{cursor:grab;touch-action:none}#axes g{cursor:pointer}#viewport-wrap canvas{touch-action:none}
+#ask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:90}#ask>div{background:var(--bg-panel-2);border:1px solid var(--border-strong);border-radius:12px;padding:18px;width:min(320px,90vw)}
+#marquee{position:fixed;border:1px dashed var(--accent);background:var(--accent-soft);pointer-events:none;z-index:60}
 </style></head>
 <body>
 <div id="app-shell">
   <header id="top-header">
-    <h1>VALORIA CREATURE STUDIO</h1>
+    <div class="logo">V</div><h1>VALORIA STUDIO<small>Creature &amp; mount editor</small></h1>
     <input id="cname" class="st-select" style="width:150px" aria-label="Nama makhluk">
-    <span id="save-state" class="muted">● Tersimpan</span><span class="grow"></span>
-    <button class="st-btn xs" id="b-undo">↶ Undo</button><button class="st-btn xs" id="b-redo">↷ Redo</button>
-    <button class="st-btn xs" id="b-import">Import .json</button><button class="st-btn xs" id="b-export">Export .json</button>
-    <button class="st-btn xs primary" id="b-js">Export JS game</button>
+    <details class="menu"><summary>File</summary><div><button id="b-import">Import .json</button><button id="b-export">Export .json</button></div></details>
+    <details class="menu"><summary>Edit</summary><div><button id="b-undo">Undo (Ctrl+Z)</button><button id="b-redo">Redo (Ctrl+Y)</button><button id="b-dup">Duplikat (Shift+D)</button><button id="b-del2">Hapus (Delete)</button></div></details>
+    <span class="grow"></span><div class="wrap seg" id="modes"></div><span class="grow"></span>
+    <span id="save-state" class="muted">● Tersimpan</span>
+    <button class="st-btn xs" id="b-panels">◫ Panel</button><button class="st-btn xs green" id="b-js">⬇ JS Game</button><button class="st-btn xs red" id="b-export2">Export ⤓</button>
   </header>
-  <nav id="tool-rail">
-    <button class="st-btn" data-tool="select" title="Pilih (Q)">⬚</button><button class="st-btn" data-tool="translate" title="Geser (W)">✥</button>
-    <button class="st-btn" data-tool="rotate" title="Putar (E)">⟳</button><button class="st-btn" data-tool="scale" title="Skala (R)">⤢</button>
-    <button class="st-btn" id="b-grid" title="Grid">▦</button><button class="st-btn" id="b-spin" title="Auto putar">↻</button>
-  </nav>
-  <aside id="left-drawer"><div id="left-body" class="col"></div></aside>
+<nav id="tool-rail"><button class="st-btn" data-tool="select" title="Pilih (Q)" aria-label="Pilih (Q)"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></button><button class="st-btn" data-tool="box" title="Pilih area (B atau Ctrl+drag)" aria-label="Pilih area"><svg viewBox="0 0 24 24"><path stroke-dasharray="4 3" d="M4 4h16v16H4z"/></svg></button><button class="st-btn" data-tool="translate" title="Geser (G / W)" aria-label="Geser (G / W)"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg></button><button class="st-btn" data-tool="rotate" title="Putar (R / E)" aria-label="Putar (R / E)"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 3v5h-5"/></svg></button><button class="st-btn" data-tool="scale" title="Skala (S)" aria-label="Skala (S)"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M14 4h6v6M10 20H4v-6"/></svg></button><hr><button class="st-btn" id="b-grid" title="Grid" aria-label="Grid"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button><button class="st-btn" id="b-spin" title="Auto putar" aria-label="Auto putar"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg></button><button class="st-btn" id="b-del" title="Hapus (Delete)" aria-label="Hapus (Delete)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button><span class="grow"></span><button class="st-btn" data-panel="left" title="Panel kiri" aria-label="Panel kiri"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM9 3v18"/></svg></button><button class="st-btn" data-panel="bottom" title="Panel bawah" aria-label="Panel bawah"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 15h18"/></svg></button><button class="st-btn" data-panel="right" title="Panel kanan" aria-label="Panel kanan"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM15 3v18"/></svg></button></nav>
+  <aside id="left-drawer"><div class="dhead">● Asset Library 3D<button class="x" data-panel="left" aria-label="Tutup panel kiri">✕</button></div><div id="left-body" class="col"></div></aside>
   <main id="viewport-wrap"><div id="hud"></div>
-    <div id="vtools"><button class="st-btn xs" data-cam="front">Depan</button><button class="st-btn xs" data-cam="side">Samping</button><button class="st-btn xs" data-cam="back">Belakang</button><button class="st-btn xs" data-cam="iso">3/4</button></div>
+    <div id="vtools"><button class="st-btn xs" id="b-space">Global</button><button class="st-btn xs" id="b-snap">🧲 Snap</button></div>
+    <div id="nav"><svg id="axes" viewBox="-42 -42 84 84"></svg><div><button class="st-btn xs" data-cam="front">FRT</button><button class="st-btn xs" data-cam="side">SIDE</button><button class="st-btn xs" data-cam="back">BACK</button><button class="st-btn xs" data-cam="top">TOP</button><button class="st-btn xs" data-cam="iso">ISO</button></div></div>
   </main>
   <section id="bottom-drawer">
-    <div class="wrap" id="modes"></div>
+    <button class="x" data-panel="bottom" aria-label="Tutup panel bawah">✕</button>
     <div class="wrap" id="clips"></div>
     <div class="row"><button class="st-btn xs primary" id="b-play">⏸ Jeda</button><button class="st-btn xs" id="b-stop">■ Stop</button>
       <input type="range" id="time" class="grow" min="0" max="4" step="0.01" value="0" aria-label="Timeline"><span class="mono" id="tlabel">t 0.00s</span>
       <span class="muted">Speed</span><input type="range" id="speed" min="0.1" max="2" step="0.1" value="1" aria-label="Kecepatan" style="width:80px"></div>
   </section>
-  <aside id="right-drawer"><div id="insp-head"></div><div id="insp-tabs"></div><div id="insp-body" class="col"></div></aside>
+  <aside id="right-drawer"><button class="x" data-panel="right" aria-label="Tutup panel kanan">✕</button><div id="insp-head"></div><div id="insp-tabs"></div><div id="insp-body" class="col"></div></aside>
 </div>
 <div id="toast"></div>
 <input type="file" id="f-import" accept=".json" hidden><input type="file" id="f-char" accept=".json" hidden>
@@ -2413,7 +2436,7 @@ const KEY = 'valoria_creature_studio_v1', OLD_KEY = 'valoria_monster_studio_v1',
 const BASE_CLIPS = ['idle', 'walk', 'run', 'attack', 'hit', 'death', 'eat', 'happy'];
 const LEGACY_CLIPS = ['idle', 'walk', 'attack', 'hit', 'death'];
 const EVENTS = ['attack', 'hit', 'step', 'hurt', 'interact'];
-const CATS = [['tunggangan', 'Tunggangan'], ['hewan', 'Hewan'], ['monster', 'Monster']];
+const CATS = [['tunggangan', 'Bisa Ditunggangi'], ['hewan', 'Hewan'], ['monster', 'Monster']];
 const blank = o => Object.assign({ parts: {}, over: { transforms: {}, materials: {} }, body: {}, vfx: {}, sfx: {}, aura: '', ride: { can: false, x: 0, y: 0.3, z: 0 }, zoom: 4.5, lookY: 1 }, o);
 function builtin(id) {
   if (ANIMALS[id]) return blank(Object.assign({ id, legacy: false }, clone(ANIMALS[id])));
@@ -2444,9 +2467,9 @@ function migrateOld(s) {
 function normalize(s) {
   if (!s || s.v !== 1 || !s.creatures || !Object.keys(s.creatures).length) throw new Error('Format bukan Creature Studio');
   Object.entries(s.creatures).forEach(([id, c]) => { s.creatures[id] = blank(c); });
-  BUILTIN_IDS.forEach(id => { if (!s.creatures[id]) s.creatures[id] = builtin(id); });
+  BUILTIN_IDS.forEach(id => { if (!s.creatures[id] && !(s.removed || []).includes(id)) s.creatures[id] = builtin(id); });
   s.rider = Object.assign(clone(RIDER_CLIPS), s.rider);
-  if (!s.creatures[s.cur]) s.cur = 'horse';
+  if (!s.creatures[s.cur]) s.cur = Object.keys(s.creatures)[0];
   return s;
 }
 let S;
@@ -2473,6 +2496,8 @@ function commit() {
 function travel(from, to) {
   if (from === hist) { if (hist.length < 2) return; redo.push(hist.pop()); S = JSON.parse(hist[hist.length - 1]); }
   else { if (!redo.length) return; const s = redo.pop(); hist.push(s); S = JSON.parse(s); }
+  if (mode === 'ride' && !C().ride.can) mode = 'solo';
+  particles.splice(0).forEach(drop);
   save(); rebuild(); refresh();
 }
 addEventListener('beforeunload', () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } });
@@ -2480,7 +2505,7 @@ addEventListener('beforeunload', () => { try { localStorage.setItem(KEY, JSON.st
 // ================= scene =================
 const wrap = $('#viewport-wrap');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setPixelRatio(Math.min(1.5, devicePixelRatio));
 renderer.shadowMap.enabled = true;
 wrap.prepend(renderer.domElement);
 const scene = new THREE.Scene();
@@ -2497,7 +2522,11 @@ const grid = new THREE.GridHelper(10, 20, 0x2a4564, 0x172436); scene.add(grid);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(4.5, 48), new THREE.ShadowMaterial({ opacity: 0.3 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 const gizmo = new THREE.TransformControls(camera, renderer.domElement); gizmo.setSize(0.75); scene.add(gizmo);
-let helper = null;
+let helpers = [], multi = [], group = null;
+const pivot = new THREE.Object3D(); scene.add(pivot);
+const picks = () => !selected ? [] : (multi.includes(selected) ? multi.filter(p => cur.at(p)) : [selected]);
+// buang anak kalau induknya juga terpilih, supaya tidak tergeser dua kali
+const tops = () => picks().filter((p, _, all) => !all.some(q => p.startsWith(q + '.')));
 
 // ================= ctx pembuat model =================
 const matCache = () => new Map();
@@ -2612,6 +2641,7 @@ function buildCreature(c, errors = []) {
       if ('wireframe' in o) m.material.wireframe = o.wireframe;
     });
   });
+  (c.over.hidden || []).forEach(path => { const n = at(path); if (n) n.visible = false; });
   if (c.aura.trim()) tryRun('Aura', () => new Function('THREE', 'model', 'ctx', c.aura)(THREE, model, ctx));
   const rest = [];
   model.traverse(n => { if (n !== model && n.name !== 'fx') rest.push([n, n.position.clone(), n.rotation.clone(), n.scale.clone()]); });
@@ -2782,37 +2812,98 @@ function frame() {
 }
 const ray = new THREE.Raycaster();
 let drag = null;
-renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }; });
+let box = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.button === 0 && !gizmo.axis && (tool === 'box' || e.ctrlKey || e.metaKey)) {
+    box = { x: e.clientX, y: e.clientY, div: el('div', { id: 'marquee' }) }; document.body.append(box.div); return;
+  }
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pick: e.button === 0 && !gizmo.axis };
+});
+function boxRect(e) { return { l: Math.min(box.x, e.clientX), t: Math.min(box.y, e.clientY), r: Math.max(box.x, e.clientX), b: Math.max(box.y, e.clientY) }; }
+addEventListener('pointermove', e => {
+  if (!box) return;
+  const a = boxRect(e); Object.assign(box.div.style, { left: a.l + 'px', top: a.t + 'px', width: a.r - a.l + 'px', height: a.b - a.t + 'px' });
+});
+addEventListener('pointercancel', () => { if (box) { box.div.remove(); box = null; } drag = null; });
+addEventListener('pointerup', e => {
+  if (!box) return;
+  const a = boxRect(e), r = renderer.domElement.getBoundingClientRect(), add = e.shiftKey, found = [], v = new THREE.Vector3();
+  box.div.remove(); box = null;
+  if (a.r - a.l < 4 && a.b - a.t < 4) return clickPick(e.clientX, e.clientY, add);
+  cur.model.updateMatrixWorld(true); camera.updateMatrixWorld();
+  eachMesh(m => {
+    new THREE.Box3().setFromObject(m).getCenter(v).project(camera);
+    const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height;
+    if (v.z < 1 && x >= a.l && x <= a.r && y >= a.t && y <= a.b) found.push(m.userData.path);
+  });
+  selectMany(add ? [...picks(), ...found] : found);
+});
+function eachMesh(fn) { cur.model.traverse(m => { if (m.isMesh && m.name !== 'fx' && m.userData.path && shown(m)) fn(m); }); }
+function clickPick(x, y, add) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1), camera);
+  const hit = ray.intersectObject(cur.model, true).find(h => h.object.isMesh && h.object.name !== 'fx' && h.object.userData.path !== undefined && shown(h.object));
+  if (hit) select(hit.object.userData.path, add);
+  else if (!add && picks().length) selectMany([]);
+}
 addEventListener('pointermove', e => {
   if (!drag || gizmo.dragging) return;
-  yaw -= (e.clientX - drag.x) * 0.008; pitch = Math.max(-0.15, Math.min(1.35, pitch + (e.clientY - drag.y) * 0.006));
+  yaw -= (e.clientX - drag.x) * 0.008; pitch = Math.max(-1.55, Math.min(1.55, pitch + (e.clientY - drag.y) * 0.006));
   drag.x = e.clientX; drag.y = e.clientY;
 });
 addEventListener('pointerup', e => {
   const d = drag; drag = null;
-  if (!d || gizmo.dragging || e.target !== renderer.domElement || Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) return;
-  const r = renderer.domElement.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
-  const hit = ray.intersectObject(cur.model, true).find(h => h.object.isMesh && h.object.name !== 'fx' && h.object.userData.path !== undefined);
-  if (hit) select(hit.object.userData.path);
+  if (!d || !d.pick || gizmo.dragging || e.target !== renderer.domElement || Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) return;
+  clickPick(e.clientX, e.clientY, e.shiftKey);
 });
 renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(0.8, Math.min(16, dist * (1 + e.deltaY * 0.001))); }, { passive: false });
-function select(path) { selected = path && cur.at(path) ? path : ''; tab = 'Objek'; attachGizmo(); renderInspector(); }
+function selectMany(list) {
+  multi = [...new Set(list)].filter(p => p && cur.at(p)); selected = multi[multi.length - 1] || '';
+  if (selected) tab = 'Objek';
+  attachGizmo(); renderInspector();
+  document.querySelectorAll('#left-body .cell[data-path]').forEach(d => d.firstChild.classList.toggle('on', picks().includes(d.dataset.path)));
+}
+function select(path, add) {
+  if (!add) return selectMany([path]);
+  const now = picks(); selectMany(now.includes(path) ? now.filter(p => p !== path) : [...now, path]);
+}
+const gizmoTool = () => tool !== 'select' && tool !== 'box';
 function attachGizmo() {
-  const n = cur.at(selected) || cur.model;
-  if (helper) { scene.remove(helper); helper = null; }
-  if (selected) { helper = new THREE.BoxHelper(n, 0x38bdf8); scene.add(helper); }
-  if (tool !== 'select' && selected) { gizmo.setMode(tool); gizmo.attach(n); } else gizmo.detach();
+  helpers.forEach(h => { scene.remove(h); h.geometry.dispose(); h.material.dispose(); });
+  helpers = picks().map(p => { const h = new THREE.BoxHelper(cur.at(p), p === selected ? 0x38bdf8 : 0xff4d6a); scene.add(h); return h; });
+  const list = tops(); gizmo.detach();
+  if (!gizmoTool() || !list.length) return;
+  gizmo.setMode(tool);
+  if (list.length === 1) return gizmo.attach(cur.at(list[0]));
+  const all = new THREE.Box3(); cur.model.updateMatrixWorld(true);
+  list.forEach(p => all.expandByObject(cur.at(p)));
+  all.getCenter(pivot.position); pivot.rotation.set(0, 0, 0); pivot.scale.set(1, 1, 1); gizmo.attach(pivot);
 }
 function recordTransform() {
-  const n = cur.at(selected); if (!n || !selected) return;
-  C().over.transforms[selected] = Object.assign(C().over.transforms[selected] || {}, { pos: n.position.toArray(), rot: [n.rotation.x, n.rotation.y, n.rotation.z], scale: n.scale.toArray() });
-  const r = cur.rest.find(x => x[0] === n); if (r) { r[1].copy(n.position); r[2].copy(n.rotation); r[3].copy(n.scale); }
+  tops().forEach(path => {
+    const n = cur.at(path);
+    C().over.transforms[path] = Object.assign(C().over.transforms[path] || {}, { pos: n.position.toArray(), rot: [n.rotation.x, n.rotation.y, n.rotation.z], scale: n.scale.toArray() });
+    const r = cur.rest.find(x => x[0] === n); if (r) { r[1].copy(n.position); r[2].copy(n.rotation); r[3].copy(n.scale); }
+  });
   save();
 }
-gizmo.addEventListener('dragging-changed', e => { if (!e.value) { recordTransform(); commit(); renderInspector(); } });
+gizmo.addEventListener('dragging-changed', e => {
+  if (e.value) {
+    pivot.updateMatrixWorld(true); cur.model.updateMatrixWorld(true);
+    group = gizmo.object === pivot ? { inv: pivot.matrixWorld.clone().invert(), items: tops().map(p => { const n = cur.at(p); return [n, n.matrixWorld.clone()]; }) } : null;
+  } else { recordTransform(); group = null; commit(); attachGizmo(); renderInspector(); }
+});
+gizmo.addEventListener('objectChange', () => {
+  if (!group) return;
+  pivot.updateMatrixWorld(true);
+  const delta = new THREE.Matrix4().multiplyMatrices(pivot.matrixWorld, group.inv);
+  group.items.forEach(([n, start]) => {
+    n.parent.updateWorldMatrix(true, false);
+    new THREE.Matrix4().copy(n.parent.matrixWorld).invert().multiply(delta).multiply(start).decompose(n.position, n.quaternion, n.scale);
+  });
+});
 function setTool(x) {
-  tool = x; if (x !== 'select' && !selected) toast('Klik bagian model dulu');
+  tool = x; if (gizmoTool() && !selected) toast('Pilih bagian model dulu');
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === x));
   poseCreature(); attachGizmo();
 }
@@ -2821,6 +2912,11 @@ function setTool(x) {
 const thumbR = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
 thumbR.setSize(144, 144);
 const thumbs = new Map();
+function partThumb(name, node) {
+  const c = C(), key = 'part' + JSON.stringify([c.id, name, node.userData.path, c.model, c.parts, c.over, c.body, c.aura]);
+  if (!thumbs.has(key)) { if (thumbs.size > 200) thumbs.clear(); thumbs.set(key, thumbPart(node)); }
+  return thumbs.get(key);
+}
 function snapshotOf(obj) {
   const sc = new THREE.Scene(); lights(sc); sc.add(obj);
   obj.updateMatrixWorld(true);
@@ -2832,7 +2928,7 @@ function snapshotOf(obj) {
 }
 function thumbCreature(c) {
   const key = JSON.stringify([c.model, c.parts, c.over, c.body, c.aura]);
-  if (!thumbs.has(key)) { const b = buildCreature(c); thumbs.set(key, snapshotOf(b.holder)); disposeTree(b.holder); }
+  if (!thumbs.has(key)) { if (thumbs.size > 200) thumbs.clear(); const b = buildCreature(c); thumbs.set(key, snapshotOf(b.holder)); disposeTree(b.holder); }
   return thumbs.get(key);
 }
 function thumbPart(node) {
@@ -2842,32 +2938,65 @@ function thumbPart(node) {
 }
 
 // ================= panel kiri =================
+function shown(n) { for (; n; n = n.parent) if (!n.visible) return false; return true; }
+function cell(on, img, name, pick, del) {
+  return el('div', { className: 'cell' },
+    el('button', { className: 'card' + (on ? ' on' : ''), onclick: pick }, el('img', { src: img, alt: name }), el('span', { textContent: name })),
+    el('button', { className: 'del', textContent: '✕', title: 'Hapus ' + name, onclick: del }));
+}
+const NEW = { tunggangan: ['horse', 'Tunggangan'], hewan: ['sheep', 'Hewan'], monster: ['goblin', 'Monster'] };
 function renderLeft() {
   const box = $('#left-body'), top = box.scrollTop; box.textContent = '';
-  box.append(el('div', { className: 'wrap' }, btn('+ Hewan baru', () => addCreature('sheep'), 'primary'), btn('+ Tunggangan', () => addCreature('horse')), btn('Duplikat', () => addCreature(S.cur)),
-    btn(BUILTIN_IDS.includes(S.cur) ? 'Reset asli' : 'Hapus', removeOrReset, 'danger')));
   CATS.forEach(([cat, label]) => {
     const list = Object.values(S.creatures).filter(c => c.cat === cat);
-    if (!list.length) return;
-    box.append(el('div', { className: 'ttl', textContent: label }), el('div', { className: 'cards' }, list.map(c =>
-      el('button', { className: 'card' + (c.id === S.cur ? ' on' : ''), onclick: () => choose(c.id) }, el('img', { src: thumbCreature(c), alt: c.name }), el('span', { textContent: c.name })))));
+    box.append(el('div', { className: 'sec' }, el('span', { className: 'ttl', textContent: label }), btn('+ Buat baru', () => addCreature(NEW[cat][0], cat), 'primary')),
+      list.length ? el('div', { className: 'cards' }, list.map(c => cell(c.id === S.cur, thumbCreature(c), c.name, () => choose(c.id), () => removeCreature(c.id)))) : note('Belum ada. Klik + Buat baru.'));
   });
-  const parts = Object.entries(cur.model.userData.parts).filter(([, n]) => n && n.isObject3D);
-  if (parts.length) box.append(el('div', { className: 'ttl', textContent: 'Aset bagian (3D)' }), el('div', { className: 'cards' }, parts.map(([name, n]) =>
-    el('button', { className: 'card' + (n.userData.path === selected ? ' on' : ''), onclick: () => { select(n.userData.path); renderLeft(); } }, el('img', { src: thumbPart(n), alt: name }), el('span', { textContent: name })))));
+  const parts = Object.entries(cur.model.userData.parts).filter(([, n]) => n && n.isObject3D && shown(n));
+  if (parts.length) box.append(el('div', { className: 'ttl', textContent: 'Aset bagian (3D)' }), el('div', { className: 'cards' }, parts.map(([name, n]) => {
+    const path = n.userData.path, d = cell(picks().includes(path), partThumb(name, n), name, e => select(path, e.shiftKey), () => removePart(path, name));
+    d.dataset.path = path; return d;
+  })));
+  const gone = (S.removed || []).length;
+  if (gone) box.append(btn(`↺ Pulihkan bawaan (${gone})`, () => { S.removed.forEach(id => { S.creatures[id] = builtin(id); }); S.removed = []; commit(); refresh(); }));
   box.scrollTop = top;
 }
-function addCreature(from) {
-  const src = clone(S.creatures[from] || builtin(from));
+function addCreature(from, cat) {
+  const src = clone(cat ? builtin(from) : S.creatures[from]);
   let i = 1; while (S.creatures['makhluk' + i]) i++;
-  src.id = 'makhluk' + i; src.name = from === S.cur ? src.name + ' (salinan)' : 'Makhluk ' + i;
+  src.id = 'makhluk' + i;
+  if (cat) { src.cat = cat; src.name = NEW[cat][1] + ' baru ' + i; if (cat === 'tunggangan') src.ride.can = true; }
+  else src.name += ' (salinan)';
   S.creatures[src.id] = src; commit(); choose(src.id);
 }
-function removeOrReset() {
-  const c = C(), base = BUILTIN_IDS.includes(c.id);
-  if (!confirm(base ? `Kembalikan ${c.name} ke kode asli?` : `Hapus ${c.name}?`)) return;
-  if (base) S.creatures[c.id] = builtin(c.id); else delete S.creatures[c.id];
-  commit(); choose(base ? c.id : 'horse');
+// dialog hapus: Enter = hapus, Esc = batal
+function ask(text, yes) {
+  if ($('#ask')) return;
+  const close = () => { $('#ask').remove(); removeEventListener('keydown', key, true); };
+  const ok = () => { close(); yes(); };
+  const no = btn('Batal (Esc)', close), go = btn('Hapus (Enter)', ok, 'red');
+  const key = e => { e.stopImmediatePropagation(); if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Enter') { e.preventDefault(); document.activeElement === no ? close() : ok(); } };
+  document.body.append(el('div', { id: 'ask', onclick: e => { if (e.target.id === 'ask') close(); } }, el('div', { className: 'col', role: 'dialog' }, el('b', { textContent: text }), note('Bisa dibatalkan dengan Ctrl+Z.'), el('div', { className: 'row' }, el('span', { className: 'grow' }), no, go))));
+  addEventListener('keydown', key, true); go.focus();
+}
+function removeCreature(id) {
+  if (Object.keys(S.creatures).length < 2) return toast('Minimal harus ada 1 aset');
+  ask(`Hapus ${S.creatures[id].name}?`, () => {
+    delete S.creatures[id];
+    if (BUILTIN_IDS.includes(id)) S.removed = [...(S.removed || []), id];
+    const next = S.cur === id ? Object.keys(S.creatures)[0] : S.cur;
+    commit(); choose(next);
+  });
+}
+function removePart(path, name) {
+  ask(`Hapus bagian ${name || 'terpilih'}?`, () => { const o = C().over; o.hidden = [...(o.hidden || []), path]; selected = ''; commit(); rebuild(); refresh(); });
+}
+function removeSelected() {
+  const list = picks();
+  if (list.length > 1) return ask(`Hapus ${list.length} bagian terpilih?`, () => { const o = C().over; o.hidden = [...(o.hidden || []), ...list]; selected = ''; commit(); rebuild(); refresh(); });
+  if (!selected) return removeCreature(S.cur);
+  const hit = Object.entries(cur.model.userData.parts).find(([, n]) => n && n.userData && n.userData.path === selected);
+  removePart(selected, hit && hit[0]);
 }
 function choose(id) {
   S.cur = id; selected = ''; clip = 'idle'; t = 0;
@@ -2886,6 +3015,12 @@ function rebuild() {
   legacyKey = '';
   if (!cur.at(selected)) selected = '';
   poseCreature(); poseRider(0); attachGizmo();
+}
+
+let rebuildQueued = false;
+function rebuildSoon() {
+  if (rebuildQueued) return;
+  rebuildQueued = true; requestAnimationFrame(() => { rebuildQueued = false; rebuild(); });
 }
 
 // ================= inspector =================
@@ -2939,7 +3074,7 @@ function applyFull(text) {
 }
 function renderInspector() {
   const c = C(), body = $('#insp-body'), keep = body.scrollTop;
-  $('#insp-head').textContent = `${c.name} › ${selected ? (cur.at(selected).name || 'mesh ' + selected) : 'seluruh model'}`;
+  $('#insp-head').textContent = `${c.name} › ${picks().length > 1 ? picks().length + ' bagian' : selected ? (cur.at(selected).name || 'mesh ' + selected) : 'seluruh model'}`;
   const tabs = $('#insp-tabs'); tabs.textContent = '';
   TABS.forEach(n => tabs.append(btn(n, () => { tab = n; renderInspector(); body.scrollTop = 0; }, tab === n ? 'on' : '')));
   body.textContent = '';
@@ -2951,10 +3086,12 @@ function tabObject(body, c) {
   cur.model.traverse(n => {
     if (n.name === 'fx' || n.userData.path === undefined) return;
     const depth = n.userData.path === '' ? 0 : n.userData.path.split('.').length;
-    list.append(el('div', { className: n.userData.path === selected ? 'on' : '', style: `padding-left:${6 + depth * 10}px`, textContent: (n === cur.model ? 'Model' : n.name || (n.isMesh ? 'mesh' : 'grup') + ' ' + n.userData.path), onclick: () => { select(n.userData.path); renderLeft(); } }));
+    list.append(el('div', { className: picks().includes(n.userData.path) ? 'on' : '', style: `padding-left:${6 + depth * 10}px`, textContent: (n === cur.model ? 'Model' : n.name || (n.isMesh ? 'mesh' : 'grup') + ' ' + n.userData.path), onclick: e => select(n.userData.path, e.shiftKey) }));
   });
   body.append(card('Outliner', list));
   if (!selected) { body.append(note('Klik bagian di viewport, outliner, atau aset 3D untuk mengedit posisi dan warnanya.')); return; }
+  const many = tops(), multiMode = picks().length > 1;
+  if (multiMode) body.append(note(`${picks().length} bagian terpilih. Pakai G / R / S untuk mengubah semuanya sekaligus. Material di bawah berlaku ke semua.`));
   const n = cur.at(selected), rest = cur.rest.find(x => x[0] === n) || [n, n.position, n.rotation, n.scale];
   const tf = () => c.over.transforms[selected] || (c.over.transforms[selected] = { pos: rest[1].toArray(), rot: [rest[2].x, rest[2].y, rest[2].z], scale: rest[3].toArray() });
   const vec = (title, key, arr, min, max, step) => card(title, ...['X', 'Y', 'Z'].map((ax, i) => slider(ax, arr[i], min, max, step, v => {
@@ -2962,20 +3099,20 @@ function tabObject(body, c) {
     const o = key === 'pos' ? rest[1] : key === 'rot' ? rest[2] : rest[3];
     o[ax.toLowerCase()] = v; poseCreature(); save();
   }, commit)));
-  body.append(
+  if (!multiMode) body.append(
     vec('Posisi', 'pos', rest[1].toArray(), -2, 3, 0.01),
     vec('Rotasi (radian)', 'rot', [rest[2].x, rest[2].y, rest[2].z], -3.14, 3.14, 0.01),
     vec('Skala', 'scale', rest[3].toArray(), 0.05, 3, 0.01));
   let mat = null; n.traverse(m => { if (!mat && m.isMesh && m.name !== 'fx' && m.material.color) mat = m.material; });
-  const setMat = (k, v) => { (c.over.materials[selected] || (c.over.materials[selected] = {}))[k] = v; rebuild(); save(); };
+  const setMat = (k, v) => { many.forEach(p => { (c.over.materials[p] || (c.over.materials[p] = {}))[k] = v; }); rebuildSoon(); save(); };
   if (mat) body.append(card('Material',
     el('label', { className: 'row muted' }, 'Warna', el('input', { type: 'color', className: 'st-color', value: hex(mat.color), oninput: e => setMat('color', e.target.value), onchange: commit })),
     el('label', { className: 'row muted' }, 'Cahaya', el('input', { type: 'color', className: 'st-color', value: mat.emissive ? hex(mat.emissive) : '#000000', oninput: e => setMat('emissive', e.target.value), onchange: commit })),
     ...[['emissiveIntensity', 'Intensitas', 0, 3], ['roughness', 'Kasar', 0, 1], ['metalness', 'Logam', 0, 1], ['opacity', 'Opasitas', 0.05, 1]].map(([k, l, a, b]) => slider(l, mat[k] ?? 0, a, b, 0.01, v => setMat(k, v), commit)),
     el('label', { className: 'row muted' }, el('input', { type: 'checkbox', checked: !!mat.wireframe, onchange: e => { setMat('wireframe', e.target.checked); commit(); } }), 'Wireframe')));
   body.append(el('div', { className: 'wrap' },
-    btn(n.visible ? 'Sembunyikan' : 'Tampilkan', () => { tf().visible = !n.visible; commit(); rebuild(); refresh(); }),
-    btn('Reset bagian ini', () => { delete c.over.transforms[selected]; delete c.over.materials[selected]; commit(); rebuild(); refresh(); }, 'danger')));
+    btn(n.visible ? 'Sembunyikan' : 'Tampilkan', () => { const show = !n.visible; many.forEach(p => { c.over.transforms[p] = Object.assign(c.over.transforms[p] || {}, { visible: show }); }); commit(); rebuild(); refresh(); }),
+    btn(multiMode ? 'Reset yang terpilih' : 'Reset bagian ini', () => { many.forEach(p => { delete c.over.transforms[p]; delete c.over.materials[p]; }); commit(); rebuild(); refresh(); }, 'danger')));
 }
 const PART_EXAMPLE = `// node = sendi yang dipilih
 ctx.cone(node, 0.05, 0.18, '#fef3c7', 0.08, 0.2, 0, 0, 0, -0.4);
@@ -3043,7 +3180,7 @@ function tabAura(body, c) {
     btn('Hapus aura', () => { ed.set(''); renderLeft(); }, 'danger'), ...ed.nodes, note('Pilih bagian dulu kalau asetnya mau nempel di bagian itu.')));
 }
 function tabBody(body, c) {
-  const apply = (k, v) => { c.body[k] = v; rebuild(); save(); };
+  const apply = (k, v) => { c.body[k] = v; rebuildSoon(); save(); };
   body.append(card('Proporsi', ...[['size', 'Ukuran total'], ['body', 'Badan'], ['head', 'Kepala'], ['neck', 'Leher'], ['legs', 'Kaki'], ['tail', 'Ekor']].map(([k, l]) => slider(l, c.body[k] || 1, 0.4, 2, 0.01, v => apply(k, v), () => { commit(); renderLeft(); }))),
     btn('Reset proporsi', () => { c.body = {}; commit(); rebuild(); refresh(); }, 'danger'),
     el('label', { className: 'row muted' }, 'Kategori', el('select', { className: 'st-select grow', onchange: e => { c.cat = e.target.value; commit(); renderLeft(); } }, CATS.map(([v, l]) => el('option', { value: v, textContent: l, selected: c.cat === v })))),
@@ -3126,28 +3263,90 @@ function refresh() { $('#cname').value = C().name; renderBars(); renderLeft(); r
 $('#cname').onchange = e => { C().name = e.target.value.trim() || C().name; commit(); refresh(); };
 $('#b-undo').onclick = () => travel(hist);
 $('#b-redo').onclick = () => travel(redo);
+$('#b-dup').onclick = () => addCreature(S.cur);
+$('#b-del').onclick = $('#b-del2').onclick = removeSelected;
+$('#b-export2').onclick = () => $('#b-export').click();
+addEventListener('click', e => document.querySelectorAll('.menu[open]').forEach(m => { if (!m.contains(e.target) || e.target.tagName === 'BUTTON') m.open = false; }));
+const PANELS = ['left', 'bottom', 'right'], PKEY = 'valoria_creature_panels';
+function setPanels(hidden) {
+  PANELS.forEach(p => { document.body.classList.toggle('no-' + p, hidden.includes(p)); document.querySelector(`#tool-rail [data-panel="${p}"]`).classList.toggle('on', !hidden.includes(p)); });
+  try { localStorage.setItem(PKEY, JSON.stringify(hidden)); } catch (e) { }
+}
+const closed = () => PANELS.filter(p => document.body.classList.contains('no-' + p));
+const togglePanel = p => setPanels(closed().includes(p) ? closed().filter(x => x !== p) : [...closed(), p]);
+document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => togglePanel(b.dataset.panel));
+$('#b-panels').onclick = () => setPanels(closed().length ? [] : PANELS);
+try { setPanels(JSON.parse(localStorage.getItem(PKEY)) || []); } catch (e) { setPanels([]); }
+let snap = false;
+$('#b-snap').onclick = e => { snap = !snap; gizmo.setTranslationSnap(snap ? 0.1 : null); gizmo.setRotationSnap(snap ? Math.PI / 12 : null); gizmo.setScaleSnap(snap ? 0.1 : null); e.currentTarget.classList.toggle('on', snap); };
+$('#b-space').onclick = e => { gizmo.setSpace(gizmo.space === 'local' ? 'world' : 'local'); e.currentTarget.textContent = gizmo.space === 'local' ? 'Lokal' : 'Global'; };
+function lockAxis(a) { const only = a && !(gizmo['show' + a] && ['X', 'Y', 'Z'].filter(x => gizmo['show' + x]).length === 1); ['X', 'Y', 'Z'].forEach(x => { gizmo['show' + x] = !only || x === a; }); }
+const axes = $('#axes');
+const view = (y, p) => { yaw = y; pitch = p; };
+let axesKey = '', orbit = null;
+const AXIS_VIEW = { X: [Math.PI / 2, 0], '-X': [-Math.PI / 2, 0], Y: [0, 1.55], '-Y': [0, -1.55], Z: [0, 0], '-Z': [Math.PI, 0] };
+function drawAxes() {
+  const key = yaw.toFixed(3) + pitch.toFixed(3); if (key === axesKey) return; axesKey = key;
+  const q = camera.quaternion.clone().invert();
+  const list = [['X', 1, 0, 0, '#ff4d5e'], ['Y', 0, 1, 0, '#6cc04a'], ['Z', 0, 0, 1, '#3b8cff']].flatMap(([n, x, y, z, c]) => [1, -1].map(k => ({ n: k > 0 ? n : '-' + n, c, v: new THREE.Vector3(x * k, y * k, z * k).applyQuaternion(q) })));
+  axes.innerHTML = list.sort((a, b) => a.v.z - b.v.z).map(({ n, c, v }) => {
+    const x = v.x * 30, y = -v.y * 30;
+    if (n[0] === '-') return `<g data-axis="${n}"><circle cx="${x}" cy="${y}" r="7" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="1.5"/></g>`;
+    return `<g data-axis="${n}"><line x1="0" y1="0" x2="${x}" y2="${y}" stroke="${c}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="9" fill="${c}"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#111">${n}</text></g>`;
+  }).join('');
+}
+axes.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  e.preventDefault(); axes.setPointerCapture(e.pointerId);
+  const g = e.target.closest('[data-axis]');
+  orbit = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, axis: g && g.dataset.axis, moved: false };
+});
+axes.addEventListener('pointermove', e => {
+  if (!orbit) return;
+  if (Math.hypot(e.clientX - orbit.sx, e.clientY - orbit.sy) > 4) orbit.moved = true;
+  if (!orbit.moved) return;
+  yaw -= (e.clientX - orbit.x) * 0.012; pitch = Math.max(-1.55, Math.min(1.55, pitch + (e.clientY - orbit.y) * 0.01));
+  orbit.x = e.clientX; orbit.y = e.clientY;
+});
+axes.addEventListener('pointerup', () => {
+  const o = orbit; orbit = null;
+  if (!o || o.moved || !o.axis) return;
+  let a = o.axis;
+  const at = ([y, p]) => Math.abs(Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y))) < 0.02 && Math.abs(pitch - p) < 0.02;
+  if (at(AXIS_VIEW[a])) a = a[0] === '-' ? a[1] : '-' + a;
+  view(...AXIS_VIEW[a]);
+});
+axes.addEventListener('pointercancel', () => { orbit = null; });
 $('#b-export').onclick = () => download('valoria_creatures.json', JSON.stringify(S), 'application/json');
 $('#b-import').onclick = () => $('#f-import').click();
 $('#b-js').onclick = exportGameJs;
 $('#b-grid').onclick = () => { grid.visible = !grid.visible; };
 $('#b-spin').onclick = e => { spin = !spin; e.currentTarget.classList.toggle('on', spin); };
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
-document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { yaw = { front: 0, side: Math.PI / 2, back: Math.PI, iso: 0.7 }[b.dataset.cam]; pitch = b.dataset.cam === 'iso' ? 0.3 : 0.08; frame(); });
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { const k = b.dataset.cam; view({ front: 0, side: Math.PI / 2, back: Math.PI, top: 0, iso: 0.7 }[k], k === 'iso' ? 0.3 : k === 'top' ? 1.55 : 0.08); frame(); });
 $('#b-play').onclick = () => { playing = !playing; renderBars(); };
 $('#b-stop').onclick = () => { playing = false; t = 0; renderBars(); };
 $('#time').oninput = e => { playing = false; t = +e.target.value; renderBars(); };
 $('#speed').oninput = e => { speed = +e.target.value; };
 addEventListener('keydown', e => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (/TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && !/range|checkbox|color/.test(e.target.type)) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); travel(e.shiftKey ? redo : hist); }
   else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); travel(redo); }
   else if (k === ' ') { e.preventDefault(); $('#b-play').click(); }
-  else if ({ q: 1, w: 1, e: 1, r: 1 }[k]) setTool({ q: 'select', w: 'translate', e: 'rotate', r: 'scale' }[k]);
+  else if (k === 'a' && e.altKey) { e.preventDefault(); selectMany([]); }
+  else if (e.ctrlKey || e.metaKey || e.altKey) return;
+  else if (k === 'a') { const all = []; eachMesh(m => all.push(m.userData.path)); selectMany(all); }
+  else if (k === 'b') setTool('box');
+  else if (k === 'delete' || k === 'x' && tool === 'select') { e.preventDefault(); removeSelected(); }
+  else if (k === 'd' && e.shiftKey) { e.preventDefault(); addCreature(S.cur); }
+  else if (k === 'escape') { lockAxis(); if (tool === 'select') selectMany([]); else setTool('select'); }
+  else if ('xyz'.includes(k) && k.length === 1) lockAxis(k.toUpperCase());
+  else if ({ q: 1, w: 1, g: 1, e: 1, r: 1, s: 1 }[k]) { lockAxis(); setTool({ q: 'select', w: 'translate', g: 'translate', e: 'rotate', r: 'rotate', s: 'scale' }[k]); }
 });
 
 // ================= loop =================
-let last = performance.now(), prevU = 0, prevStep = 0;
+let last = performance.now(), prevU = 0, prevStep = 0, frameNo = 0, shownT = '', shownHud = '';
 function loop(now) {
   requestAnimationFrame(loop);
   const raw = Math.min(0.05, (now - last) / 1000); last = now;
@@ -3167,13 +3366,16 @@ function loop(now) {
     prevStep = st;
   }
   stepParticles(dt); LEGACY_FX.updateEffects(dt);
-  if (helper) helper.update();
-  $('#time').value = t % 4; $('#tlabel').textContent = `t ${(t % 4).toFixed(2)}s`;
+  if (playing || gizmo.dragging || ++frameNo % 6 === 0) helpers.forEach(h => h.update());
+  const tv = (t % 4).toFixed(2);
+  if (tv !== shownT) { shownT = tv; $('#time').value = tv; $('#tlabel').textContent = `t ${tv}s`; }
   const err = buildErrors.join(' | ') || (animError && 'Animasi: ' + animError) || (mode !== 'solo' && riderError && 'Karakter: ' + riderError);
-  $('#hud').textContent = err ? '✕ ' + err : `${c.name} › ${clip}${mode === 'solo' ? '' : ' + ' + riderClip()}`;
+  const hud = err ? '✕ ' + err : `${c.name} › ${clip}${mode === 'solo' ? '' : ' + ' + riderClip()}`;
+  if (hud !== shownHud) $('#hud').textContent = shownHud = hud;
   camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, lookY + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
   camera.lookAt(0, lookY, 0);
   renderer.render(scene, camera);
+  drawAxes();
 }
 new ResizeObserver(() => { const w = wrap.clientWidth, h = wrap.clientHeight; if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } }).observe(wrap);
 rebuild(); frame(); setTool('select'); refresh();

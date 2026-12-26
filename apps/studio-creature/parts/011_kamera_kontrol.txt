@@ -1,0 +1,105 @@
+// ================= kamera & kontrol =================
+let yaw = 0.7, pitch = 0.18, dist = 5, lookY = 1, spin = false, tool = 'select', selected = '';
+function frame() {
+  const c = C(), k = c.body.size || 1;
+  dist = c.zoom * k * (mode === 'ride' ? 1.2 : 1); lookY = (mode === 'ride' ? c.lookY + 0.4 : mode === 'near' ? Math.max(c.lookY, 0.85) : c.lookY) * k;
+  if (mode === 'near') dist = Math.max(dist, 4.2);
+}
+const ray = new THREE.Raycaster();
+let drag = null;
+let box = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.button === 0 && !gizmo.axis && (tool === 'box' || e.ctrlKey || e.metaKey)) {
+    box = { x: e.clientX, y: e.clientY, div: el('div', { id: 'marquee' }) }; document.body.append(box.div); return;
+  }
+  drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, pick: e.button === 0 && !gizmo.axis };
+});
+function boxRect(e) { return { l: Math.min(box.x, e.clientX), t: Math.min(box.y, e.clientY), r: Math.max(box.x, e.clientX), b: Math.max(box.y, e.clientY) }; }
+addEventListener('pointermove', e => {
+  if (!box) return;
+  const a = boxRect(e); Object.assign(box.div.style, { left: a.l + 'px', top: a.t + 'px', width: a.r - a.l + 'px', height: a.b - a.t + 'px' });
+});
+addEventListener('pointercancel', () => { if (box) { box.div.remove(); box = null; } drag = null; });
+addEventListener('pointerup', e => {
+  if (!box) return;
+  const a = boxRect(e), r = renderer.domElement.getBoundingClientRect(), add = e.shiftKey, found = [], v = new THREE.Vector3();
+  box.div.remove(); box = null;
+  if (a.r - a.l < 4 && a.b - a.t < 4) return clickPick(e.clientX, e.clientY, add);
+  cur.model.updateMatrixWorld(true); camera.updateMatrixWorld();
+  eachMesh(m => {
+    new THREE.Box3().setFromObject(m).getCenter(v).project(camera);
+    const x = r.left + (v.x + 1) / 2 * r.width, y = r.top + (1 - v.y) / 2 * r.height;
+    if (v.z < 1 && x >= a.l && x <= a.r && y >= a.t && y <= a.b) found.push(m.userData.path);
+  });
+  selectMany(add ? [...picks(), ...found] : found);
+});
+function eachMesh(fn) { cur.model.traverse(m => { if (m.isMesh && m.name !== 'fx' && m.userData.path && shown(m)) fn(m); }); }
+function clickPick(x, y, add) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1), camera);
+  const hit = ray.intersectObject(cur.model, true).find(h => h.object.isMesh && h.object.name !== 'fx' && h.object.userData.path !== undefined && shown(h.object));
+  if (hit) select(hit.object.userData.path, add);
+  else if (!add && picks().length) selectMany([]);
+}
+addEventListener('pointermove', e => {
+  if (!drag || gizmo.dragging) return;
+  yaw -= (e.clientX - drag.x) * 0.008; pitch = Math.max(-1.55, Math.min(1.55, pitch + (e.clientY - drag.y) * 0.006));
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+addEventListener('pointerup', e => {
+  const d = drag; drag = null;
+  if (!d || !d.pick || gizmo.dragging || e.target !== renderer.domElement || Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 5) return;
+  clickPick(e.clientX, e.clientY, e.shiftKey);
+});
+renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); dist = Math.max(0.8, Math.min(16, dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+function selectMany(list) {
+  multi = [...new Set(list)].filter(p => p && cur.at(p)); selected = multi[multi.length - 1] || '';
+  if (selected) tab = 'Objek';
+  attachGizmo(); renderInspector();
+  document.querySelectorAll('#left-body .cell[data-path]').forEach(d => d.firstChild.classList.toggle('on', picks().includes(d.dataset.path)));
+}
+function select(path, add) {
+  if (!add) return selectMany([path]);
+  const now = picks(); selectMany(now.includes(path) ? now.filter(p => p !== path) : [...now, path]);
+}
+const gizmoTool = () => tool !== 'select' && tool !== 'box';
+function attachGizmo() {
+  helpers.forEach(h => { scene.remove(h); h.geometry.dispose(); h.material.dispose(); });
+  helpers = picks().map(p => { const h = new THREE.BoxHelper(cur.at(p), p === selected ? 0x38bdf8 : 0xff4d6a); scene.add(h); return h; });
+  const list = tops(); gizmo.detach();
+  if (!gizmoTool() || !list.length) return;
+  gizmo.setMode(tool);
+  if (list.length === 1) return gizmo.attach(cur.at(list[0]));
+  const all = new THREE.Box3(); cur.model.updateMatrixWorld(true);
+  list.forEach(p => all.expandByObject(cur.at(p)));
+  all.getCenter(pivot.position); pivot.rotation.set(0, 0, 0); pivot.scale.set(1, 1, 1); gizmo.attach(pivot);
+}
+function recordTransform() {
+  tops().forEach(path => {
+    const n = cur.at(path);
+    C().over.transforms[path] = Object.assign(C().over.transforms[path] || {}, { pos: n.position.toArray(), rot: [n.rotation.x, n.rotation.y, n.rotation.z], scale: n.scale.toArray() });
+    const r = cur.rest.find(x => x[0] === n); if (r) { r[1].copy(n.position); r[2].copy(n.rotation); r[3].copy(n.scale); }
+  });
+  save();
+}
+gizmo.addEventListener('dragging-changed', e => {
+  if (e.value) {
+    pivot.updateMatrixWorld(true); cur.model.updateMatrixWorld(true);
+    group = gizmo.object === pivot ? { inv: pivot.matrixWorld.clone().invert(), items: tops().map(p => { const n = cur.at(p); return [n, n.matrixWorld.clone()]; }) } : null;
+  } else { recordTransform(); group = null; commit(); attachGizmo(); renderInspector(); }
+});
+gizmo.addEventListener('objectChange', () => {
+  if (!group) return;
+  pivot.updateMatrixWorld(true);
+  const delta = new THREE.Matrix4().multiplyMatrices(pivot.matrixWorld, group.inv);
+  group.items.forEach(([n, start]) => {
+    n.parent.updateWorldMatrix(true, false);
+    new THREE.Matrix4().copy(n.parent.matrixWorld).invert().multiply(delta).multiply(start).decompose(n.position, n.quaternion, n.scale);
+  });
+});
+function setTool(x) {
+  tool = x; if (gizmoTool() && !selected) toast('Pilih bagian model dulu');
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === x));
+  poseCreature(); attachGizmo();
+}
+

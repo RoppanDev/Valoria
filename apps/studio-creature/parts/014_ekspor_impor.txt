@@ -54,58 +54,85 @@ function refresh() { $('#cname').value = C().name; renderBars(); renderLeft(); r
 $('#cname').onchange = e => { C().name = e.target.value.trim() || C().name; commit(); refresh(); };
 $('#b-undo').onclick = () => travel(hist);
 $('#b-redo').onclick = () => travel(redo);
+$('#b-dup').onclick = () => addCreature(S.cur);
+$('#b-del').onclick = $('#b-del2').onclick = removeSelected;
+$('#b-export2').onclick = () => $('#b-export').click();
+addEventListener('click', e => document.querySelectorAll('.menu[open]').forEach(m => { if (!m.contains(e.target) || e.target.tagName === 'BUTTON') m.open = false; }));
+const PANELS = ['left', 'bottom', 'right'], PKEY = 'valoria_creature_panels';
+function setPanels(hidden) {
+  PANELS.forEach(p => { document.body.classList.toggle('no-' + p, hidden.includes(p)); document.querySelector(`#tool-rail [data-panel="${p}"]`).classList.toggle('on', !hidden.includes(p)); });
+  try { localStorage.setItem(PKEY, JSON.stringify(hidden)); } catch (e) { }
+}
+const closed = () => PANELS.filter(p => document.body.classList.contains('no-' + p));
+const togglePanel = p => setPanels(closed().includes(p) ? closed().filter(x => x !== p) : [...closed(), p]);
+document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => togglePanel(b.dataset.panel));
+$('#b-panels').onclick = () => setPanels(closed().length ? [] : PANELS);
+try { setPanels(JSON.parse(localStorage.getItem(PKEY)) || []); } catch (e) { setPanels([]); }
+let snap = false;
+$('#b-snap').onclick = e => { snap = !snap; gizmo.setTranslationSnap(snap ? 0.1 : null); gizmo.setRotationSnap(snap ? Math.PI / 12 : null); gizmo.setScaleSnap(snap ? 0.1 : null); e.currentTarget.classList.toggle('on', snap); };
+$('#b-space').onclick = e => { gizmo.setSpace(gizmo.space === 'local' ? 'world' : 'local'); e.currentTarget.textContent = gizmo.space === 'local' ? 'Lokal' : 'Global'; };
+function lockAxis(a) { const only = a && !(gizmo['show' + a] && ['X', 'Y', 'Z'].filter(x => gizmo['show' + x]).length === 1); ['X', 'Y', 'Z'].forEach(x => { gizmo['show' + x] = !only || x === a; }); }
+const axes = $('#axes');
+const view = (y, p) => { yaw = y; pitch = p; };
+let axesKey = '', orbit = null;
+const AXIS_VIEW = { X: [Math.PI / 2, 0], '-X': [-Math.PI / 2, 0], Y: [0, 1.55], '-Y': [0, -1.55], Z: [0, 0], '-Z': [Math.PI, 0] };
+function drawAxes() {
+  const key = yaw.toFixed(3) + pitch.toFixed(3); if (key === axesKey) return; axesKey = key;
+  const q = camera.quaternion.clone().invert();
+  const list = [['X', 1, 0, 0, '#ff4d5e'], ['Y', 0, 1, 0, '#6cc04a'], ['Z', 0, 0, 1, '#3b8cff']].flatMap(([n, x, y, z, c]) => [1, -1].map(k => ({ n: k > 0 ? n : '-' + n, c, v: new THREE.Vector3(x * k, y * k, z * k).applyQuaternion(q) })));
+  axes.innerHTML = list.sort((a, b) => a.v.z - b.v.z).map(({ n, c, v }) => {
+    const x = v.x * 30, y = -v.y * 30;
+    if (n[0] === '-') return `<g data-axis="${n}"><circle cx="${x}" cy="${y}" r="7" fill="${c}" fill-opacity=".35" stroke="${c}" stroke-width="1.5"/></g>`;
+    return `<g data-axis="${n}"><line x1="0" y1="0" x2="${x}" y2="${y}" stroke="${c}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="9" fill="${c}"/><text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#111">${n}</text></g>`;
+  }).join('');
+}
+axes.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  e.preventDefault(); axes.setPointerCapture(e.pointerId);
+  const g = e.target.closest('[data-axis]');
+  orbit = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, axis: g && g.dataset.axis, moved: false };
+});
+axes.addEventListener('pointermove', e => {
+  if (!orbit) return;
+  if (Math.hypot(e.clientX - orbit.sx, e.clientY - orbit.sy) > 4) orbit.moved = true;
+  if (!orbit.moved) return;
+  yaw -= (e.clientX - orbit.x) * 0.012; pitch = Math.max(-1.55, Math.min(1.55, pitch + (e.clientY - orbit.y) * 0.01));
+  orbit.x = e.clientX; orbit.y = e.clientY;
+});
+axes.addEventListener('pointerup', () => {
+  const o = orbit; orbit = null;
+  if (!o || o.moved || !o.axis) return;
+  let a = o.axis;
+  const at = ([y, p]) => Math.abs(Math.atan2(Math.sin(yaw - y), Math.cos(yaw - y))) < 0.02 && Math.abs(pitch - p) < 0.02;
+  if (at(AXIS_VIEW[a])) a = a[0] === '-' ? a[1] : '-' + a;
+  view(...AXIS_VIEW[a]);
+});
+axes.addEventListener('pointercancel', () => { orbit = null; });
 $('#b-export').onclick = () => download('valoria_creatures.json', JSON.stringify(S), 'application/json');
 $('#b-import').onclick = () => $('#f-import').click();
 $('#b-js').onclick = exportGameJs;
 $('#b-grid').onclick = () => { grid.visible = !grid.visible; };
 $('#b-spin').onclick = e => { spin = !spin; e.currentTarget.classList.toggle('on', spin); };
 document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
-document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { yaw = { front: 0, side: Math.PI / 2, back: Math.PI, iso: 0.7 }[b.dataset.cam]; pitch = b.dataset.cam === 'iso' ? 0.3 : 0.08; frame(); });
+document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => { const k = b.dataset.cam; view({ front: 0, side: Math.PI / 2, back: Math.PI, top: 0, iso: 0.7 }[k], k === 'iso' ? 0.3 : k === 'top' ? 1.55 : 0.08); frame(); });
 $('#b-play').onclick = () => { playing = !playing; renderBars(); };
 $('#b-stop').onclick = () => { playing = false; t = 0; renderBars(); };
 $('#time').oninput = e => { playing = false; t = +e.target.value; renderBars(); };
 $('#speed').oninput = e => { speed = +e.target.value; };
 addEventListener('keydown', e => {
-  if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (/TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && !/range|checkbox|color/.test(e.target.type)) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); travel(e.shiftKey ? redo : hist); }
   else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); travel(redo); }
   else if (k === ' ') { e.preventDefault(); $('#b-play').click(); }
-  else if ({ q: 1, w: 1, e: 1, r: 1 }[k]) setTool({ q: 'select', w: 'translate', e: 'rotate', r: 'scale' }[k]);
+  else if (k === 'a' && e.altKey) { e.preventDefault(); selectMany([]); }
+  else if (e.ctrlKey || e.metaKey || e.altKey) return;
+  else if (k === 'a') { const all = []; eachMesh(m => all.push(m.userData.path)); selectMany(all); }
+  else if (k === 'b') setTool('box');
+  else if (k === 'delete' || k === 'x' && tool === 'select') { e.preventDefault(); removeSelected(); }
+  else if (k === 'd' && e.shiftKey) { e.preventDefault(); addCreature(S.cur); }
+  else if (k === 'escape') { lockAxis(); if (tool === 'select') selectMany([]); else setTool('select'); }
+  else if ('xyz'.includes(k) && k.length === 1) lockAxis(k.toUpperCase());
+  else if ({ q: 1, w: 1, g: 1, e: 1, r: 1, s: 1 }[k]) { lockAxis(); setTool({ q: 'select', w: 'translate', g: 'translate', e: 'rotate', r: 'rotate', s: 'scale' }[k]); }
 });
 
-// ================= loop =================
-let last = performance.now(), prevU = 0, prevStep = 0;
-function loop(now) {
-  requestAnimationFrame(loop);
-  const raw = Math.min(0.05, (now - last) / 1000); last = now;
-  const dt = playing ? raw * speed : 0;
-  elapsed += dt; t += dt;
-  const c = C();
-  if (spin) yaw += raw * 0.5;
-  poseCreature();
-  cur.updates.forEach(f => { try { f(raw, now / 1000); } catch (e) { } });
-  poseRider(dt);
-  if (playing) {
-    const u = clip === 'attack' ? t % 1 : 0;
-    if (clip === 'attack') { if (prevU > u || (prevU < 0.3 && u >= 0.3)) { if (u >= 0.3) fire('attack'); } if (prevU < 0.5 && u >= 0.5) fire('hit'); }
-    prevU = u;
-    const st = clip === 'walk' || clip === 'run' ? Math.floor(elapsed * (clip === 'run' ? 3.2 : 1.7)) : 0;
-    if (st && st !== prevStep) fire('step');
-    prevStep = st;
-  }
-  stepParticles(dt); LEGACY_FX.updateEffects(dt);
-  if (helper) helper.update();
-  $('#time').value = t % 4; $('#tlabel').textContent = `t ${(t % 4).toFixed(2)}s`;
-  const err = buildErrors.join(' | ') || (animError && 'Animasi: ' + animError) || (mode !== 'solo' && riderError && 'Karakter: ' + riderError);
-  $('#hud').textContent = err ? '✕ ' + err : `${c.name} › ${clip}${mode === 'solo' ? '' : ' + ' + riderClip()}`;
-  camera.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, lookY + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
-  camera.lookAt(0, lookY, 0);
-  renderer.render(scene, camera);
-}
-new ResizeObserver(() => { const w = wrap.clientWidth, h = wrap.clientHeight; if (w && h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } }).observe(wrap);
-rebuild(); frame(); setTool('select'); refresh();
-requestAnimationFrame(loop);
-
-</script>
-</body></html>

@@ -29,34 +29,57 @@ textarea.st-code{width:100%;resize:vertical}
 #vtools{position:absolute;right:10px;top:10px;display:flex;gap:3px;z-index:3}
 #toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#0f766e;color:#fff;padding:7px 14px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
 @media(max-width:900px){#app-shell{--left-w:170px;--right-w:260px}.cards{grid-template-columns:1fr}}
+
+:root{--bg-app:#121419;--bg-panel:#1a1d23;--bg-panel-2:#22262e;--bg-elev:#282c35;--bg-hover:#323743;--accent:#ff4d6a;--accent-soft:rgba(255,77,106,.16);--left-w:292px}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#top-header{overflow:visible;position:relative;z-index:20}
+#top-header h1{color:var(--text-main);line-height:1.1}h1 small{display:block;font-size:9px;font-weight:500;color:var(--text-dim)}
+.logo{width:26px;height:26px;border-radius:6px;background:#ff6a3d;color:#fff;font-weight:800;display:grid;place-items:center}
+.menu{position:relative}.menu summary{list-style:none;cursor:pointer;padding:6px 8px;font-weight:600}
+.menu div{position:absolute;top:100%;left:0;min-width:170px;display:flex;flex-direction:column;background:var(--bg-elev);border:1px solid var(--border-strong);border-radius:8px;padding:4px}
+.menu div button{background:none;border:0;color:var(--text-main);text-align:left;padding:7px 9px;border-radius:5px;cursor:pointer}.menu div button:hover{background:var(--accent);color:#fff}
+.seg{flex-wrap:nowrap;background:var(--bg-app);border:1px solid var(--border);border-radius:8px;padding:2px}
+.st-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.st-btn.green{background:#0f9d6c;color:#fff}.st-btn.red{background:var(--accent);color:#fff}.st-btn.primary{background:#14384a;border-color:#2b7fa8;color:#7dd3fc}
+#tool-rail svg{width:18px;height:18px}#tool-rail button{width:100%;flex:none}#tool-rail hr{width:100%;border:0;border-top:1px solid var(--border)}
+.x{background:none;border:0;color:var(--text-dim);cursor:pointer;font-size:13px}.x:hover{color:var(--accent)}
+.dhead{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-weight:800;text-transform:uppercase;border-bottom:1px solid var(--border)}
+#right-drawer,#bottom-drawer{position:relative}#right-drawer>.x,#bottom-drawer>.x{position:absolute;right:6px;top:5px;z-index:2}#bottom-drawer{padding-right:30px}#insp-head{padding-right:30px}
+body.no-left #left-drawer,body.no-right #right-drawer,body.no-bottom #bottom-drawer{display:none}
+.ttl{color:var(--text-dim)}.sec{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.cell{position:relative;min-width:0}.cell .card{width:100%}
+.del{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:6px;border:0;background:rgba(10,12,16,.8);color:#cbd5e1;cursor:pointer}.del:hover{background:var(--accent);color:#fff}
+#vtools{left:10px;right:auto}#hud{top:auto;bottom:10px}
+#nav{position:absolute;right:10px;top:10px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:4px}#nav div{display:flex;gap:2px}
+#axes{width:84px;height:84px;border-radius:50%;background:rgba(20,22,28,.55);stroke:none}#axes{cursor:grab;touch-action:none}#axes g{cursor:pointer}#viewport-wrap canvas{touch-action:none}
+#ask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;z-index:90}#ask>div{background:var(--bg-panel-2);border:1px solid var(--border-strong);border-radius:12px;padding:18px;width:min(320px,90vw)}
+#marquee{position:fixed;border:1px dashed var(--accent);background:var(--accent-soft);pointer-events:none;z-index:60}
 </style></head>
 <body>
 <div id="app-shell">
   <header id="top-header">
-    <h1>VALORIA CREATURE STUDIO</h1>
+    <div class="logo">V</div><h1>VALORIA STUDIO<small>Creature &amp; mount editor</small></h1>
     <input id="cname" class="st-select" style="width:150px" aria-label="Nama makhluk">
-    <span id="save-state" class="muted">● Tersimpan</span><span class="grow"></span>
-    <button class="st-btn xs" id="b-undo">↶ Undo</button><button class="st-btn xs" id="b-redo">↷ Redo</button>
-    <button class="st-btn xs" id="b-import">Import .json</button><button class="st-btn xs" id="b-export">Export .json</button>
-    <button class="st-btn xs primary" id="b-js">Export JS game</button>
+    <details class="menu"><summary>File</summary><div><button id="b-import">Import .json</button><button id="b-export">Export .json</button></div></details>
+    <details class="menu"><summary>Edit</summary><div><button id="b-undo">Undo (Ctrl+Z)</button><button id="b-redo">Redo (Ctrl+Y)</button><button id="b-dup">Duplikat (Shift+D)</button><button id="b-del2">Hapus (Delete)</button></div></details>
+    <span class="grow"></span><div class="wrap seg" id="modes"></div><span class="grow"></span>
+    <span id="save-state" class="muted">● Tersimpan</span>
+    <button class="st-btn xs" id="b-panels">◫ Panel</button><button class="st-btn xs green" id="b-js">⬇ JS Game</button><button class="st-btn xs red" id="b-export2">Export ⤓</button>
   </header>
-  <nav id="tool-rail">
-    <button class="st-btn" data-tool="select" title="Pilih (Q)">⬚</button><button class="st-btn" data-tool="translate" title="Geser (W)">✥</button>
-    <button class="st-btn" data-tool="rotate" title="Putar (E)">⟳</button><button class="st-btn" data-tool="scale" title="Skala (R)">⤢</button>
-    <button class="st-btn" id="b-grid" title="Grid">▦</button><button class="st-btn" id="b-spin" title="Auto putar">↻</button>
-  </nav>
-  <aside id="left-drawer"><div id="left-body" class="col"></div></aside>
+<nav id="tool-rail"><button class="st-btn" data-tool="select" title="Pilih (Q)" aria-label="Pilih (Q)"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></button><button class="st-btn" data-tool="box" title="Pilih area (B atau Ctrl+drag)" aria-label="Pilih area"><svg viewBox="0 0 24 24"><path stroke-dasharray="4 3" d="M4 4h16v16H4z"/></svg></button><button class="st-btn" data-tool="translate" title="Geser (G / W)" aria-label="Geser (G / W)"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3"/></svg></button><button class="st-btn" data-tool="rotate" title="Putar (R / E)" aria-label="Putar (R / E)"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 3v5h-5"/></svg></button><button class="st-btn" data-tool="scale" title="Skala (S)" aria-label="Skala (S)"><svg viewBox="0 0 24 24"><path d="M4 20L20 4M14 4h6v6M10 20H4v-6"/></svg></button><hr><button class="st-btn" id="b-grid" title="Grid" aria-label="Grid"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/></svg></button><button class="st-btn" id="b-spin" title="Auto putar" aria-label="Auto putar"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3"/></svg></button><button class="st-btn" id="b-del" title="Hapus (Delete)" aria-label="Hapus (Delete)"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button><span class="grow"></span><button class="st-btn" data-panel="left" title="Panel kiri" aria-label="Panel kiri"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM9 3v18"/></svg></button><button class="st-btn" data-panel="bottom" title="Panel bawah" aria-label="Panel bawah"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 15h18"/></svg></button><button class="st-btn" data-panel="right" title="Panel kanan" aria-label="Panel kanan"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM15 3v18"/></svg></button></nav>
+  <aside id="left-drawer"><div class="dhead">● Asset Library 3D<button class="x" data-panel="left" aria-label="Tutup panel kiri">✕</button></div><div id="left-body" class="col"></div></aside>
   <main id="viewport-wrap"><div id="hud"></div>
-    <div id="vtools"><button class="st-btn xs" data-cam="front">Depan</button><button class="st-btn xs" data-cam="side">Samping</button><button class="st-btn xs" data-cam="back">Belakang</button><button class="st-btn xs" data-cam="iso">3/4</button></div>
+    <div id="vtools"><button class="st-btn xs" id="b-space">Global</button><button class="st-btn xs" id="b-snap">🧲 Snap</button></div>
+    <div id="nav"><svg id="axes" viewBox="-42 -42 84 84"></svg><div><button class="st-btn xs" data-cam="front">FRT</button><button class="st-btn xs" data-cam="side">SIDE</button><button class="st-btn xs" data-cam="back">BACK</button><button class="st-btn xs" data-cam="top">TOP</button><button class="st-btn xs" data-cam="iso">ISO</button></div></div>
   </main>
   <section id="bottom-drawer">
-    <div class="wrap" id="modes"></div>
+    <button class="x" data-panel="bottom" aria-label="Tutup panel bawah">✕</button>
     <div class="wrap" id="clips"></div>
     <div class="row"><button class="st-btn xs primary" id="b-play">⏸ Jeda</button><button class="st-btn xs" id="b-stop">■ Stop</button>
       <input type="range" id="time" class="grow" min="0" max="4" step="0.01" value="0" aria-label="Timeline"><span class="mono" id="tlabel">t 0.00s</span>
       <span class="muted">Speed</span><input type="range" id="speed" min="0.1" max="2" step="0.1" value="1" aria-label="Kecepatan" style="width:80px"></div>
   </section>
-  <aside id="right-drawer"><div id="insp-head"></div><div id="insp-tabs"></div><div id="insp-body" class="col"></div></aside>
+  <aside id="right-drawer"><button class="x" data-panel="right" aria-label="Tutup panel kanan">✕</button><div id="insp-head"></div><div id="insp-tabs"></div><div id="insp-body" class="col"></div></aside>
 </div>
 <div id="toast"></div>
 <input type="file" id="f-import" accept=".json" hidden><input type="file" id="f-char" accept=".json" hidden>
