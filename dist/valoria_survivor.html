@@ -7360,6 +7360,261 @@ function spawnHitEffect(sceneRef, targetModel) {
         }
       }
 
+      /* DIBUAT OTOMATIS oleh tools/build.py */
+const matCache = () => new Map();
+function makeCtx(model, anims, mats) {
+  const getMat = (color, o = {}) => {
+    const k = color + JSON.stringify(o);
+    if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.82, metalness: 0.04, flatShading: true }, o)));
+    return mats.get(k);
+  };
+  const addPart = (parent, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true;
+    parent.add(m); return m;
+  };
+  const mk = (geo, parent, color, a) => addPart(parent, geo, getMat(color), ...a);
+  return {
+    getMat, addPart,
+    part(name, parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); parent.add(g); model.userData.parts[name] = g; return g; },
+    box: (p, w, h, d, c, ...a) => mk(new THREE.BoxGeometry(w, h, d), p, c, a),
+    ball: (p, r, c, ...a) => mk(new THREE.IcosahedronGeometry(r, 1), p, c, a),
+    cone: (p, r, h, c, ...a) => mk(new THREE.ConeGeometry(r, h, 6), p, c, a),
+    cyl: (p, rt, rb, h, c, ...a) => mk(new THREE.CylinderGeometry(rt, rb, h, 8), p, c, a),
+    onUpdate(fn) { anims.push(fn); },
+    // Aset 3D aura: 'kristal' 'bola' 'cincin' 'halo' 'duri' 'sayap' 'partikel'
+    aset3d(jenis, o = {}) {
+      const parent = model.userData.parts[o.part] || model.userData.parts.body || model.userData.parts.torso || model;
+      model.updateMatrixWorld(true);
+      const size = new THREE.Box3().setFromObject(parent).getSize(new THREE.Vector3());
+      const R = o.radius || Math.max(size.x, size.z) * 0.6 + 0.08, k = o.ukuran || 1, spd = o.kecepatan || 1;
+      const grp = new THREE.Group(); grp.name = 'fx'; parent.add(grp);
+      const mat = new THREE.MeshBasicMaterial({ color: o.warna || '#38bdf8', transparent: true, opacity: o.opasitas ?? 0.85, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+      const n = o.jumlah || ({ cincin: 2, halo: 1, sayap: 4, duri: 8, partikel: 24 })[jenis] || 6;
+      const items = [];
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2;
+        const geo = jenis === 'cincin' ? new THREE.TorusGeometry(R, 0.008 * k, 6, 36) : jenis === 'halo' ? new THREE.TorusGeometry(R * 0.55, 0.018 * k, 8, 30)
+          : jenis === 'duri' ? new THREE.ConeGeometry(0.03 * k, 0.18 * k, 4) : jenis === 'sayap' ? new THREE.ConeGeometry(0.06 * k, (0.6 - Math.floor(i / 2) * 0.1) * k, 4)
+            : jenis === 'bola' ? new THREE.SphereGeometry(0.04 * k, 8, 6) : new THREE.OctahedronGeometry((jenis === 'partikel' ? 0.022 : 0.05) * k);
+        const m = new THREE.Mesh(geo, mat); m.name = 'fx'; grp.add(m); items.push(m);
+        if (jenis === 'cincin') { m.rotation.x = Math.PI / 2; m.position.y = size.y * ((i + 1) / (n + 1) - 0.5); }
+        if (jenis === 'halo') { m.rotation.x = Math.PI / 2; m.position.y = size.y / 2 + 0.16 + i * 0.08; }
+        if (jenis === 'duri') { m.position.set(Math.cos(a) * R, size.y / 2, Math.sin(a) * R); m.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5); }
+      }
+      anims.push((dt, t) => items.forEach((m, i) => {
+        const a = i / n * Math.PI * 2 + t * spd * 1.4;
+        if (jenis === 'cincin' || jenis === 'halo') m.rotation.z = t * spd * (i % 2 ? -1 : 1);
+        else if (jenis === 'duri') m.scale.setScalar(1 + Math.sin(t * spd * 4 + i) * 0.2);
+        else if (jenis === 'sayap') { const s = i % 2 ? 1 : -1, row = Math.floor(i / 2), ang = 0.45 - row * 0.3 + Math.sin(t * spd * 2.5) * 0.16, L = (0.6 - row * 0.1) * k; m.rotation.z = -s * (Math.PI / 2 - ang); m.position.set(s * (size.x / 2 + Math.cos(ang) * L / 2), size.y * 0.3 + Math.sin(ang) * L / 2 - row * 0.08, 0); }
+        else if (jenis === 'partikel') { const u = (t * spd * 0.35 + i / n) % 1, q = i * 2.4 + t * spd; m.position.set(Math.cos(q) * R, (u - 0.5) * (size.y + 0.4), Math.sin(q) * R); m.scale.setScalar(1 - u * 0.8); }
+        else { m.position.set(Math.cos(a) * R, Math.sin(t * spd * 2 + i) * size.y * 0.25, Math.sin(a) * R); m.rotation.y = t * 3; }
+      }));
+      return grp;
+    }
+  };
+}
+
+
+function buildCreature(c, errors = []) {
+  const holder = new THREE.Group(), anims = [];
+  let model;
+  const tryRun = (label, fn) => { try { fn(); } catch (e) { errors.push(label + ': ' + e.message); } };
+  const fromLegacy = code => {
+    const names = [...code.matchAll(/function\s+([\w$]+)\s*\(/g)].map(m => m[1]);
+    const name = names.find(n => n.startsWith('create')) || names[0];
+    if (!name) throw new Error('butuh deklarasi function createX()');
+    const g = new Function('THREE', code + '\nreturn ' + name + ';')(THREE)();
+    if (!g || !g.isObject3D) throw new Error('fungsi harus mengembalikan THREE.Group');
+    return g;
+  };
+  const fromCtx = code => {
+    const g = new THREE.Group(); g.userData.parts = {};
+    new Function('THREE', 'model', 'ctx', code)(THREE, g, makeCtx(g, anims, matCache()));
+    return g;
+  };
+  try { model = c.legacy ? fromLegacy(c.model) : fromCtx(c.model); }
+  catch (e) {
+    errors.push('Model: ' + e.message);
+    const b = builtin(c.id) || builtin('sheep');
+    model = b.legacy ? fromLegacy(b.model) : fromCtx(b.model);
+  }
+  model.userData.parts = model.userData.parts || {};
+  holder.add(model);
+  const P = model.userData.parts, ctx = makeCtx(model, anims, matCache());
+  Object.entries(c.parts).forEach(([name, code]) => tryRun('Bagian ' + name, () => new Function('THREE', 'node', 'model', 'ctx', code)(THREE, P[name] || model, model, ctx)));
+  // proporsi
+  const B = c.body;
+  holder.scale.setScalar(B.size || 1);
+  Object.entries(P).forEach(([name, node]) => {
+    if (!node || !node.isObject3D) return;
+    const k = /^(body|torso)$/.test(name) ? B.body : /^head$/.test(name) ? B.head : /^neck$/.test(name) ? B.neck : /^tail$/.test(name) ? B.tail : /^leg/.test(name) ? B.legs : 0;
+    if (k) node.scale.multiplyScalar(k);
+  });
+  // override dari inspector (berdasarkan urutan anak)
+  const at = path => path === '' ? model : path.split('.').reduce((n, i) => n && n.children[i], model);
+  model.traverse(n => { n.userData.path = n === model ? '' : (n.parent.userData.path ? n.parent.userData.path + '.' : '') + n.parent.children.indexOf(n); });
+  Object.entries(c.over.transforms).forEach(([path, t]) => {
+    const n = at(path); if (!n) return;
+    if (t.pos) n.position.fromArray(t.pos);
+    if (t.rot) n.rotation.set(t.rot[0], t.rot[1], t.rot[2]);
+    if (t.scale) n.scale.fromArray(t.scale);
+    if (typeof t.visible === 'boolean') n.visible = t.visible;
+  });
+  Object.entries(c.over.materials).forEach(([path, o]) => {
+    const n = at(path); if (!n) return;
+    n.traverse(m => {
+      if (!m.isMesh || !m.material || !m.material.color || m.name === 'fx') return;
+      m.material = m.material.clone();
+      if (o.color) m.material.color.set(o.color);
+      if (o.emissive && m.material.emissive) m.material.emissive.set(o.emissive);
+      ['emissiveIntensity', 'roughness', 'metalness'].forEach(k => { if (k in o && k in m.material) m.material[k] = o[k]; });
+      if ('opacity' in o) { m.material.opacity = o.opacity; m.material.transparent = o.opacity < 1; }
+      if ('wireframe' in o) m.material.wireframe = o.wireframe;
+    });
+  });
+  (c.over.hidden || []).forEach(path => { const n = at(path); if (n) n.visible = false; });
+  if (c.aura.trim()) tryRun('Aura', () => new Function('THREE', 'model', 'ctx', c.aura)(THREE, model, ctx));
+  const rest = [];
+  model.traverse(n => { if (n !== model && n.name !== 'fx') rest.push([n, n.position.clone(), n.rotation.clone(), n.scale.clone()]); });
+  return { holder, model, rest, updates: anims, at };
+}
+
+const builtin = () => { throw new Error('model tidak bisa dibangun'); };
+      /* =======================================================================
+         Loader makhluk proyek: membaca content/creatures/ untuk golem dan goblin.
+         Berkas ini disisipkan ke game oleh tools/build.py.
+         ======================================================================= */
+      const ProjectCreatures = (() => {
+        const SLOTS = { golem: 'golemModel', goblin: 'goblinModel' };
+        const loaded = {};
+        const waiting = [];
+        const effectTickers = new Map();
+        const compiledById = new Map();
+
+        /**
+         * Menyusun fungsi animasi legacy satu kali per jenis makhluk, sehingga semua musuh
+         * sejenis berbagi daftar efek yang sama dan seluruhnya dibersihkan.
+         */
+        function compileLegacy(data, scene) {
+          if (!data.legacy || !data.anim || !data.anim.trim()) return null;
+          if (compiledById.has(data.id)) return compiledById.get(data.id);
+          const names = [...data.anim.matchAll(/function\s+([\w$]+)\s*\(/g)].map(m => m[1]);
+          const name = names.find(n => n.startsWith('update') && n !== 'updateEffects') || names[names.length - 1];
+          const code = data.anim.replace(/(?:const|let|var)\s+effects\s*=\s*\[\s*\]\s*;?/, 'const effects = __fx;');
+          const compiled = new Function('THREE', 'scene', '__fx', 'currentType',
+            code + '\nreturn { run: ' + name + ', tick: typeof updateEffects === "function" ? updateEffects : null };')(THREE, scene, [], data.id);
+          compiledById.set(data.id, compiled.run);
+          if (compiled.tick) effectTickers.set(data.id, compiled.tick);
+          return compiled.run;
+        }
+
+        /** Menyusun fungsi animasi dari data studio untuk satu model. */
+        function makeAnimator(data, built, scene) {
+          const legacyFn = compileLegacy(data, scene);
+          const clips = {};
+          if (!data.legacy) {
+            Object.entries(data.anims || {}).forEach(([clip, src]) => {
+              clips[clip] = new Function('p', 'model', 'animTime', 'elapsed', 'state', 'ctx', 'const t = animTime;\n' + src);
+            });
+          }
+          const model = built.model;
+          let last = null;
+          return (clip, time, elapsed, state) => {
+            const dt = last === null ? 0 : Math.min(0.05, Math.max(0, elapsed - last));
+            last = elapsed;
+            model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); model.scale.set(1, 1, 1);
+            built.rest.forEach(([n, p, r, s]) => { n.position.copy(p); n.rotation.copy(r); n.scale.copy(s); });
+            if (legacyFn) legacyFn(model, clip, time, elapsed, state);
+            else if (clips[clip]) clips[clip](model.userData.parts, model, time, elapsed, state, {});
+            built.updates.forEach(f => f(dt, elapsed));
+          };
+        }
+
+        /** Mengganti model musuh bawaan dengan model proyek. Model bawaan dipertahankan bila gagal. */
+        function apply(enemy, scene) {
+          const data = loaded[enemy.def.id];
+          const slot = SLOTS[enemy.def.id];
+          if (!data || !slot) return;
+          try {
+            const errors = [];
+            const built = buildCreature(data, errors);
+            if (errors.length) throw new Error(errors.join('; '));
+            built.holder.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+            built.model.userData.scene = scene;
+            const animate = makeAnimator(data, built, scene);
+            animate('idle', 0, 0, {});
+            built.model.userData.projectAnimate = animate;
+
+            const flash = [];
+            built.model.traverse(n => {
+              if (!flash.length && n.isMesh && n.material && n.material.emissive) flash.push(n.material);
+            });
+            enemy.mesh.remove(enemy.body);
+            enemy.mesh.add(built.holder);
+            enemy.body = built.holder;
+            enemy.flashMats = flash;
+            enemy[slot] = built.model;
+          } catch (error) {
+            console.warn('Makhluk proyek "' + enemy.def.id + '" gagal dipakai:', error.message);
+          }
+        }
+
+        /** Menjalankan animasi proyek; mengembalikan false bila model memakai animasi bawaan. */
+        function animate(model, clip, time, elapsed, state) {
+          const fn = model.userData.projectAnimate;
+          if (!fn) return false;
+          try { fn(clip, time, elapsed, state); }
+          catch (error) {
+            console.warn('Animasi makhluk proyek gagal:', error.message);
+            model.userData.projectAnimate = () => {};
+          }
+          return true;
+        }
+
+        const originalGolem = updateGolemAnimation;
+        updateGolemAnimation = function (model, clip, time, elapsed, state) {
+          if (!animate(model, clip, time, elapsed, state)) originalGolem.apply(this, arguments);
+        };
+        const originalGoblin = updateGoblinAnimation;
+        updateGoblinAnimation = function (model, clip, time, elapsed, state) {
+          if (!animate(model, clip, time, elapsed, state)) originalGoblin.apply(this, arguments);
+        };
+
+        const originalCreate = EnemyManager.prototype._createEnemy;
+        EnemyManager.prototype._createEnemy = function () {
+          const enemy = originalCreate.apply(this, arguments);
+          waiting.push({ enemy, scene: this.scene });
+          return enemy;
+        };
+
+        let lastTick = performance.now();
+        (function tickEffects(now) {
+          const dt = Math.min(0.05, Math.max(0, ((now || lastTick) - lastTick) / 1000));
+          lastTick = now || lastTick;
+          effectTickers.forEach(tick => tick(dt));
+          requestAnimationFrame(tickEffects);
+        })();
+
+        /** Memuat berkas makhluk yang terdaftar di manifest lalu menerapkannya. */
+        async function init() {
+          try {
+            const res = await fetch('./content/manifest.json', { cache: 'no-store' });
+            if (!res.ok) return;
+            const ids = (await res.json()).creatures || [];
+            for (const id of ids.filter(x => SLOTS[x])) {
+              const file = await fetch('./content/creatures/' + id + '.creature.json', { cache: 'no-store' });
+              if (file.ok) loaded[id] = await file.json();
+            }
+            waiting.forEach(w => apply(w.enemy, w.scene));
+          } catch (error) {
+            console.info('Makhluk proyek tidak dimuat:', error.message);
+          }
+        }
+        window.addEventListener('load', () => setTimeout(init, 0));
+        return { apply, loaded };
+      })();
+
       /* =======================================================================
          7. Shop & Ekonomi, Wardrobe Armor Modular & UI Manager
          ======================================================================= */
@@ -8387,7 +8642,7 @@ function spawnHitEffect(sceneRef, targetModel) {
             ['x','y','z'].forEach((ax,i)=>{const sc=f.scale[i]===undefined?1:f.scale[i];
               n.position[ax]=(abs?x.basePos[i]:n.position[ax])+(f.pos[i]||0);n.rotation[ax]=(abs?x.baseRot[i]:n.rotation[ax])+(f.rot[i]||0)*D;n.scale[ax]=abs?x.baseScale[i]*sc:sc;});});
         }
-        function remove(){ if(!cur)return; cur.model.parent&&cur.model.parent.remove(cur.model); cur.rig.bodyPivot.visible=true; BP&&BP.clearEffects(); BP&&BP.updateTrail(cur.model,false,1e9,cur.model,0); cur=null; }
+        function remove(){ if(!cur)return; cur.model.parent&&cur.model.parent.remove(cur.model); cur.rig.bodyPivot.visible=true; (cur.model.userData.onDispose||[]).forEach(f=>{try{f();}catch(e){console.warn(e);}}); BP&&BP.clearEffects(); BP&&BP.updateTrail(cur.model,false,1e9,cur.model,0); cur=null; }
         function near(game,p){
           const holder=Object.values(game).find(v=>v&&Array.isArray(v.enemies));
           return !!holder&&holder.enemies.some(e=>{if(!(e.hp>0))return false;const dx=e.x-p.position.x,dz=e.z-p.position.z,d=Math.hypot(dx,dz)||1;
@@ -8414,6 +8669,10 @@ function spawnHitEffect(sceneRef, targetModel) {
           if(anim==='block'&&!st.kontak)st.parryShown=false;
           pose(m,anim,t,el,st);
           BP.updateTrail(m,anim==='attack'&&u>0.3&&u<0.72,el,game.scene||p.scene,wp.slashColor||0xffffff);
+          /* Jalankan hook per frame milik karakter dan senjata (VFX, kain, rambut). */
+          const ud=m.userData;ud.animName=anim;ud.clock=(ud.clock||0)+dt;
+          const hookFrame={time:ud.clock,dt,anim,cloth:data.cloth||{},reset:fresh&&anim==='death'};
+          (ud.onUpdate||[]).forEach(fn=>{try{fn(hookFrame);}catch(e){if(!fn.failed){fn.failed=true;console.warn('Hook karakter gagal:',e);}}});
           BP.updateEffects(dt);
         }
         function preview(){

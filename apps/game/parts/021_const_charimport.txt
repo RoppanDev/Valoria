@@ -74,7 +74,7 @@
             ['x','y','z'].forEach((ax,i)=>{const sc=f.scale[i]===undefined?1:f.scale[i];
               n.position[ax]=(abs?x.basePos[i]:n.position[ax])+(f.pos[i]||0);n.rotation[ax]=(abs?x.baseRot[i]:n.rotation[ax])+(f.rot[i]||0)*D;n.scale[ax]=abs?x.baseScale[i]*sc:sc;});});
         }
-        function remove(){ if(!cur)return; cur.model.parent&&cur.model.parent.remove(cur.model); cur.rig.bodyPivot.visible=true; BP&&BP.clearEffects(); BP&&BP.updateTrail(cur.model,false,1e9,cur.model,0); cur=null; }
+        function remove(){ if(!cur)return; cur.model.parent&&cur.model.parent.remove(cur.model); cur.rig.bodyPivot.visible=true; (cur.model.userData.onDispose||[]).forEach(f=>{try{f();}catch(e){console.warn(e);}}); BP&&BP.clearEffects(); BP&&BP.updateTrail(cur.model,false,1e9,cur.model,0); cur=null; }
         function near(game,p){
           const holder=Object.values(game).find(v=>v&&Array.isArray(v.enemies));
           return !!holder&&holder.enemies.some(e=>{if(!(e.hp>0))return false;const dx=e.x-p.position.x,dz=e.z-p.position.z,d=Math.hypot(dx,dz)||1;
@@ -101,6 +101,10 @@
           if(anim==='block'&&!st.kontak)st.parryShown=false;
           pose(m,anim,t,el,st);
           BP.updateTrail(m,anim==='attack'&&u>0.3&&u<0.72,el,game.scene||p.scene,wp.slashColor||0xffffff);
+          /* Jalankan hook per frame milik karakter dan senjata (VFX, kain, rambut). */
+          const ud=m.userData;ud.animName=anim;ud.clock=(ud.clock||0)+dt;
+          const hookFrame={time:ud.clock,dt,anim,cloth:data.cloth||{},reset:fresh&&anim==='death'};
+          (ud.onUpdate||[]).forEach(fn=>{try{fn(hookFrame);}catch(e){if(!fn.failed){fn.failed=true;console.warn('Hook karakter gagal:',e);}}});
           BP.updateEffects(dt);
         }
         function preview(){
