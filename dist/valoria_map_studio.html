@@ -4912,7 +4912,7 @@
       const set = (o, k, v) => { bekas.push([o, k, o[k]]); o[k] = v; };
       const bungkus = (root, tampilkan) => {
         root.traverse((o) => {
-          set(o, 'userData', {});
+          set(o, 'userData', o.userData.model ? { view: o.userData.model.view } : {});
           if (tampilkan) set(o, 'visible', true);
           const g = o.geometry;
           if (g && g.parameters) { set(g, 'parameters', undefined); set(g, 'type', 'BufferGeometry'); set(g, 'toJSON', THREE.BufferGeometry.prototype.toJSON); }
@@ -4925,7 +4925,8 @@
         if (adaVeg) { bungkus(VEG.group, true); if (VEG.grid) set(VEG.grid, 'visible', false); }
         const kanvas = makeCanvas(albedoRes), ctx = kanvas.getContext('2d');
         ctx.drawImage(baseTerrainCanvas, 0, 0); ctx.drawImage(roadLayerCanvas, 0, 0);
-        d.baked = { objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
+        const collider = state.entities.filter((e) => !e.hidden && !String(e.assetId).startsWith('spawn')).flatMap(getEntityColliderList);
+        d.baked = { collider, fisika: walkCollide.toString(), objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
       } catch (e) {
         console.error(e); showToast('Gagal kirim: ' + e.message, 'err'); return;
       } finally {
@@ -6131,8 +6132,11 @@ function findInteractable(px,py,pz,yaw,list){
     function vegFootprints() {
       const out = [], b = new THREE.Box3();
       entityRoot.updateMatrixWorld(true);
-      entityMeshMap.forEach((grp) => {
+      entityMeshMap.forEach((grp, id) => {
         if (!grp.visible) return;
+        /* Penanda spawn dan NPC tidak menghalangi vegetasi. */
+        const ent = state.entities.find((e) => e.id === id), def = ent && getAssetDef(ent.assetId);
+        if (def && def.cat === 'npc') return;
         grp.traverse((o) => {
           if (!o.isMesh || !o.visible) return;
           b.setFromObject(o);

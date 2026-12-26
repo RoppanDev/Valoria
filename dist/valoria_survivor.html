@@ -9506,6 +9506,7 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
     });
     isi(d);
     hias(d);
+    fisika(d);
   }
 
     function isi(d) {
@@ -9538,6 +9539,41 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
     if (awal) g.player.position.set(awal.pos[0], window.VALORIA_MAP.height(awal.pos[0], awal.pos[2]), awal.pos[2]);
   }
 
+  /** Tabrakan memakai data dan fungsi yang sama dengan mode jalan di Map Studio. */
+  function fisika(d) {
+    const B = d.baked || {};
+    if (!B.collider || !B.fisika) { console.warn('Map belum membawa data tabrakan: Kirim ke Game ulang dari Studio.'); return; }
+    const g = window.valoriaGame, W = g.world, pl = g.player;
+    const jalan = new Function('return (' + B.fisika + ')')();
+    const R = 0.45;
+    /* Pintu belum bisa dibuka di game, jadi penghalang pintu tertutup dilewati dulu. */
+    const cols = B.collider.filter((c) => c.when !== 'closed');
+    const dekat = (x, z) => cols.filter((c) => Math.abs(c.x - x) < c.hw + c.hd + 4 && Math.abs(c.z - z) < c.hw + c.hd + 4);
+    const tanah = window.VALORIA_MAP.height;
+    const hitung = (x, z) => jalan(dekat(x, z), x, z, pl.position.y, pl.position.y + 1.85, R, tanah(x, z), 'Tanah', tanah);
+
+    pl._resolveObstacles = (x, z) => { const r = hitung(x, z); return { x: r.x, z: r.z }; };
+
+    /* Lantai, tangga, dan dek: hanya berlaku untuk tinggi pijakan pemain. */
+    let memperbarui = false;
+    window.VALORIA_MAP.height = (x, z) =>
+      memperbarui && x === pl.position.x && z === pl.position.z ? hitung(x, z).supportY : tanah(x, z);
+    const asliUpdate = pl.update;
+    pl.update = function () {
+      memperbarui = true;
+      try { return asliUpdate.apply(this, arguments); } finally { memperbarui = false; }
+    };
+
+    /* Monster dan hewan: dinding diteruskan ke daftar penghalang game. */
+    cols.forEach((c) => {
+      if (c.mode === 'walkable_deck' || c.maxY - tanah(c.x, c.z) < 0.6) return;
+      if (c.type === 'circle') { W.obstacles.push({ x: c.x, z: c.z, r: c.hw }); return; }
+      const co = Math.abs(Math.cos(c.ry)), si = Math.abs(Math.sin(c.ry));
+      const ex = c.hw * co + c.hd * si, ez = c.hw * si + c.hd * co;
+      W.obstacles.push({ minX: c.x - ex, maxX: c.x + ex, minZ: c.z - ez, maxZ: c.z + ez });
+    });
+  }
+
   function simpan(d) {
     return new Promise((ok, gagal) => {
       const buka = indexedDB.open('valoria_kirim', 1);
@@ -9564,6 +9600,21 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
       W.scene.add(o);
       window.VALORIA_HIASAN.push(o);
     });
+    clearInterval(window.VALORIA_CULL);
+    const daftar = [];
+    window.VALORIA_HIASAN.forEach((o) => o.traverse((m) => {
+      if (!m.isInstancedMesh || !m.userData.view) return;
+      const e = m.instanceMatrix.array, x = [], z = [];
+      for (let i = 0; i < m.count * 16; i += 16) { x.push(e[i + 12]); z.push(e[i + 14]); }
+      if (m.userData.view <= 40) m.castShadow = false;
+      daftar.push({ m, x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) });
+    }));
+    window.VALORIA_CULL = setInterval(() => {
+      const p = g.player.position;
+      daftar.forEach(({ m, x0, x1, z0, z1 }) => {
+        m.visible = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)) <= m.userData.view;
+      });
+    }, 250);
     new THREE.TextureLoader().load(B.tanah, (tex) => {
       if (W.renderer) tex.encoding = W.renderer.outputEncoding;
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 });

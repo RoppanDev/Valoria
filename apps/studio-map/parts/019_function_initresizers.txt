@@ -563,8 +563,11 @@
     function vegFootprints() {
       const out = [], b = new THREE.Box3();
       entityRoot.updateMatrixWorld(true);
-      entityMeshMap.forEach((grp) => {
+      entityMeshMap.forEach((grp, id) => {
         if (!grp.visible) return;
+        /* Penanda spawn dan NPC tidak menghalangi vegetasi. */
+        const ent = state.entities.find((e) => e.id === id), def = ent && getAssetDef(ent.assetId);
+        if (def && def.cat === 'npc') return;
         grp.traverse((o) => {
           if (!o.isMesh || !o.visible) return;
           b.setFromObject(o);
