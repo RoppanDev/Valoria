@@ -335,4 +335,3 @@
   };
   requestAnimationFrame(mulaiCek);
 })();
-</script>

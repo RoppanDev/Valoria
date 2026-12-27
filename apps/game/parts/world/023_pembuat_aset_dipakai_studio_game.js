@@ -206,4 +206,4 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
           });
       });
     })();
-  </script>
+  

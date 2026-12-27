@@ -39,17 +39,25 @@ def main():
     for m in manifests:
         cfg = json.loads(m.read_text())
         folder = m.parent / "parts"
-        extra = {p.name for p in folder.iterdir()} - set(cfg["parts"])
+        actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+        expected = set(cfg["parts"])
+        extra, missing = actual - expected, expected - actual
         if extra:
             sys.exit(f"{folder}: file tidak terdaftar di parts.json: {sorted(extra)}")
+        if missing:
+            sys.exit(f"{folder}: file di parts.json tidak ditemukan: {sorted(missing)}")
+        is_game = cfg["output"] == GAME
+        anchors = [p for p in cfg["parts"] if Path(p).name.startswith(INSERT_BEFORE)]
+        if is_game and len(anchors) != 1:
+            sys.exit("Posisi sisip runtime makhluk harus muncul tepat satu kali di game.")
         chunks, inserted = [], False
         for p in cfg["parts"]:
-            if cfg["output"] == GAME and p.startswith(INSERT_BEFORE):
+            if is_game and p == anchors[0]:
                 chunks.append(creature_runtime())
                 inserted = True
             chunks.append((folder / p).read_bytes())
-        if cfg["output"] == GAME and not inserted:
-            sys.exit("Posisi sisip runtime makhluk tidak ditemukan di game.")
+        if is_game and not inserted:
+            sys.exit("Runtime makhluk tidak berhasil disisipkan di game.")
         data = b"".join(chunks)
         (ROOT / "dist" / cfg["output"]).write_bytes(data)
         status = "dibuat"

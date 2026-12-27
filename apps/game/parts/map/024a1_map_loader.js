@@ -1,4 +1,3 @@
-<script>
 (() => {
   const KEY = 'valoria_map_terrain_v1';
 

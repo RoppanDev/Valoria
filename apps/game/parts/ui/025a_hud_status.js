@@ -1,5 +1,3 @@
-
-<script id="valoria-hud-v5-js">
 (function () {
   'use strict';
   if (window.__valoriaHudV5Init) return;

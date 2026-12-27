@@ -234,7 +234,3 @@
     init();
   }
 })();
-</script>
-
-</body>
-</html>

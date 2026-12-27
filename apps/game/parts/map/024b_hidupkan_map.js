@@ -1,4 +1,3 @@
-<script>
 /* Menghidupkan map: animasi, pintu, vegetasi padat, dan berenang. */
 (() => {
   const R = 0.45;
@@ -391,4 +390,3 @@
     loopId = requestAnimationFrame(putar);
   };
 })();
-</script>
