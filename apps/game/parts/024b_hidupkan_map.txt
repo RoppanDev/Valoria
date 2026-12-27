@@ -39,6 +39,113 @@
     return { csg, nameParts, driver, getMat, addPart, createGableRoof, nama, nilai };
   }
 
+  function batchFountainFlowers(group) {
+    if (typeof THREE.InstancedMesh !== 'function') return false;
+
+    const palette = new Map([['f28eb2', 190], ['b993e8', 190], ['fff8f2', 180]]);
+    const isSphere = (mesh, radius, width, height) => {
+      const p = mesh.geometry && mesh.geometry.parameters;
+      return mesh.isMesh && mesh.geometry.type === 'SphereGeometry' &&
+        p.radius === radius && p.widthSegments === width && p.heightSegments === height;
+    };
+    const isMaterial = (mesh, color, roughness) => {
+      const m = mesh.material;
+      return m && m.isMeshStandardMaterial && m.color.getHexString() === color &&
+        m.roughness === roughness && !m.transparent && m.opacity === 1;
+    };
+    const isPetal = (mesh) => isSphere(mesh, 0.042, 8, 6) &&
+      [...palette.keys()].some((color) => isMaterial(mesh, color, 0.55) || (color === 'fff8f2' && isMaterial(mesh, color, 0.5)));
+    const isCenter = (mesh) => isSphere(mesh, 0.024, 8, 6) && isMaterial(mesh, 'ffd966', 0.45);
+    const isLeaf = (mesh) => isSphere(mesh, 0.065, 7, 5) && isMaterial(mesh, '377334', 0.72);
+    const safeMesh = (mesh) => {
+      if (!mesh.visible || mesh.layers.mask !== group.layers.mask || mesh.renderOrder !== 0 ||
+          Object.keys(mesh.userData || {}).length || mesh.isSkinnedMesh || mesh.isInstancedMesh ||
+          mesh.morphTargetInfluences || Array.isArray(mesh.material)) return false;
+      for (let parent = mesh.parent; parent && parent !== group; parent = parent.parent) {
+        if (!parent.visible) return false;
+      }
+      return true;
+    };
+
+    const planters = group.children.filter((node) => node.isGroup && node.children.some((child) => child.isGroup));
+    if (planters.length !== 8) return false;
+
+    const petalsByColor = new Map(), centers = [], leaves = [], selected = new Set();
+    let centerMaterial = null, leafMaterial = null;
+    for (const planter of planters) {
+      const flowers = planter.children.filter((child) => child.isGroup);
+      const planterLeaves = planter.children.filter(isLeaf);
+      if (flowers.length !== 7 || planterLeaves.length !== 8) return false;
+      for (const leaf of planterLeaves) {
+        if (!safeMesh(leaf) || (leafMaterial && leaf.material !== leafMaterial)) return false;
+        leafMaterial = leaf.material;
+        leaves.push(leaf);
+        selected.add(leaf);
+      }
+      for (const flower of flowers) {
+        if (flower.children.length !== 11) return false;
+        const flowerPetals = flower.children.filter(isPetal);
+        const flowerCenters = flower.children.filter(isCenter);
+        if (flowerPetals.length !== 10 || flowerCenters.length !== 1) return false;
+        const material = flowerPetals[0].material;
+        const color = material.color.getHexString();
+        if (!palette.has(color) || flowerPetals.some((mesh) =>
+          !safeMesh(mesh) || mesh.material !== material || !isPetal(mesh))) return false;
+        if (!petalsByColor.has(color)) petalsByColor.set(color, { material, meshes: [] });
+        const batch = petalsByColor.get(color);
+        if (batch.material !== material) return false;
+        batch.meshes.push(...flowerPetals);
+        flowerPetals.forEach((mesh) => selected.add(mesh));
+        const center = flowerCenters[0];
+        if (!safeMesh(center) || (centerMaterial && center.material !== centerMaterial)) return false;
+        centerMaterial = center.material;
+        centers.push(center);
+        selected.add(center);
+      }
+    }
+
+    if (leaves.length !== 64 || centers.length !== 56 ||
+        [...palette].some(([color, count]) => !petalsByColor.has(color) || petalsByColor.get(color).meshes.length !== count)) return false;
+
+    let signatureCount = 0, hasUnselectedTarget = false;
+    group.traverse((node) => {
+      if (node.isMesh && (isPetal(node) || isCenter(node) || isLeaf(node))) {
+        signatureCount++;
+        if (!selected.has(node)) hasUnselectedTarget = true;
+      }
+    });
+    if (hasUnselectedTarget || signatureCount !== selected.size) return false;
+
+    group.updateMatrixWorld(true);
+    const determinant = group.matrixWorld.determinant();
+    if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-12) return false;
+    const inverseGroup = group.matrixWorld.clone().invert();
+    const matrixFor = (source) => new THREE.Matrix4().multiplyMatrices(inverseGroup, source.matrixWorld);
+    const entries = [
+      ...[...palette.keys()].map((color) => ({ meshes: petalsByColor.get(color).meshes, material: petalsByColor.get(color).material })),
+      { meshes: centers, material: centerMaterial },
+      { meshes: leaves, material: leafMaterial }
+    ].map((batch) => ({
+      ...batch,
+      matrices: batch.meshes.map((source) => matrixFor(source))
+    }));
+    if (entries.some((batch) => batch.matrices.some((matrix) => !matrix.elements.every(Number.isFinite)))) return false;
+
+    const batches = entries.map((batch) => {
+      const instanced = new THREE.InstancedMesh(batch.meshes[0].geometry, batch.material, batch.meshes.length);
+      batch.matrices.forEach((matrix, index) => instanced.setMatrixAt(index, matrix));
+      instanced.instanceMatrix.needsUpdate = true;
+      instanced.castShadow = batch.meshes[0].castShadow;
+      instanced.receiveShadow = batch.meshes[0].receiveShadow;
+      instanced.layers.mask = group.layers.mask;
+      instanced.frustumCulled = false;
+      return instanced;
+    });
+    batches.forEach((batch) => group.add(batch));
+    selected.forEach((mesh) => mesh.parent.remove(mesh));
+    return true;
+  }
+
   function buatObjek(alat, data, ent, cfg) {
     const pabrik = data.kode
       ? new Function('THREE', 'ctx', 'c1', 'c2', alat.nameParts(data.kode))
@@ -59,6 +166,9 @@
     if (fn && cfg && Object.keys(cfg).length) { const d = alat.driver(buat, hasil.group, cfg); if (d.parts.length) fn = d; }
     hasil.group.position.set(...ent.pos); hasil.group.rotation.set(...ent.rot); hasil.group.scale.set(...ent.scale);
     hasil.group.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+    if (ent.assetId === 'fountain' && !batchFountainFlowers(hasil.group)) {
+      console.warn('Batch bunga fountain dilewati: struktur atau jumlah mesh tidak sesuai.');
+    }
     return { group: hasil.group, fn };
   }
 

@@ -2246,139 +2246,220 @@
     }
     /* END VALORIA MMORPG HUD v3 */
 
-  
-    /* VALORIA MMORPG HUD v4 */
+    /* VALORIA MMORPG HUD v5 */
     :root {
-      --v4-bg-glass: rgba(16, 12, 9, 0.78);
-      --v4-bg-deep: rgba(10, 8, 6, 0.88);
-      --v4-gold: #f5d88b;
-      --v4-gold-mid: #d6a856;
-      --v4-gold-deep: #8f621f;
-      --v4-border: rgba(214, 168, 86, 0.56);
-      --v4-text: #f7ecd2;
-      --v4-text-soft: #dfd0ad;
-      --v4-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --v5-gold: #f5d88b;
+      --v5-gold-mid: #d6a856;
+      --v5-gold-deep: #8f621f;
+      --v5-text: #f7ecd2;
+      --v5-text-soft: #dfd0ad;
+      --v5-purple-rim: #c487ff;
+      --v5-purple-deep: #5e2a9e;
+      --v5-ease: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    /* 1. UNIT FRAME KIRI ATAS */
+    /* Hapus strip di bawah kompas jika masih ada di DOM */
+    #v4-quest-strip {
+      display: none !important;
+    }
+
+    /* =====================================================================
+       1. UNIT FRAME KIRI ATAS — SESUAI REFERENSI PROFIL (TANPA KOTAK LUAR)
+       ===================================================================== */
     body #gta-hud.mmorpg-unit-frame {
       position: fixed !important;
-      top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+      top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
       left: calc(env(safe-area-inset-left, 0px) + 14px) !important;
       bottom: auto !important;
       right: auto !important;
-      width: 282px !important;
+      width: 308px !important;
       display: flex !important;
       flex-direction: column !important;
       gap: 6px !important;
       z-index: 28 !important;
       pointer-events: none !important;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
     }
 
     body #gta-hud.mmorpg-unit-frame .uf-top {
       position: relative !important;
       display: flex !important;
-      align-items: center !important;
-      gap: 10px !important;
-      padding: 8px 10px 8px 8px !important;
-      border-radius: 34px 8px 8px 34px !important;
-      background: linear-gradient(115deg, rgba(28, 21, 14, 0.9) 0%, rgba(12, 10, 8, 0.78) 100%) !important;
-      border: 1.5px solid var(--v4-border) !important;
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 232, 175, 0.16) !important;
-      backdrop-filter: blur(6px) !important;
-      -webkit-backdrop-filter: blur(6px) !important;
+      align-items: flex-start !important;
+      gap: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      overflow: visible !important;
     }
 
+    /* Lingkaran Avatar Metalik + 4 Ujung Berlian + Crest Ungu */
     body #gta-hud.mmorpg-unit-frame .uf-avatar {
       position: relative !important;
-      width: 54px !important;
-      height: 54px !important;
-      flex: 0 0 54px !important;
+      width: 82px !important;
+      height: 82px !important;
+      flex: 0 0 82px !important;
+      margin-top: 3px !important;
+      margin-right: -14px !important;
       border-radius: 50% !important;
-      border: 2.5px solid #ecc66e !important;
-      background: radial-gradient(circle at 35% 28%, #47392b, #1a140e 74%) !important;
-      box-shadow:
-        0 0 0 2px rgba(14, 10, 6, 0.92),
-        0 4px 12px rgba(0, 0, 0, 0.65),
-        inset 0 0 12px rgba(245, 216, 139, 0.24) !important;
-      overflow: hidden !important;
-      display: grid !important;
-      place-items: center !important;
+      border: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+      z-index: 6 !important;
+      display: block !important;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65)) !important;
     }
 
-    body #gta-hud.mmorpg-unit-frame .uf-avatar svg {
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-ring {
+      position: absolute !important;
+      inset: 0 !important;
+      border-radius: 50% !important;
+      padding: 3px !important;
+      background: linear-gradient(155deg, #f1f4f8 0%, #99a3ae 28%, #586069 55%, #d6b878 82%, #725525 100%) !important;
+      box-shadow: 0 0 0 1.5px #1a1510, inset 0 1px 2px rgba(255, 255, 255, 0.55) !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-clip {
+      position: relative !important;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 50% !important;
+      overflow: hidden !important;
+      background: radial-gradient(circle at 42% 30%, #3a4f66 0%, #1c2836 60%, #0e141b 100%) !important;
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-clip svg {
       width: 100% !important;
       height: 100% !important;
       display: block !important;
     }
 
+    /* Finial berlian kecil di atas, kiri, bawah bezel */
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial {
+      position: absolute !important;
+      width: 8px !important;
+      height: 8px !important;
+      background: linear-gradient(135deg, #fff5d9, #a98e5b) !important;
+      border: 1px solid #1b140d !important;
+      transform: translate(-50%, -50%) rotate(45deg) !important;
+      pointer-events: none !important;
+      z-index: 7 !important;
+    }
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial.top { left: 50% !important; top: 0 !important; }
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial.bot { left: 50% !important; top: 100% !important; }
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial.lft { left: 0 !important; top: 50% !important; }
+
+    /* Crest permata ungu di kanan bawah lingkaran avatar */
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest {
+      position: absolute !important;
+      right: -2px !important;
+      bottom: -3px !important;
+      width: 24px !important;
+      height: 24px !important;
+      transform: rotate(45deg) !important;
+      border-radius: 4px !important;
+      background: linear-gradient(135deg, #e5c6ff 0%, #9b4df0 42%, #4a1c80 100%) !important;
+      border: 1.5px solid #f0d7ff !important;
+      box-shadow: 0 0 0 1.5px #1e0b35, 0 0 10px rgba(178, 96, 255, 0.72), inset 0 1px 2px rgba(255, 255, 255, 0.5) !important;
+      display: grid !important;
+      place-items: center !important;
+      z-index: 8 !important;
+      pointer-events: none !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest svg {
+      width: 14px !important;
+      height: 14px !important;
+      transform: rotate(-45deg) !important;
+      display: block !important;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8)) !important;
+    }
+
+    /* Kolom kanan: pita nama memudar + 4 bar chevron bertingkat + badge ADV */
+    body #gta-hud.mmorpg-unit-frame .v5-uf-info,
     body #gta-hud.mmorpg-unit-frame .uf-info,
     body #gta-hud.mmorpg-unit-frame .uf-top > div:not(.uf-avatar) {
+      position: relative !important;
       flex: 1 1 auto !important;
       min-width: 0 !important;
       display: flex !important;
       flex-direction: column !important;
-      gap: 4px !important;
+      gap: 3px !important;
+      padding: 0 !important;
+      z-index: 2 !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .v5-uf-head,
+    body #gta-hud.mmorpg-unit-frame .v5-uf-info > .uf-name {
+      display: flex !important;
+      align-items: center !important;
+      height: 22px !important;
+      padding: 0 18px 0 22px !important;
+      margin: 0 0 1px 0 !important;
+      background: linear-gradient(90deg, rgba(16, 26, 38, 0.9) 0%, rgba(20, 32, 46, 0.68) 62%, transparent 100%) !important;
+      border-top: 1px solid rgba(210, 224, 240, 0.2) !important;
+      border-image: linear-gradient(90deg, rgba(210, 224, 240, 0.28), rgba(210, 224, 240, 0.08) 65%, transparent) 1 !important;
+      border-bottom: 0 !important;
+      border-left: 0 !important;
+      border-right: 0 !important;
+      overflow: hidden !important;
     }
 
     body #gta-hud.mmorpg-unit-frame .uf-name {
-      font-family: var(--font-display, 'Cinzel', Georgia, serif) !important;
-      font-size: 11px !important;
+      font-family: var(--font-ui, 'Inter', sans-serif) !important;
+      font-size: 11.5px !important;
       font-weight: 800 !important;
-      letter-spacing: 0.08em !important;
-      color: var(--v4-text) !important;
-      text-shadow: 0 1px 3px #000 !important;
+      letter-spacing: 0.07em !important;
+      color: #f8f5ec !important;
+      text-transform: uppercase !important;
+      text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.72) !important;
       white-space: nowrap !important;
       overflow: hidden !important;
       text-overflow: ellipsis !important;
     }
 
-    body #gta-hud.mmorpg-unit-frame .v4-uf-badge {
-      display: inline-flex !important;
-      align-items: center !important;
-      justify-content: center !important;
-      padding: 1px 6px !important;
-      border-radius: 3px !important;
-      background: linear-gradient(180deg, #f0ce76, #a97622) !important;
-      color: #1c1205 !important;
-      font-size: 9px !important;
-      font-weight: 800 !important;
-      letter-spacing: 0.07em !important;
-      text-shadow: none !important;
-      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45) !important;
-    }
-
-    /* Bar HP & ST penuh, LP & HS berdampingan 2 kolom */
+    /* 4 Bar Bertingkat Berujung Lancip (Chevron) dengan Bevel Logam */
     body #vitals.uf-bars {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 4px 5px !important;
+      position: relative !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      gap: 3px !important;
       width: 100% !important;
       padding: 0 !important;
       margin: 0 !important;
       background: transparent !important;
       border: 0 !important;
       box-shadow: none !important;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65)) !important;
     }
 
     body #vitals.uf-bars .vital {
       position: relative !important;
       display: block !important;
-      width: 100% !important;
-      min-width: 0 !important;
+      padding: 1.5px !important;
       margin: 0 !important;
-      padding: 0 !important;
+      min-width: 0 !important;
+      background: linear-gradient(180deg, #dde4ec 0%, #6b7582 48%, #3c424b 100%) !important;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%) !important;
     }
 
-    body #vitals.uf-bars .vital:nth-child(1),
-    body #vitals.uf-bars .vital:nth-child(2) {
-      grid-column: 1 / -1 !important;
+    body #vitals.uf-bars .vital:nth-child(1) { width: 100% !important; height: 20px !important; }
+    body #vitals.uf-bars .vital:nth-child(2) { width: 90% !important; height: 16px !important; }
+    body #vitals.uf-bars .vital:nth-child(3) { width: 81% !important; height: 14.5px !important; }
+    body #vitals.uf-bars .vital:nth-child(4) {
+      width: 72% !important;
+      height: 15.5px !important;
+      background: linear-gradient(180deg, #f3dc98 0%, #a5772a 52%, #5c3f14 100%) !important;
     }
-
-    body #vitals.uf-bars .vital:nth-child(1) { height: 18px !important; }
-    body #vitals.uf-bars .vital:nth-child(2) { height: 14px !important; }
-    body #vitals.uf-bars .vital:nth-child(3),
-    body #vitals.uf-bars .vital:nth-child(4) { height: 13px !important; }
 
     body #vitals.uf-bars .vital-ring {
       position: relative !important;
@@ -2386,18 +2467,19 @@
       height: 100% !important;
       flex: none !important;
       display: block !important;
-      border-radius: 3px !important;
-      background: rgba(8, 6, 4, 0.88) !important;
-      border: 1px solid rgba(214, 168, 86, 0.44) !important;
-      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 232, 178, 0.14) !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: #14110f !important;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85) !important;
       overflow: hidden !important;
+      clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%) !important;
     }
 
     body #vitals.uf-bars .vital-ring::after {
       content: '' !important;
       position: absolute !important;
-      inset: 0 0 52% 0 !important;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.02)) !important;
+      inset: 0 0 50% 0 !important;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.03)) !important;
       pointer-events: none !important;
       z-index: 2 !important;
     }
@@ -2411,7 +2493,7 @@
       height: 100% !important;
       width: calc(var(--progress, 100) * 1%) !important;
       max-width: 100% !important;
-      border-radius: 2px !important;
+      border-radius: 0 !important;
       -webkit-mask: none !important;
       mask: none !important;
       transition: filter 180ms ease, opacity 180ms ease !important;
@@ -2420,27 +2502,25 @@
     body #vitals.uf-bars #hp-fill,
     body #vitals.uf-bars .vital-hp .bar-fill,
     body #vitals.uf-bars .vital:nth-child(1) .bar-fill {
-      background: linear-gradient(90deg, #7e1717 0%, #d9352e 65%, #f46c5e 100%) !important;
-      box-shadow: inset 0 -1px 2px rgba(60, 0, 0, 0.65) !important;
+      background: linear-gradient(90deg, #741212 0%, #c92d25 58%, #f05a47 100%) !important;
     }
 
     body #vitals.uf-bars #stamina-fill,
     body #vitals.uf-bars .vital-st .bar-fill,
     body #vitals.uf-bars .vital:nth-child(2) .bar-fill {
-      background: linear-gradient(90deg, #9d6a0c 0%, #e6b324 65%, #ffe06e 100%) !important;
-      box-shadow: inset 0 -1px 2px rgba(70, 44, 0, 0.55) !important;
+      background: linear-gradient(90deg, #8e5f0d 0%, #dba421 58%, #ffe173 100%) !important;
     }
 
     body #vitals.uf-bars #hunger-fill,
     body #vitals.uf-bars .vital-hu .bar-fill,
     body #vitals.uf-bars .vital:nth-child(3) .bar-fill {
-      background: linear-gradient(90deg, #9e4512 0%, #e37f2a 68%, #ffb457 100%) !important;
+      background: linear-gradient(90deg, #3c6a1e 0%, #63a432 58%, #98d452 100%) !important;
     }
 
     body #vitals.uf-bars #thirst-fill,
     body #vitals.uf-bars .vital-th .bar-fill,
     body #vitals.uf-bars .vital:nth-child(4) .bar-fill {
-      background: linear-gradient(90deg, #135994 0%, #2f99eb 68%, #76d4ff 100%) !important;
+      background: linear-gradient(90deg, #16497a 0%, #2d87cc 58%, #6ec8f7 100%) !important;
     }
 
     body #vitals.uf-bars .vital-ring i {
@@ -2449,79 +2529,129 @@
 
     body #vitals.uf-bars .uf-lbl {
       position: absolute !important;
-      left: 5px !important;
+      left: 20px !important;
       top: 50% !important;
       transform: translateY(-50%) !important;
-      z-index: 3 !important;
-      font-size: 8px !important;
+      z-index: 4 !important;
+      font-family: var(--font-ui, 'Inter', sans-serif) !important;
+      font-size: 7.5px !important;
       font-weight: 800 !important;
-      letter-spacing: 0.05em !important;
+      letter-spacing: 0.04em !important;
       line-height: 1 !important;
-      color: rgba(255, 245, 222, 0.94) !important;
-      text-shadow: 0 1px 2px #000, 0 0 3px rgba(0, 0, 0, 0.95) !important;
+      color: rgba(255, 248, 232, 0.88) !important;
+      text-shadow: 0 1px 2px #000, 0 0 3px #000 !important;
       pointer-events: none !important;
+    }
+
+    body #vitals.uf-bars .vital:nth-child(3) .uf-lbl,
+    body #vitals.uf-bars .vital:nth-child(4) .uf-lbl {
+      left: 26px !important;
     }
 
     body #vitals.uf-bars .uf-val {
       position: absolute !important;
-      left: 54% !important;
+      left: 53% !important;
       top: 50% !important;
       transform: translate(-50%, -50%) !important;
-      z-index: 3 !important;
+      z-index: 4 !important;
       font-family: var(--font-ui, 'Inter', sans-serif) !important;
       font-size: 9.5px !important;
       font-weight: 800 !important;
       font-variant-numeric: tabular-nums !important;
       line-height: 1 !important;
       letter-spacing: 0.02em !important;
-      color: #fff9ec !important;
-      text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.95) !important;
+      color: #fffbf2 !important;
+      text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.96) !important;
       white-space: nowrap !important;
       pointer-events: none !important;
     }
 
-    body #vitals.uf-bars .vital:nth-child(1) .uf-val { font-size: 10.5px !important; left: 50% !important; }
-    body #vitals.uf-bars .vital:nth-child(2) .uf-val { font-size: 9px !important; left: 50% !important; }
+    body #vitals.uf-bars .vital:nth-child(1) .uf-val { font-size: 10.5px !important; }
+    body #vitals.uf-bars .vital:nth-child(2) .uf-val { font-size: 9px !important; }
     body #vitals.uf-bars .vital:nth-child(3) .uf-val,
-    body #vitals.uf-bars .vital:nth-child(4) .uf-val { font-size: 8.5px !important; left: 58% !important; }
+    body #vitals.uf-bars .vital:nth-child(4) .uf-val {
+      font-size: 8.5px !important;
+      left: 56% !important;
+    }
+
+    /* Badge Heksagonal Ungu (ADV) di kanan baris bawah */
+    body #gta-hud.mmorpg-unit-frame .v4-uf-badge {
+      position: absolute !important;
+      left: calc(72% + 9px) !important;
+      bottom: -0.5px !important;
+      top: auto !important;
+      right: auto !important;
+      height: 17px !important;
+      min-width: 48px !important;
+      padding: 0 11px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: linear-gradient(180deg, #9152d1 0%, #4b2378 100%) !important;
+      color: #fff6ff !important;
+      font-family: var(--font-ui, 'Inter', sans-serif) !important;
+      font-size: 9px !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.08em !important;
+      line-height: 1 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%) !important;
+      filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.65)) !important;
+      z-index: 5 !important;
+      pointer-events: none !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .v4-uf-badge::before {
+      content: '' !important;
+      position: absolute !important;
+      inset: 1.5px !important;
+      background: linear-gradient(180deg, #522980 0%, #2a1247 100%) !important;
+      clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%) !important;
+      z-index: -1 !important;
+    }
 
     body #vitals.uf-bars .bar-fill.low {
-      animation: v4LowPulse 0.75s ease-in-out infinite alternate !important;
+      animation: v5LowPulse 0.75s ease-in-out infinite alternate !important;
     }
-    @keyframes v4LowPulse {
+    @keyframes v5LowPulse {
       from { opacity: 1; }
       to { opacity: 0.45; }
     }
 
+    /* Baris Buff aktif tepat di bawah bar status */
     body #buff-container {
       display: flex !important;
       flex-wrap: wrap !important;
       gap: 4px !important;
-      padding-left: 12px !important;
-      margin-top: 2px !important;
+      padding-left: 84px !important;
+      margin-top: 1px !important;
     }
 
     body #buff-container .buff-pill {
-      border-radius: 4px !important;
+      border-radius: 5px !important;
       padding: 2px 7px !important;
-      font-size: 9.5px !important;
-      background: rgba(18, 14, 10, 0.82) !important;
-      border: 1px solid rgba(214, 168, 86, 0.52) !important;
-      color: var(--v4-text) !important;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
+      font-size: 9px !important;
+      background: rgba(16, 18, 22, 0.84) !important;
+      border: 1px solid rgba(214, 168, 86, 0.56) !important;
+      color: var(--v5-text) !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
     }
 
-    /* 2. KOMPAS ATAS (TRANSLUSEN + FADE TEPI) */
+    /* =====================================================================
+       2. KOMPAS ATAS (TRANSLUSEN, TANPA STRIP DI BAWAHNYA)
+       ===================================================================== */
     body #compass-wrap {
       position: fixed !important;
       top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
       left: 50% !important;
       transform: translateX(-50%) !important;
-      padding: 9px 20px 6px !important;
+      padding: 9px 22px 6px !important;
       border-radius: 0 !important;
-      background: linear-gradient(90deg, transparent 0%, rgba(16, 12, 9, 0.58) 20%, rgba(16, 12, 9, 0.62) 50%, rgba(16, 12, 9, 0.58) 80%, transparent 100%) !important;
+      background: linear-gradient(90deg, transparent 0%, rgba(16, 12, 9, 0.52) 20%, rgba(16, 12, 9, 0.58) 50%, rgba(16, 12, 9, 0.52) 80%, transparent 100%) !important;
       border: 0 !important;
-      border-bottom: 1px solid transparent !important;
       box-shadow: none !important;
       backdrop-filter: none !important;
       -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 16%, #000 84%, transparent 100%) !important;
@@ -2567,99 +2697,29 @@
     }
 
     body .compass-tick {
-      color: var(--v4-text-soft) !important;
+      color: var(--v5-text-soft) !important;
       font-weight: 700 !important;
       font-size: 10px !important;
-      text-shadow: 0 1px 4px #000, 0 0 8px rgba(0, 0, 0, 0.8) !important;
+      text-shadow: 0 1px 4px #000, 0 0 8px rgba(0, 0, 0, 0.85) !important;
     }
 
     body .compass-tick.cardinal {
-      color: var(--v4-gold) !important;
+      color: var(--v5-gold) !important;
       font-size: 12px !important;
       font-weight: 800 !important;
     }
 
-    /* 3. STRIP OBJEKTIF / NAVIGASI (LIVE DARI DATA ZONA + KOORDINAT) */
-    #v4-quest-strip {
-      position: fixed;
-      top: calc(env(safe-area-inset-top, 0px) + 46px);
-      left: 50%;
-      transform: translateX(-50%);
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      padding: 4px 12px;
-      min-width: 196px;
-      max-width: min(360px, 46vw);
-      border-radius: 6px;
-      background: linear-gradient(90deg, rgba(16, 12, 9, 0.68), rgba(22, 16, 11, 0.8), rgba(16, 12, 9, 0.68));
-      border: 1px solid rgba(214, 168, 86, 0.36);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34);
-      backdrop-filter: blur(5px);
-      -webkit-backdrop-filter: blur(5px);
-      pointer-events: none;
-      z-index: 25;
-      color: var(--v4-text);
-      font-family: var(--font-ui, 'Inter', sans-serif);
-    }
-
-    #v4-quest-strip .v4-q-icon {
-      width: 18px;
-      height: 18px;
-      flex: 0 0 18px;
-      border-radius: 3px;
-      background: rgba(214, 168, 86, 0.16);
-      border: 1px solid rgba(214, 168, 86, 0.52);
-      display: grid;
-      place-items: center;
-      color: var(--v4-gold);
-      font-size: 10px;
-      line-height: 1;
-    }
-
-    #v4-quest-strip .v4-q-body {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      gap: 1px;
-    }
-
-    #v4-quest-strip .v4-q-title {
-      font-size: 10.5px;
-      font-weight: 800;
-      letter-spacing: 0.03em;
-      color: var(--v4-text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-shadow: 0 1px 2px #000;
-    }
-
-    #v4-quest-strip .v4-q-title em {
-      font-style: normal;
-      color: var(--v4-gold);
-      margin-right: 4px;
-    }
-
-    #v4-quest-strip .v4-q-sub {
-      font-size: 9px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--v4-text-soft);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Toast sistem digeser di bawah strip objektif */
+    /* Toast naik tepat di bawah kompas setelah strip dihapus */
     body #toast-container {
-      top: calc(env(safe-area-inset-top, 0px) + 88px) !important;
+      top: calc(env(safe-area-inset-top, 0px) + 46px) !important;
     }
 
-    /* 4. KANAN ATAS: MENU CEPAT BERLABEL + GOLD + MINIMAP BERBEZEL */
+    /* =====================================================================
+       3. MENU UTAMA KANAN ATAS — IKON ILUSTRASI MELAYANG TANPA KOTAK
+       ===================================================================== */
     body #hud-right-cluster {
       position: fixed !important;
-      top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+      top: calc(env(safe-area-inset-top, 0px) + 8px) !important;
       right: calc(env(safe-area-inset-right, 0px) + 14px) !important;
       display: flex !important;
       flex-direction: column !important;
@@ -2670,47 +2730,71 @@
 
     body #hud-actions {
       display: flex !important;
-      align-items: center !important;
-      gap: 5px !important;
+      align-items: flex-start !important;
+      gap: 6px !important;
     }
 
-    body #hud-actions .icon-btn {
+    body #hud-actions .icon-btn,
+    body #hud-actions .v5-menu-btn {
+      position: relative !important;
       display: inline-flex !important;
       flex-direction: column !important;
       align-items: center !important;
-      justify-content: center !important;
+      justify-content: flex-start !important;
       gap: 2px !important;
       width: auto !important;
-      min-width: 42px !important;
-      height: 42px !important;
-      padding: 4px 7px !important;
+      min-width: 44px !important;
+      height: auto !important;
+      min-height: 46px !important;
+      padding: 2px 3px !important;
+      margin: 0 !important;
+      border: 0 !important;
       border-radius: 8px !important;
-      background: linear-gradient(180deg, rgba(32, 24, 16, 0.86), rgba(14, 10, 7, 0.86)) !important;
-      border: 1px solid rgba(214, 168, 86, 0.5) !important;
-      color: var(--v4-text) !important;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 232, 175, 0.14) !important;
-      backdrop-filter: blur(5px) !important;
-      -webkit-backdrop-filter: blur(5px) !important;
-      transition: transform 160ms var(--v4-ease), border-color 160ms ease, background 160ms ease !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      color: #fffaf0 !important;
+      cursor: pointer !important;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+      transition: transform 150ms var(--v5-ease), filter 150ms ease !important;
     }
 
-    body #hud-actions .icon-btn svg {
-      width: 17px !important;
-      height: 17px !important;
+    body #hud-actions .icon-btn[data-v5-role="menu"] { order: 1 !important; }
+    body #hud-actions .icon-btn[data-v5-role="tas"] { order: 2 !important; }
+    body #hud-actions .v5-menu-btn[data-v5-role="karakter"] { order: 3 !important; }
+    body #hud-actions .v5-menu-btn[data-v5-role="toko"] { order: 4 !important; }
+    body #hud-actions .icon-btn[data-v5-role="suara"] { order: 5 !important; }
+    body #hud-actions .icon-btn[data-v5-role="info"] { order: 6 !important; }
+    body #hud-actions .icon-btn[data-v5-role="debug"] { order: 7 !important; }
+
+    body #hud-actions .icon-btn svg,
+    body #hud-actions .v5-menu-btn svg {
+      width: 30px !important;
+      height: 30px !important;
       display: block !important;
       flex: 0 0 auto !important;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.72)) !important;
     }
 
-    body #hud-actions .icon-btn::after {
+    body #hud-actions .icon-btn::after,
+    body #hud-actions .v5-menu-btn::after {
       content: attr(data-hud-lbl);
       font-family: var(--font-ui, 'Inter', sans-serif);
-      font-size: 8px;
-      font-weight: 700;
-      letter-spacing: 0.03em;
-      line-height: 1;
-      color: var(--v4-text-soft);
-      text-transform: none;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      line-height: 1.05;
+      color: #fff9eb;
+      text-shadow:
+        0 1px 0 #1a120a,
+        0 -1px 0 #1a120a,
+        1px 0 0 #1a120a,
+        -1px 0 0 #1a120a,
+        0 2px 4px rgba(0, 0, 0, 0.9);
       white-space: nowrap;
+      text-transform: none;
     }
 
     body #hud-actions .icon-btn:not([data-hud-lbl])::after {
@@ -2718,17 +2802,53 @@
     }
 
     body #hud-actions .icon-btn:hover,
-    body #hud-actions .icon-btn.active {
-      border-color: var(--v4-gold) !important;
-      background: linear-gradient(180deg, rgba(72, 50, 22, 0.92), rgba(34, 23, 11, 0.92)) !important;
-      transform: translateY(-1px) !important;
-      color: #fff6df !important;
+    body #hud-actions .v5-menu-btn:hover {
+      background: transparent !important;
+      border: 0 !important;
+      transform: translateY(-2px) scale(1.06) !important;
+      filter: brightness(1.12) drop-shadow(0 0 8px rgba(245, 216, 139, 0.45)) !important;
     }
 
-    body #hud-actions .icon-btn:active {
-      transform: scale(0.94) !important;
+    body #hud-actions .icon-btn:active,
+    body #hud-actions .v5-menu-btn:active {
+      transform: scale(0.92) !important;
     }
 
+    body #hud-actions .icon-btn.active svg {
+      filter: drop-shadow(0 0 8px rgba(255, 224, 128, 0.95)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)) !important;
+    }
+
+    body #hud-actions .v5-menu-btn[data-v5-role="toko"].v5-in-range svg {
+      filter: drop-shadow(0 0 10px rgba(255, 218, 102, 0.98)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)) !important;
+      animation: v5ShopGlow 1.1s ease-in-out infinite alternate !important;
+    }
+
+    @keyframes v5ShopGlow {
+      from { transform: scale(1); }
+      to { transform: scale(1.07); }
+    }
+
+    body #hud-actions .icon-btn[data-v5-role="debug"] .v5-f3-tag {
+      position: absolute !important;
+      top: 0 !important;
+      right: 1px !important;
+      padding: 0 3px !important;
+      border-radius: 3px !important;
+      background: rgba(24, 18, 12, 0.9) !important;
+      border: 1px solid rgba(245, 216, 139, 0.65) !important;
+      color: #f5d88b !important;
+      font-size: 6.5px !important;
+      font-weight: 800 !important;
+      line-height: 1.25 !important;
+      letter-spacing: 0.02em !important;
+      pointer-events: none !important;
+    }
+
+    body #hud-actions .icon-btn[data-v5-role="suara"][data-v5-muted="1"] svg {
+      opacity: 0.65 !important;
+    }
+
+    /* Gold Counter & Minimap Berbezel */
     body #money-hud {
       position: static !important;
       min-width: 98px !important;
@@ -2743,20 +2863,12 @@
       font-variant-numeric: tabular-nums !important;
       color: #fff2c4 !important;
       gap: 7px !important;
-      margin-bottom: 6px !important;
+      margin: 2px 0 10px 0 !important;
     }
 
-    body #money-hud::after {
-      display: none !important;
-    }
+    body #money-hud::after { display: none !important; }
+    body #money-hud::before { width: 15px !important; height: 15px !important; flex: 0 0 15px !important; }
 
-    body #money-hud::before {
-      width: 15px !important;
-      height: 15px !important;
-      flex: 0 0 15px !important;
-    }
-
-    /* 5. MINIMAP ORNAMENTAL + ZONE PILL DI ATAS BEZEL + KOORDINAT */
     body #minimap-wrap {
       position: relative !important;
       width: 154px !important;
@@ -2810,7 +2922,7 @@
     body #minimap-zone {
       position: absolute !important;
       left: 50% !important;
-      top: -11px !important;
+      top: -12px !important;
       bottom: auto !important;
       transform: translateX(-50%) !important;
       opacity: 1 !important;
@@ -2818,7 +2930,7 @@
       border-radius: 999px !important;
       background: linear-gradient(180deg, rgba(30, 22, 14, 0.96), rgba(14, 10, 7, 0.96)) !important;
       border: 1px solid rgba(235, 193, 94, 0.7) !important;
-      color: var(--v4-gold) !important;
+      color: var(--v5-gold) !important;
       font-family: var(--font-display, 'Cinzel', Georgia, serif) !important;
       font-size: 8.5px !important;
       font-weight: 800 !important;
@@ -2830,13 +2942,13 @@
     }
 
     body #minimap-coords {
-      margin-top: 2px !important;
+      margin-top: 4px !important;
       font-family: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, monospace !important;
       font-size: 10px !important;
       font-weight: 700 !important;
       font-variant-numeric: tabular-nums !important;
       letter-spacing: 0.04em !important;
-      color: var(--v4-text) !important;
+      color: var(--v5-text) !important;
       padding: 3px 11px !important;
       border-radius: 999px !important;
       background: rgba(14, 11, 8, 0.88) !important;
@@ -2844,11 +2956,13 @@
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42) !important;
     }
 
-    /* 6. LOOT FEED KIRI TENGAH */
+    /* =====================================================================
+       4. LOOT FEED, JOYSTICK, RADIAL COMBAT ARC & HOTBAR
+       ===================================================================== */
     body #loot-feed {
       position: fixed !important;
       left: calc(env(safe-area-inset-left, 0px) + 14px) !important;
-      top: calc(env(safe-area-inset-top, 0px) + 124px) !important;
+      top: calc(env(safe-area-inset-top, 0px) + 126px) !important;
       right: auto !important;
       align-items: flex-start !important;
       gap: 6px !important;
@@ -2862,11 +2976,11 @@
       border: 1px solid rgba(214, 168, 86, 0.34) !important;
       border-left: 3px solid #d6a856 !important;
       border-right: 1px solid rgba(214, 168, 86, 0.24) !important;
-      color: var(--v4-text) !important;
+      color: var(--v5-text) !important;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42) !important;
       padding: 5px 10px !important;
       font-variant-numeric: tabular-nums !important;
-      animation: v4LootIn 240ms var(--v4-ease) both !important;
+      animation: v5LootIn 240ms var(--v5-ease) both !important;
     }
 
     body #loot-feed .loot-item.loot-gold {
@@ -2874,19 +2988,19 @@
       color: #fff2c2 !important;
     }
 
-    @keyframes v4LootIn {
+    @keyframes v5LootIn {
       from { opacity: 0; transform: translateX(-16px) scale(0.96); }
       to { opacity: 1; transform: translateX(0) scale(1); }
     }
 
-    /* 7. JOYSTICK VIRTUAL KIRI BAWAH (TANPA GESER KOORDINAT DRAG) */
+    /* Joystick virtual kiri bawah */
     body #touch-controls #joystick-zone {
       position: fixed !important;
-      left: calc(env(safe-area-inset-left, 0px) + 32px) !important;
+      left: calc(env(safe-area-inset-left, 0px) + 34px) !important;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 32px) !important;
-      border: 1.5px solid rgba(245, 216, 139, 0.45) !important;
-      background: radial-gradient(circle at center, rgba(255, 224, 145, 0.08) 0%, rgba(16, 12, 9, 0.56) 66%, rgba(8, 6, 4, 0.72) 100%) !important;
-      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0, 0, 0, 0.45) !important;
+      border: 1.5px solid rgba(245, 216, 139, 0.52) !important;
+      background: radial-gradient(circle at center, rgba(255, 224, 145, 0.1) 0%, rgba(16, 12, 9, 0.58) 66%, rgba(8, 6, 4, 0.74) 100%) !important;
+      box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.72), 0 0 16px rgba(214, 168, 86, 0.16), inset 0 0 18px rgba(0, 0, 0, 0.45) !important;
       overflow: visible !important;
     }
 
@@ -2900,22 +3014,22 @@
     }
 
     body #touch-controls #joystick-knob {
-      background: radial-gradient(circle at 34% 28%, #fff1be 0%, #e7be5e 38%, #8f6019 88%) !important;
-      border: 2px solid #fff3cf !important;
+      background: radial-gradient(circle at 34% 28%, #fff3c7 0%, #e7be5e 38%, #8f6019 88%) !important;
+      border: 2px solid #fff5d8 !important;
       box-shadow:
         0 4px 12px rgba(0, 0, 0, 0.62),
         0 0 14px rgba(245, 200, 96, 0.36),
-        inset 0 2px 4px rgba(255, 255, 255, 0.45) !important;
+        inset 0 2px 4px rgba(255, 255, 255, 0.48) !important;
       z-index: 2 !important;
     }
 
-    /* 8. RADIAL COMBAT CLUSTER KANAN BAWAH */
+    /* Cluster Radial Kanan Bawah — jarak polar seragam 14px/10.8px + tema perunggu */
     body #touch-controls #touch-buttons {
       position: fixed !important;
       right: calc(env(safe-area-inset-right, 0px) + 12px) !important;
       bottom: calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
-      width: 214px !important;
-      height: 186px !important;
+      width: 234px !important;
+      height: 176px !important;
       display: block !important;
       background: transparent !important;
       pointer-events: none !important;
@@ -2930,20 +3044,28 @@
       gap: 2px !important;
       border-radius: 50% !important;
       pointer-events: auto !important;
-      transition: transform 130ms var(--v4-ease), filter 130ms ease, box-shadow 150ms ease !important;
-      color: var(--v4-text) !important;
+      transition: transform 130ms var(--v5-ease), filter 130ms ease, box-shadow 150ms ease !important;
+      color: var(--v5-text) !important;
       font-family: var(--font-ui, 'Inter', sans-serif) !important;
       font-weight: 800 !important;
       letter-spacing: 0.04em !important;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95) !important;
+      outline: 1.5px solid rgba(14, 10, 6, 0.88) !important;
       box-shadow:
-        0 6px 16px rgba(0, 0, 0, 0.54),
-        inset 0 1px 1px rgba(255, 238, 194, 0.25) !important;
+        0 6px 16px rgba(0, 0, 0, 0.56),
+        inset 0 2px 5px rgba(255, 240, 198, 0.2),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.48) !important;
     }
 
     body #touch-controls .touch-action-btn:active {
       transform: scale(0.91) !important;
-      filter: brightness(1.16) !important;
+      filter: brightness(1.18) !important;
+    }
+
+    body #touch-controls .touch-action-btn svg {
+      width: 19px !important;
+      height: 19px !important;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)) !important;
     }
 
     body #touch-controls .touch-action-btn span {
@@ -2951,27 +3073,25 @@
       line-height: 1 !important;
     }
 
-    body #touch-controls .touch-action-btn.attack,
     body #touch-controls #btn-touch-attack {
-      right: 4px !important;
-      bottom: 4px !important;
+      right: 6px !important;
+      bottom: 6px !important;
       top: auto !important;
       left: auto !important;
       width: 84px !important;
       height: 84px !important;
-      background: radial-gradient(circle at 32% 24%, #ffe8a3 0%, #e5a332 36%, #9e4b16 86%) !important;
-      border: 2.5px solid #fff0be !important;
-      outline: 2px solid rgba(18, 12, 6, 0.85) !important;
+      background: radial-gradient(circle at 32% 24%, #ffeca8 0%, #e5a332 36%, #944413 88%) !important;
+      border: 2.5px solid #fff1c2 !important;
+      outline: 2px solid rgba(18, 12, 6, 0.9) !important;
       box-shadow:
         0 0 0 4px rgba(245, 200, 96, 0.22),
-        0 10px 26px rgba(0, 0, 0, 0.58),
-        inset 0 2px 10px rgba(255, 245, 200, 0.45) !important;
+        0 10px 26px rgba(0, 0, 0, 0.6),
+        inset 0 2px 10px rgba(255, 245, 200, 0.48) !important;
     }
 
     body #touch-controls #btn-touch-attack svg {
       width: 30px !important;
       height: 30px !important;
-      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7)) !important;
     }
 
     body #touch-controls #btn-touch-attack span {
@@ -2980,69 +3100,63 @@
       color: #fff9e5 !important;
     }
 
-    body #touch-controls .touch-action-btn.block,
     body #touch-controls #btn-touch-block {
-      right: 100px !important;
-      bottom: 10px !important;
+      right: 104px !important;
+      bottom: 22px !important;
+      top: auto !important;
+      left: auto !important;
+      width: 52px !important;
+      height: 52px !important;
+      background: radial-gradient(circle at 34% 26%, #3c5470 0%, #1c2836 68%, #0f151d 100%) !important;
+      border: 2px solid rgba(226, 194, 122, 0.78) !important;
+    }
+
+    body #touch-controls #btn-touch-block.active {
+      background: radial-gradient(circle at 34% 26%, #74c4ff 0%, #1f67a6 82%) !important;
+      border-color: #e6f6ff !important;
+      box-shadow: 0 0 18px rgba(84, 184, 255, 0.72) !important;
+    }
+
+    body #touch-controls #btn-touch-jump {
+      right: 80px !important;
+      bottom: 80px !important;
+      top: auto !important;
+      left: auto !important;
+      width: 52px !important;
+      height: 52px !important;
+      background: radial-gradient(circle at 34% 26%, #4a4337 0%, #241f18 68%, #13100c 100%) !important;
+      border: 2px solid rgba(226, 194, 122, 0.78) !important;
+    }
+
+    body #touch-controls #btn-touch-sprint {
+      right: 22px !important;
+      bottom: 104px !important;
+      top: auto !important;
+      left: auto !important;
+      width: 52px !important;
+      height: 52px !important;
+      background: radial-gradient(circle at 34% 26%, #543e24 0%, #271c10 68%, #140e08 100%) !important;
+      border: 2px solid rgba(226, 194, 122, 0.78) !important;
+    }
+
+    body #touch-controls #btn-touch-sprint.active {
+      background: radial-gradient(circle at 34% 26%, #ffdf7d 0%, #b87e1b 82%) !important;
+      border-color: #fff6cf !important;
+      box-shadow: 0 0 16px rgba(245, 205, 92, 0.68) !important;
+    }
+
+    body #touch-controls #btn-touch-shop {
+      right: 166px !important;
+      bottom: 21px !important;
       top: auto !important;
       left: auto !important;
       width: 54px !important;
       height: 54px !important;
-      background: radial-gradient(circle at 34% 28%, #344a63 0%, #17202b 76%) !important;
-      border: 2px solid rgba(120, 190, 245, 0.78) !important;
+      background: radial-gradient(circle at 34% 26%, #3f7e58 0%, #1d442d 70%, #0f2418 100%) !important;
+      border: 2px solid rgba(242, 209, 130, 0.88) !important;
     }
 
-    body #touch-controls .touch-action-btn.block.active,
-    body #touch-controls #btn-touch-block.active {
-      background: radial-gradient(circle at 34% 28%, #63baff 0%, #1f67a6 82%) !important;
-      border-color: #dcf2ff !important;
-      box-shadow: 0 0 18px rgba(84, 184, 255, 0.68) !important;
-    }
-
-    body #touch-controls .touch-action-btn.jump,
-    body #touch-controls #btn-touch-jump {
-      right: 86px !important;
-      bottom: 76px !important;
-      top: auto !important;
-      left: auto !important;
-      width: 52px !important;
-      height: 52px !important;
-      background: radial-gradient(circle at 34% 28%, #3b4b59 0%, #1a2126 78%) !important;
-      border: 2px solid rgba(232, 200, 128, 0.72) !important;
-    }
-
-    body #touch-controls .touch-action-btn.sprint,
-    body #touch-controls #btn-touch-sprint {
-      right: 18px !important;
-      bottom: 98px !important;
-      top: auto !important;
-      left: auto !important;
-      width: 50px !important;
-      height: 50px !important;
-      background: radial-gradient(circle at 34% 28%, #473724 0%, #1b1510 80%) !important;
-      border: 2px solid rgba(214, 168, 86, 0.68) !important;
-    }
-
-    body #touch-controls .touch-action-btn.sprint.active,
-    body #touch-controls #btn-touch-sprint.active {
-      background: radial-gradient(circle at 34% 28%, #ffdc73 0%, #b87e1b 82%) !important;
-      border-color: #fff6cf !important;
-      box-shadow: 0 0 16px rgba(245, 205, 92, 0.65) !important;
-    }
-
-    body #touch-controls .touch-action-btn.shop,
-    body #touch-controls #btn-touch-shop {
-      right: 152px !important;
-      bottom: 66px !important;
-      top: auto !important;
-      left: auto !important;
-      width: 52px !important;
-      height: 52px !important;
-      background: radial-gradient(circle at 34% 28%, #4ab874 0%, #1d5736 82%) !important;
-      border: 2px solid #b6f5c9 !important;
-    }
-
-    /* Hotbar senjata bawah tengah dirampingkan agar menyatu dengan tema emas-obsidian */
+    /* Hotbar senjata bawah tengah */
     body #weapon-bar {
       padding: 5px 8px !important;
       gap: 6px !important;
@@ -3059,7 +3173,7 @@
       border-radius: 8px !important;
       background: rgba(10, 8, 6, 0.72) !important;
       border: 1px solid rgba(214, 168, 86, 0.28) !important;
-      transition: transform 150ms var(--v4-ease), border-color 150ms ease, background 150ms ease !important;
+      transition: transform 150ms var(--v5-ease), border-color 150ms ease, background 150ms ease !important;
     }
 
     body #weapon-bar .weapon-slot.active {
@@ -3069,7 +3183,6 @@
       transform: translateY(-2px) !important;
     }
 
-    /* Mode edit layout tetap bersih tanpa gangguan pointer */
     body.ui-layout-edit #minimap-wrap,
     body.ui-layout-edit #vitals,
     body.ui-layout-edit #compass-wrap,
@@ -3078,46 +3191,64 @@
       pointer-events: auto !important;
     }
 
-    /* RESPONSIF MOBILE LANDSCAPE & LAYAR KECIL */
+    /* =====================================================================
+       5. RESPONSIF MOBILE LANDSCAPE & PREVIEW PC
+       ===================================================================== */
     @media (max-width: 900px), (pointer: coarse) {
       body #gta-hud.mmorpg-unit-frame {
         top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
         left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
-        width: 214px !important;
-      }
-
-      body #gta-hud.mmorpg-unit-frame .uf-top {
-        padding: 5px 8px 5px 5px !important;
-        gap: 7px !important;
+        width: 248px !important;
       }
 
       body #gta-hud.mmorpg-unit-frame .uf-avatar {
-        width: 40px !important;
-        height: 40px !important;
-        flex: 0 0 40px !important;
+        width: 64px !important;
+        height: 64px !important;
+        flex: 0 0 64px !important;
+        margin-top: 2px !important;
+        margin-right: -11px !important;
       }
+      body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-ring { padding: 2.5px !important; }
+      body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest { width: 19px !important; height: 19px !important; }
+      body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest svg { width: 11px !important; height: 11px !important; }
+      body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial { width: 6px !important; height: 6px !important; }
 
+      body #gta-hud.mmorpg-unit-frame .v5-uf-head,
+      body #gta-hud.mmorpg-unit-frame .v5-uf-info > .uf-name {
+        height: 17px !important;
+        padding: 0 12px 0 16px !important;
+      }
       body #gta-hud.mmorpg-unit-frame .uf-name { font-size: 9px !important; }
-      body #vitals.uf-bars { gap: 3px 4px !important; }
-      body #vitals.uf-bars .vital:nth-child(1) { height: 14px !important; }
-      body #vitals.uf-bars .vital:nth-child(2) { height: 12px !important; }
-      body #vitals.uf-bars .vital:nth-child(3),
-      body #vitals.uf-bars .vital:nth-child(4) { height: 11px !important; }
+
+      body #vitals.uf-bars { gap: 2px !important; }
+      body #vitals.uf-bars .vital:nth-child(1) { height: 14.5px !important; }
+      body #vitals.uf-bars .vital:nth-child(2) { height: 12.5px !important; }
+      body #vitals.uf-bars .vital:nth-child(3) { height: 11.5px !important; }
+      body #vitals.uf-bars .vital:nth-child(4) { height: 12.5px !important; }
+      body #vitals.uf-bars .uf-lbl { font-size: 6.5px !important; left: 15px !important; }
+      body #vitals.uf-bars .vital:nth-child(3) .uf-lbl,
+      body #vitals.uf-bars .vital:nth-child(4) .uf-lbl { left: 19px !important; }
       body #vitals.uf-bars .uf-val { font-size: 7.5px !important; }
-      body #vitals.uf-bars .uf-lbl { font-size: 7px !important; left: 4px !important; }
+      body #vitals.uf-bars .vital:nth-child(1) .uf-val { font-size: 8px !important; }
+      body #vitals.uf-bars .vital:nth-child(3) .uf-val,
+      body #vitals.uf-bars .vital:nth-child(4) .uf-val { font-size: 7px !important; }
 
-      body #compass-wrap { top: calc(env(safe-area-inset-top, 0px) + 4px) !important; padding: 2px 12px 5px !important; }
-      body #compass-strip { width: 170px !important; height: 18px !important; }
-
-      #v4-quest-strip {
-        top: calc(env(safe-area-inset-top, 0px) + 32px);
-        padding: 3px 9px;
-        min-width: 150px;
-        gap: 6px;
+      body #gta-hud.mmorpg-unit-frame .v4-uf-badge {
+        left: calc(72% + 6px) !important;
+        height: 13.5px !important;
+        min-width: 38px !important;
+        padding: 0 8px !important;
+        font-size: 7.5px !important;
       }
-      #v4-quest-strip .v4-q-title { font-size: 9px; }
-      #v4-quest-strip .v4-q-sub { font-size: 8px; }
-      body #toast-container { top: calc(env(safe-area-inset-top, 0px) + 66px) !important; }
+
+      body #buff-container { padding-left: 66px !important; }
+
+      body #compass-wrap {
+        top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+        padding: 7px 14px 4px !important;
+      }
+      body #compass-strip { width: 170px !important; height: 18px !important; }
+      body #toast-container { top: calc(env(safe-area-inset-top, 0px) + 36px) !important; }
 
       body #hud-right-cluster {
         top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
@@ -3125,28 +3256,32 @@
         gap: 4px !important;
       }
 
-      body #hud-actions .icon-btn {
-        min-width: 34px !important;
-        height: 34px !important;
-        padding: 3px 5px !important;
-        border-radius: 7px !important;
+      body #hud-actions { gap: 4px !important; }
+      body #hud-actions .icon-btn,
+      body #hud-actions .v5-menu-btn {
+        min-width: 38px !important;
+        min-height: 40px !important;
+        padding: 1px 2px !important;
       }
-      body #hud-actions .icon-btn svg { width: 14px !important; height: 14px !important; }
-      body #hud-actions .icon-btn::after { font-size: 7px; }
+      body #hud-actions .icon-btn svg,
+      body #hud-actions .v5-menu-btn svg { width: 24px !important; height: 24px !important; }
+      body #hud-actions .icon-btn::after,
+      body #hud-actions .v5-menu-btn::after { font-size: 7.5px !important; }
+      body #hud-actions .icon-btn[data-v5-role="debug"] { display: none !important; }
 
       body #money-hud {
         min-width: 82px !important;
         padding: 2px 9px !important;
         font-size: 11px !important;
-        margin-bottom: 5px !important;
+        margin: 1px 0 8px 0 !important;
       }
 
       body #minimap-wrap { width: 108px !important; height: 108px !important; }
-      body #minimap-zone { font-size: 7.5px !important; padding: 1px 7px !important; top: -9px !important; }
+      body #minimap-zone { font-size: 7.5px !important; padding: 1px 7px !important; top: -10px !important; }
       body #minimap-coords { font-size: 8.5px !important; padding: 2px 8px !important; }
 
       body #loot-feed {
-        top: calc(env(safe-area-inset-top, 0px) + 96px) !important;
+        top: calc(env(safe-area-inset-top, 0px) + 92px) !important;
         left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
         max-width: 176px !important;
       }
@@ -3157,37 +3292,35 @@
       }
 
       body #touch-controls #touch-buttons {
-        width: 190px !important;
-        height: 164px !important;
+        width: 206px !important;
+        height: 156px !important;
         right: calc(env(safe-area-inset-right, 0px) + 8px) !important;
         bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
       }
-      body #touch-controls #btn-touch-attack { width: 72px !important; height: 72px !important; right: 2px !important; bottom: 2px !important; }
+      body #touch-controls #btn-touch-attack { width: 72px !important; height: 72px !important; right: 4px !important; bottom: 4px !important; }
       body #touch-controls #btn-touch-attack svg { width: 25px !important; height: 25px !important; }
-      body #touch-controls #btn-touch-block { width: 48px !important; height: 48px !important; right: 84px !important; bottom: 8px !important; }
-      body #touch-controls #btn-touch-jump { width: 46px !important; height: 46px !important; right: 72px !important; bottom: 66px !important; }
-      body #touch-controls #btn-touch-sprint { width: 44px !important; height: 44px !important; right: 14px !important; bottom: 86px !important; }
-      body #touch-controls #btn-touch-shop { width: 46px !important; height: 46px !important; right: 132px !important; bottom: 58px !important; }
+      body #touch-controls #btn-touch-attack span { font-size: 8px !important; }
+      body #touch-controls #btn-touch-block { width: 48px !important; height: 48px !important; right: 90px !important; bottom: 16px !important; }
+      body #touch-controls #btn-touch-jump { width: 48px !important; height: 48px !important; right: 68px !important; bottom: 68px !important; }
+      body #touch-controls #btn-touch-sprint { width: 48px !important; height: 48px !important; right: 16px !important; bottom: 90px !important; }
+      body #touch-controls #btn-touch-shop { width: 48px !important; height: 48px !important; right: 146px !important; bottom: 16px !important; }
 
       body #weapon-bar { padding: 4px 6px !important; gap: 5px !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
       body #weapon-bar .weapon-slot { width: 36px !important; height: 36px !important; }
     }
 
-    @media (max-width: 560px) {
-      body #hud-actions .icon-btn::after { display: none; }
-      body #hud-actions .icon-btn { min-width: 30px !important; height: 30px !important; }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       body #vitals.uf-bars .bar-fill.low,
-      body #loot-feed .loot-item { animation: none !important; }
+      body #loot-feed .loot-item,
+      body #hud-actions .v5-menu-btn[data-v5-role="toko"].v5-in-range svg { animation: none !important; }
       body #hud-actions .icon-btn,
+      body #hud-actions .v5-menu-btn,
       body #touch-controls .touch-action-btn,
       body #weapon-bar .weapon-slot { transition: none !important; }
     }
-    
-    /* VALORIA HUD v4 MOBILE PREVIEW */
-    /* Paksa kontrol sentuh tampil di PC saat switch Pengaturan aktif */
+
+
+    /* VALORIA HUD v5 MOBILE PREVIEW */
     body.v4-show-touch #touch-controls {
       display: block !important;
       opacity: 1 !important;
@@ -3220,62 +3353,74 @@
       pointer-events: auto !important;
     }
 
-    /* Aturan skala mobile identik untuk mode preview PC */
     body.v4-force-mobile #gta-hud.mmorpg-unit-frame { top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
         left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
-        width: 214px !important; }
-    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-top { padding: 5px 8px 5px 5px !important;
-        gap: 7px !important; }
-    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar { width: 40px !important;
-        height: 40px !important;
-        flex: 0 0 40px !important; }
+        width: 248px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar { width: 64px !important;
+        height: 64px !important;
+        flex: 0 0 64px !important;
+        margin-top: 2px !important;
+        margin-right: -11px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-ring { padding: 2.5px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest { width: 19px !important; height: 19px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest svg { width: 11px !important; height: 11px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial { width: 6px !important; height: 6px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .v5-uf-head, body.v4-force-mobile #gta-hud.mmorpg-unit-frame .v5-uf-info > .uf-name { height: 17px !important;
+        padding: 0 12px 0 16px !important; }
     body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-name { font-size: 9px !important; }
-    body.v4-force-mobile #vitals.uf-bars { gap: 3px 4px !important; }
-    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(1) { height: 14px !important; }
-    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(2) { height: 12px !important; }
-    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(3), body.v4-force-mobile #vitals.uf-bars .vital:nth-child(4) { height: 11px !important; }
+    body.v4-force-mobile #vitals.uf-bars { gap: 2px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(1) { height: 14.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(2) { height: 12.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(3) { height: 11.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(4) { height: 12.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .uf-lbl { font-size: 6.5px !important; left: 15px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(3) .uf-lbl, body.v4-force-mobile #vitals.uf-bars .vital:nth-child(4) .uf-lbl { left: 19px !important; }
     body.v4-force-mobile #vitals.uf-bars .uf-val { font-size: 7.5px !important; }
-    body.v4-force-mobile #vitals.uf-bars .uf-lbl { font-size: 7px !important; left: 4px !important; }
-    body.v4-force-mobile #compass-wrap { top: calc(env(safe-area-inset-top, 0px) + 4px) !important; padding: 2px 12px 5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(1) .uf-val { font-size: 8px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(3) .uf-val, body.v4-force-mobile #vitals.uf-bars .vital:nth-child(4) .uf-val { font-size: 7px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .v4-uf-badge { left: calc(72% + 6px) !important;
+        height: 13.5px !important;
+        min-width: 38px !important;
+        padding: 0 8px !important;
+        font-size: 7.5px !important; }
+    body.v4-force-mobile #buff-container { padding-left: 66px !important; }
+    body.v4-force-mobile #compass-wrap { top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+        padding: 7px 14px 4px !important; }
     body.v4-force-mobile #compass-strip { width: 170px !important; height: 18px !important; }
-    body.v4-force-mobile #v4-quest-strip { top: calc(env(safe-area-inset-top, 0px) + 32px);
-        padding: 3px 9px;
-        min-width: 150px;
-        gap: 6px; }
-    body.v4-force-mobile #v4-quest-strip .v4-q-title { font-size: 9px; }
-    body.v4-force-mobile #v4-quest-strip .v4-q-sub { font-size: 8px; }
-    body.v4-force-mobile #toast-container { top: calc(env(safe-area-inset-top, 0px) + 66px) !important; }
+    body.v4-force-mobile #toast-container { top: calc(env(safe-area-inset-top, 0px) + 36px) !important; }
     body.v4-force-mobile #hud-right-cluster { top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
         right: calc(env(safe-area-inset-right, 0px) + 8px) !important;
         gap: 4px !important; }
-    body.v4-force-mobile #hud-actions .icon-btn { min-width: 34px !important;
-        height: 34px !important;
-        padding: 3px 5px !important;
-        border-radius: 7px !important; }
-    body.v4-force-mobile #hud-actions .icon-btn svg { width: 14px !important; height: 14px !important; }
-    body.v4-force-mobile #hud-actions .icon-btn::after { font-size: 7px; }
+    body.v4-force-mobile #hud-actions { gap: 4px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn, body.v4-force-mobile #hud-actions .v5-menu-btn { min-width: 38px !important;
+        min-height: 40px !important;
+        padding: 1px 2px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn svg, body.v4-force-mobile #hud-actions .v5-menu-btn svg { width: 24px !important; height: 24px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn::after, body.v4-force-mobile #hud-actions .v5-menu-btn::after { font-size: 7.5px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn[data-v5-role="debug"] { display: none !important; }
     body.v4-force-mobile #money-hud { min-width: 82px !important;
         padding: 2px 9px !important;
         font-size: 11px !important;
-        margin-bottom: 5px !important; }
+        margin: 1px 0 8px 0 !important; }
     body.v4-force-mobile #minimap-wrap { width: 108px !important; height: 108px !important; }
-    body.v4-force-mobile #minimap-zone { font-size: 7.5px !important; padding: 1px 7px !important; top: -9px !important; }
+    body.v4-force-mobile #minimap-zone { font-size: 7.5px !important; padding: 1px 7px !important; top: -10px !important; }
     body.v4-force-mobile #minimap-coords { font-size: 8.5px !important; padding: 2px 8px !important; }
-    body.v4-force-mobile #loot-feed { top: calc(env(safe-area-inset-top, 0px) + 96px) !important;
+    body.v4-force-mobile #loot-feed { top: calc(env(safe-area-inset-top, 0px) + 92px) !important;
         left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
         max-width: 176px !important; }
     body.v4-force-mobile #touch-controls #joystick-zone { left: calc(env(safe-area-inset-left, 0px) + 22px) !important;
         bottom: calc(env(safe-area-inset-bottom, 0px) + 22px) !important; }
-    body.v4-force-mobile #touch-controls #touch-buttons { width: 190px !important;
-        height: 164px !important;
+    body.v4-force-mobile #touch-controls #touch-buttons { width: 206px !important;
+        height: 156px !important;
         right: calc(env(safe-area-inset-right, 0px) + 8px) !important;
         bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
-    body.v4-force-mobile #touch-controls #btn-touch-attack { width: 72px !important; height: 72px !important; right: 2px !important; bottom: 2px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-attack { width: 72px !important; height: 72px !important; right: 4px !important; bottom: 4px !important; }
     body.v4-force-mobile #touch-controls #btn-touch-attack svg { width: 25px !important; height: 25px !important; }
-    body.v4-force-mobile #touch-controls #btn-touch-block { width: 48px !important; height: 48px !important; right: 84px !important; bottom: 8px !important; }
-    body.v4-force-mobile #touch-controls #btn-touch-jump { width: 46px !important; height: 46px !important; right: 72px !important; bottom: 66px !important; }
-    body.v4-force-mobile #touch-controls #btn-touch-sprint { width: 44px !important; height: 44px !important; right: 14px !important; bottom: 86px !important; }
-    body.v4-force-mobile #touch-controls #btn-touch-shop { width: 46px !important; height: 46px !important; right: 132px !important; bottom: 58px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-attack span { font-size: 8px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-block { width: 48px !important; height: 48px !important; right: 90px !important; bottom: 16px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-jump { width: 48px !important; height: 48px !important; right: 68px !important; bottom: 68px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-sprint { width: 48px !important; height: 48px !important; right: 16px !important; bottom: 90px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-shop { width: 48px !important; height: 48px !important; right: 146px !important; bottom: 16px !important; }
     body.v4-force-mobile #weapon-bar { padding: 4px 6px !important; gap: 5px !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
     body.v4-force-mobile #weapon-bar .weapon-slot { width: 36px !important; height: 36px !important; }
 
@@ -3289,7 +3434,6 @@
       height: 38px !important;
     }
 
-    /* Baris toggle di dalam panel Pengaturan Valoria (#settings-overlay) */
     #v4-mobile-preview-box {
       display: flex;
       flex-direction: column;
@@ -3382,13 +3526,11 @@
 
     @media (prefers-reduced-motion: reduce) {
       #v4-mobile-preview-box .v4-switch,
-      #v4-mobile-preview-box .v4-switch::after {
-        transition: none;
-      }
+      #v4-mobile-preview-box .v4-switch::after { transition: none; }
     }
-    /* END VALORIA HUD v4 MOBILE PREVIEW */
+    /* END VALORIA HUD v5 MOBILE PREVIEW */
 
-    /* END VALORIA MMORPG HUD v4 */
+    /* END VALORIA MMORPG HUD v5 */
 
   </style>
 </head>
