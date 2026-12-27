@@ -84,14 +84,51 @@ window.onload=()=>requestAnimationFrame(loop);
       return `${t.length}:${h}`;
     }
 
+    const PROJ_NAME_KEY = 'valoria_char_proj_name';
+
+    function writeBrowser() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ sig: pkgSig(), data: d })); return true; }
+      catch (e) { console.warn('Simpanan browser penuh:', e); return false; }
+    }
+
+    // Ctrl+S / tombol simpan browser juga menulis ke file proyek
     function saveLocal() {
+      if (window.saveToProject) return window.saveToProject();
+      d.savedAt = Date.now();
+      if (writeBrowser()) { markDirty(false); toast('Tersimpan di penyimpanan browser', 'ok', 1600); }
+      else toast('Memori browser penuh. Gunakan tombol Export .json!', 'warn', 3500);
+    }
+
+    function projName() {
+      try { return localStorage.getItem(PROJ_NAME_KEY) || 'hero'; } catch (e) { return 'hero'; }
+    }
+
+    // Seberapa lengkap sebuah simpanan (dipakai bila keduanya belum bertanggal)
+    const isiSimpanan = x => ((x.studio && x.studio.items) || []).length +
+      Object.values(x.loadout || {}).filter(v => typeof v === 'string' && !['none', 'bare', 'unarmed'].includes(v)).length;
+
+    // Memilih simpanan terbaru: file proyek di content/characters/ atau simpanan browser
+    async function loadSaved() {
+      let browser = null, proyek = null;
       try {
-        localStorage.setItem(STORE_KEY, JSON.stringify({ sig: pkgSig(), data: d }));
-        markDirty(false);
-        toast('Tersimpan di penyimpanan browser', 'ok', 1600);
-      } catch (e) {
-        toast('Memori browser penuh (ukuran tekstur besar). Gunakan tombol Export .json!', 'warn', 3500);
+        const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (s && s.sig === pkgSig()) browser = s.data;
+      } catch (e) { console.warn('Simpanan lokal diabaikan:', e); }
+      try {
+        const res = await fetch('/content/characters/' + projName() + '.character.json', { cache: 'no-store' });
+        if (res.ok) proyek = await res.json();
+      } catch (e) { console.warn('File proyek tidak terbaca:', e); }
+      const beda = proyek && browser ? (proyek.savedAt || 0) - (browser.savedAt || 0) || isiSimpanan(proyek) - isiSimpanan(browser) : 0;
+      const urut = proyek && browser ? (beda >= 0 ? [proyek, browser] : [browser, proyek]) : [proyek || browser];
+      for (const data of urut.filter(Boolean)) {
+        try {
+          bp = compilePackage(data);
+          build = new Function('return ' + data.build)();
+          d = data;
+          return data === proyek ? 'file proyek' : 'simpanan browser';
+        } catch (e) { console.warn('Simpanan rusak diabaikan:', e); }
       }
+      return null;
     }
 
     async function loadJsonFile(file) {

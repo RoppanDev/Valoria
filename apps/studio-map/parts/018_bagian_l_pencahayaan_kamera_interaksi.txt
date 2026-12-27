@@ -287,6 +287,7 @@
             const ent = state.entities.find((x) => x.id === state.selectedIds[0]);
             const tgt = getActiveColliderTarget(ent); if (!ent || !tgt) return;
             const o = tgt.obj, st = pointerState.colStartSnap, tag = pointerState.colHandleTag;
+            if (tgt.isSub) markSubColliderManual(o);
             // Konversi delta ke ruang lokal objek!
             const ry = (ent.rot[1] || 0) + (((ent.subColliders || [])[state.colEdit.subIdx] || {}).ry || 0), lx = delta.x * Math.cos(ry) - delta.z * Math.sin(ry), lz = delta.x * Math.sin(ry) + delta.z * Math.cos(ry);
             const setF = (k, v) => { if (tgt.isSub) o[k] = +v.toFixed(2); else ent['col' + k.toUpperCase()] = +v.toFixed(2); };
@@ -351,6 +352,16 @@
       addEventListener('pointerup', (e) => {
         if (state.appMode !== 'studio' || !pointerState.down) return;
         pointerState.down = false; $('#box-select-rect').style.display = 'none';
+        if (pointerState.mode === 'gizmo' && state.tool === 'scale' && Array.isArray(pointerState.gizmoStartEntityStates)) {
+          let rebuilt = false;
+          pointerState.gizmoStartEntityStates.forEach((s) => {
+            const en = state.entities.find((x) => x.id === s.id);
+            if (!en || en.locked || !isScaleAwareStairAsset(en)
+              || !s.scale.some((value, i) => Math.abs(value - en.scale[i]) > 1e-6)) return;
+            rebuildScaleAwareEntity(en); rebuilt = true;
+          });
+          if (rebuilt) { refreshSelectionVisuals(); refreshInspectorUI(); }
+        }
         if ((pointerState.mode === 'sculpt' && pointerState.sculptDirty) || pointerState.mode === 'gizmo' || pointerState.mode === 'colhandle') {
           pointerState.sculptDirty = false; pushHistory();
         }

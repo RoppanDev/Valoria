@@ -1,4 +1,4 @@
-    /* ===== INVENTORY GAYA GTA / REFERENSI ===== */
+/* ===== INVENTORY GAYA GTA / REFERENSI ===== */
     #inventory-screen{background:rgba(8,8,10,.86);backdrop-filter:blur(6px)}
     #inv-panel{width:min(96vw,1040px);max-height:92vh;display:flex;flex-direction:column;background:#0f1012 repeating-linear-gradient(0deg,transparent 0 31px,rgba(255,255,255,.03) 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,rgba(255,255,255,.03) 31px 32px);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px #000}
     .inv-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08);font-size:12px;font-weight:800;letter-spacing:.18em;color:#ff4d6a}
@@ -96,7 +96,7 @@
     .wd-c:hover{border-color:#ff4d6a}.wd-c.on{border-color:#ff4d6a;background:rgba(255,77,106,.12)}
     .wd-c .wd-i svg{width:30px;height:30px}.wd-c b{font-size:11px;font-weight:700;line-height:1.2}.wd-c small{font-size:9px;color:#8b8b93;line-height:1.25}
     .wd-c s{position:absolute;left:0;right:0;bottom:0;height:3px}.wd-c.on::after{content:'DIPAKAI';position:absolute;top:6px;right:12px;font-size:8px;letter-spacing:.12em;color:#5be37d;font-weight:800}
-  
+
     /* Final Radial Survival HUD overrides: transparent panel and live conic rings. */
     #vitals {
       background: transparent !important;
@@ -134,7 +134,7 @@
       background: transparent !important;
     }
 
-  
+
     /* Gold counter: compact currency badge */
     #money-hud {
       position:absolute; top:16px; right:18px; z-index:12;
@@ -155,35 +155,900 @@
       text-shadow:0 1px 3px #000; }
     #money-hud small { font-size:10px; color:#e7bd5b; }
 
-  
-    #settings-overlay { position:fixed; inset:0; z-index:10000; display:none; place-items:center; padding:16px;
-      background:rgba(5,8,10,.76); backdrop-filter:blur(8px); pointer-events:auto; }
-    #settings-overlay.open { display:grid; }
-    .settings-window { width:min(560px,96vw); max-height:min(760px,92vh); overflow:auto; color:#f2eee5;
-      background:linear-gradient(145deg,#20272b,#101518); border:1px solid rgba(220,184,103,.5);
-      box-shadow:0 24px 80px #000a; border-radius:15px; padding:18px; font-family:var(--font-ui); }
-    .settings-head { display:flex; justify-content:space-between; align-items:center; }
-    .settings-head small { color:#d7b96f; letter-spacing:.18em; font-size:9px; }
-    .settings-head h2 { margin:3px 0 14px; font-size:23px; letter-spacing:.08em; }
-    .settings-head button,.settings-tabs button,.settings-action,.settings-foot button { cursor:pointer; color:#f4eee0; border:1px solid #ffffff25; background:#ffffff0c; border-radius:8px; padding:9px 12px; }
-    .settings-tabs { display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid #ffffff20; padding-bottom:12px; }
-    .settings-tabs button.selected { background:#b78b39; color:#17130b; border-color:#e5c477; font-weight:800; }
-    .settings-content { min-height:190px; padding:12px 2px; }
-    .setting-row { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:13px 5px; border-bottom:1px solid #ffffff12; font-size:14px; }
-    .setting-row input[type=range] { width:48%; accent-color:#d8ad55; }
-    .setting-row input[type=checkbox] { width:19px;height:19px;accent-color:#d8ad55; }
-    .setting-row select { background:#222b2e;color:#fff;border:1px solid #ffffff30;border-radius:6px;padding:7px; }
-    .setting-hint { color:#aeb8b8; font-size:12px; line-height:1.5; }
-    .settings-action { margin-top:14px; }
-    .layout-targets { display:grid; gap:5px; margin-top:16px; color:#aeb8b8; font-size:12px; }
-    .layout-targets b { color:#e9d4a1; }
-    .settings-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; border-top:1px solid #ffffff20; padding-top:13px; color:#aeb8b8; font-size:11px; }
-    .settings-foot button { background:#c49a48;color:#17130b;font-weight:900; }
+    /* =====================================================================
+       PANEL PENGATURAN VALORIA — GAYA RPG FANTASI KLASIK (BLUEPRINT)
+       ===================================================================== */
+    #settings-overlay {
+      --vs-font-display: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+      --vs-font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --vs-bg-deep: #15100b;
+      --vs-bg-surface: #1e1711;
+      --vs-bg-row: rgba(14, 10, 7, 0.44);
+      --vs-bg-row-hover: rgba(199, 146, 56, 0.08);
+      --vs-gold-bright: #f5d88b;
+      --vs-gold-mid: #c8943d;
+      --vs-gold-deep: #6f4b1a;
+      --vs-bronze-line: rgba(198, 152, 74, 0.34);
+      --vs-bronze-border: rgba(214, 168, 86, 0.62);
+      --vs-text-main: #f3ebd9;
+      --vs-text-soft: #d2c19c;
+      --vs-text-muted: #a69577;
+      --vs-sapphire: #3ca3f7;
+      --vs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      display: none;
+      place-items: center;
+      padding: 28px 14px 18px;
+      pointer-events: auto;
+      background:
+        radial-gradient(ellipse at 50% 42%, rgba(28, 22, 16, 0.56) 0%, rgba(9, 7, 5, 0.84) 68%, rgba(4, 3, 2, 0.93) 100%);
+      font-family: var(--vs-font-ui);
+    }
+    #settings-overlay, #settings-overlay * { box-sizing: border-box; }
+    #settings-overlay.open {
+      display: grid;
+      animation: vsOverlayIn 190ms var(--vs-ease) both;
+    }
+
+    @keyframes vsOverlayIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes vsShellIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.982); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes vsPanelIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes vsGemPulse {
+      0%, 100% { opacity: 0.82; }
+      50% { opacity: 1; }
+    }
+    @keyframes vsSweep {
+      0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+      18% { opacity: 0.55; }
+      100% { transform: translateX(260%) skewX(-22deg); opacity: 0; }
+    }
+
+    .settings-shell {
+      position: relative;
+      width: min(780px, 95vw);
+      max-height: calc(100vh - 46px);
+      display: flex;
+      flex-direction: column;
+      border-radius: 6px;
+      padding: 3px;
+      background: linear-gradient(160deg, #b88a3e 0%, #5b3e19 28%, #8f6528 52%, #442e12 78%, #cfa04c 100%);
+      box-shadow:
+        0 26px 72px rgba(0, 0, 0, 0.82),
+        0 0 0 1px rgba(20, 13, 6, 0.95),
+        inset 0 1px 0 rgba(255, 232, 168, 0.45);
+      animation: vsShellIn 260ms var(--vs-ease) both;
+    }
+
+    /* Ornamen puncak permata safir biru */
+    .settings-top-crest {
+      position: absolute;
+      top: -21px;
+      left: 50%;
+      width: 244px;
+      height: 34px;
+      transform: translateX(-50%);
+      z-index: 6;
+      pointer-events: none;
+    }
+    .settings-top-crest svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .vs-gem-core {
+      animation: vsGemPulse 2.8s ease-in-out infinite;
+    }
+
+    /* Ornamen sudut tempa kuningan klasik */
+    .settings-corner {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      z-index: 5;
+      pointer-events: none;
+      border: 2px solid #f0cd7e;
+    }
+    .settings-corner::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: #e9be63;
+      border: 1px solid #3a2409;
+      transform: rotate(45deg);
+    }
+    .settings-corner-tl { top: -2px; left: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 5px; }
+    .settings-corner-tl::after { top: 2px; left: 2px; }
+    .settings-corner-tr { top: -2px; right: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 5px; }
+    .settings-corner-tr::after { top: 2px; right: 2px; }
+    .settings-corner-bl { bottom: -2px; left: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 5px; }
+    .settings-corner-bl::after { bottom: 2px; left: 2px; }
+    .settings-corner-br { bottom: -2px; right: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 5px; }
+    .settings-corner-br::after { bottom: 2px; right: 2px; }
+
+    .settings-window {
+      position: relative;
+      width: 100%;
+      max-height: calc(100vh - 54px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 28px 30px 22px;
+      color: var(--vs-text-main);
+      border-radius: 4px;
+      border: 1px solid rgba(235, 194, 108, 0.34);
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(196, 146, 62, 0.14) 0%, transparent 46%),
+        radial-gradient(ellipse at 50% 100%, rgba(92, 60, 22, 0.16) 0%, transparent 50%),
+        repeating-linear-gradient(135deg, rgba(255, 220, 140, 0.015) 0 2px, transparent 2px 8px),
+        linear-gradient(180deg, #211912 0%, #17110c 52%, #130e0a 100%);
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, 0.72),
+        inset 0 24px 48px rgba(0, 0, 0, 0.32),
+        inset 0 -22px 42px rgba(0, 0, 0, 0.38);
+      scrollbar-width: thin;
+      scrollbar-color: #8f6528 #120d09;
+    }
+    .settings-window::-webkit-scrollbar { width: 7px; }
+    .settings-window::-webkit-scrollbar-track { background: #120d09; }
+    .settings-window::-webkit-scrollbar-thumb { background: #8f6528; border-radius: 4px; border: 1px solid #2b1d0b; }
+
+    /* Header panel */
+    .settings-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 18px;
+    }
+    .settings-title-group { min-width: 0; }
+    .settings-head small {
+      display: block;
+      color: var(--vs-text-soft);
+      font-family: var(--vs-font-display);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+    .settings-head h2 {
+      margin: 0;
+      font-family: var(--vs-font-display);
+      font-size: clamp(25px, 3.8vw, 34px);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      line-height: 1.05;
+      color: #f4d380;
+      background: linear-gradient(180deg, #fff1c2 0%, #eac368 46%, #b47e2c 88%, #8f5f1e 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 0 rgba(36, 22, 6, 0.95)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+    }
+
+    .settings-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-top: 4px;
+      flex-shrink: 0;
+    }
+    .settings-esc-chip,
+    .settings-close-btn {
+      appearance: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 30px;
+      color: #efe2c1;
+      font-family: var(--vs-font-ui);
+      font-weight: 700;
+      border-radius: 3px;
+      border: 1px solid rgba(206, 162, 82, 0.56);
+      background: linear-gradient(180deg, #2d251d 0%, #17120d 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 232, 178, 0.22), 0 2px 6px rgba(0, 0, 0, 0.55);
+      transition: transform 160ms var(--vs-ease), border-color 160ms var(--vs-ease), color 160ms var(--vs-ease), opacity 160ms var(--vs-ease);
+    }
+    .settings-esc-chip {
+      padding: 0 10px;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+    }
+    .settings-close-btn {
+      width: 30px;
+      padding: 0;
+      font-size: 13px;
+    }
+    .settings-esc-chip:hover,
+    .settings-close-btn:hover {
+      border-color: var(--vs-gold-bright);
+      color: #fff6d9;
+      transform: translateY(-1px);
+    }
+    .settings-esc-chip:active,
+    .settings-close-btn:active { transform: translateY(0) scale(0.96); }
+    .settings-esc-chip:focus-visible,
+    .settings-close-btn:focus-visible {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+
+    /* Barisan tab navigasi perunggu-emas */
+    .settings-tabs {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+      padding: 0 0 14px;
+      border-bottom: 1px solid rgba(206, 162, 82, 0.34);
+    }
+    .settings-tabs::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, rgba(245, 212, 128, 0.55) 50%, transparent 100%);
+      pointer-events: none;
+    }
+    .settings-tabs button {
+      position: relative;
+      appearance: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 42px;
+      padding: 8px 10px;
+      border-radius: 3px;
+      color: #ccbca0;
+      font-family: var(--vs-font-display);
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      border: 1px solid rgba(168, 128, 62, 0.42);
+      background:
+        linear-gradient(180deg, rgba(64, 47, 26, 0.56) 0%, rgba(29, 21, 14, 0.88) 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 224, 152, 0.14),
+        inset 0 -2px 5px rgba(0, 0, 0, 0.45);
+      transition: transform 170ms var(--vs-ease), border-color 170ms var(--vs-ease), color 170ms var(--vs-ease), opacity 170ms var(--vs-ease);
+    }
+    .settings-tabs button .tab-ico {
+      width: 17px;
+      height: 17px;
+      flex: 0 0 17px;
+      color: #c7a25c;
+      pointer-events: none;
+      transition: color 170ms var(--vs-ease), transform 170ms var(--vs-ease);
+    }
+    .settings-tabs button span { pointer-events: none; }
+    .settings-tabs button:hover:not(.selected) {
+      color: #f6e4bc;
+      border-color: rgba(235, 192, 102, 0.72);
+      transform: translateY(-1px);
+    }
+    .settings-tabs button:hover:not(.selected) .tab-ico { color: #f1cc75; }
+    .settings-tabs button:focus-visible {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+
+    /* Tab aktif menyala emas-perunggu dengan permata indikator */
+    .settings-tabs button.selected {
+      color: #fff3d1;
+      font-weight: 700;
+      border-color: #f4d17c;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 220, 128, 0.42) 0%, transparent 66%),
+        linear-gradient(180deg, #9b6a24 0%, #5c3b13 54%, #3c250b 100%);
+      box-shadow:
+        0 0 16px rgba(238, 180, 72, 0.34),
+        inset 0 1px 0 rgba(255, 240, 190, 0.65),
+        inset 0 -1px 0 rgba(242, 196, 102, 0.45);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+    .settings-tabs button.selected .tab-ico {
+      color: #ffe399;
+      transform: scale(1.06);
+    }
+    .settings-tabs button.selected::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -5px;
+      width: 7px;
+      height: 7px;
+      transform: translateX(-50%) rotate(45deg);
+      background: #ffe396;
+      border: 1px solid #4c310e;
+      box-shadow: 0 0 8px rgba(255, 210, 105, 0.72);
+    }
+
+    /* Area konten tab */
+    .settings-content {
+      position: relative;
+      min-height: 248px;
+      padding: 16px 2px 10px;
+    }
+    .settings-panel[hidden] { display: none !important; }
+    .settings-panel:not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      animation: vsPanelIn 210ms var(--vs-ease) both;
+    }
+
+    /* Baris pengaturan umum (berlaku juga untuk baris injeksi dari 021 & 024) */
+    .setting-row {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      min-height: 54px;
+      padding: 11px 14px;
+      border-radius: 3px;
+      color: var(--vs-text-main);
+      font-size: 14.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      background: linear-gradient(90deg, rgba(255, 226, 165, 0.025) 0%, var(--vs-bg-row) 32%, rgba(10, 8, 6, 0.28) 100%);
+      border-bottom: 1px solid rgba(196, 150, 72, 0.24);
+      transition: background-color 160ms var(--vs-ease), border-color 160ms var(--vs-ease);
+    }
+    .setting-row:hover {
+      background: linear-gradient(90deg, var(--vs-bg-row-hover) 0%, rgba(36, 26, 16, 0.56) 45%, rgba(14, 10, 7, 0.36) 100%);
+      border-bottom-color: rgba(232, 186, 98, 0.42);
+    }
+    .setting-row-select.is-open { z-index: 40; }
+    .setting-toggle { cursor: pointer; user-select: none; }
+
+    .setting-label-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .setting-ico {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #dfd0af;
+    }
+    .setting-ico svg { width: 20px; height: 20px; display: block; }
+    .setting-ico-spark { color: #ffe094; }
+
+    /* Custom dropdown kualitas grafik bergaya emas antik */
+    .rpg-select {
+      position: relative;
+      min-width: 176px;
+      flex-shrink: 0;
+    }
+    .rpg-select-native {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      margin: 0;
+    }
+    .rpg-select-trigger {
+      appearance: none;
+      cursor: pointer;
+      width: 100%;
+      height: 39px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      border-radius: 3px;
+      color: #f4e6c3;
+      font-family: var(--vs-font-display);
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(214, 168, 86, 0.64);
+      background:
+        linear-gradient(180deg, #32261a 0%, #1d150e 65%, #16100a 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 228, 160, 0.24),
+        0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: border-color 160ms var(--vs-ease), transform 160ms var(--vs-ease), color 160ms var(--vs-ease);
+    }
+    .rpg-select-trigger:hover,
+    .rpg-select.is-open .rpg-select-trigger {
+      border-color: var(--vs-gold-bright);
+      color: #fff6dc;
+    }
+    .rpg-select-trigger:focus-visible {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+    .rpg-select-value { flex: 1; text-align: left; }
+    .rpg-select-chevron {
+      width: 14px;
+      height: 14px;
+      color: #e4be6c;
+      transition: transform 190ms var(--vs-ease);
+    }
+    .rpg-select.is-open .rpg-select-chevron { transform: rotate(180deg); }
+
+    /* Indikator titik performa */
+    .rpg-quality-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .rpg-quality-dots i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(214, 168, 86, 0.35);
+      transition: background-color 160ms var(--vs-ease), transform 160ms var(--vs-ease);
+    }
+    .rpg-quality-dots[data-level="low"] i:nth-child(1) { background: #5bd686; border-color: #a8f2c0; }
+    .rpg-quality-dots[data-level="medium"] i:nth-child(-n+2) { background: #f0bc52; border-color: #ffe39a; }
+    .rpg-quality-dots[data-level="high"] i:nth-child(-n+3) { background: #5eb8ff; border-color: #c8e9ff; }
+
+    .rpg-select-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      right: 0;
+      left: 0;
+      z-index: 50;
+      margin: 0;
+      padding: 4px;
+      list-style: none;
+      border-radius: 3px;
+      border: 1px solid rgba(226, 180, 92, 0.72);
+      background: linear-gradient(180deg, #241b13 0%, #140f0b 100%);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 228, 160, 0.22);
+      animation: vsPanelIn 150ms var(--vs-ease) both;
+    }
+    .rpg-select-menu[hidden] { display: none !important; }
+    .rpg-select-menu li {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 2px;
+      color: #e9ddc2;
+      font-family: var(--vs-font-display);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background-color 130ms var(--vs-ease), color 130ms var(--vs-ease);
+    }
+    .rpg-select-menu li:hover,
+    .rpg-select-menu li.is-focused {
+      background: rgba(214, 162, 68, 0.2);
+      color: #fff4d1;
+    }
+    .rpg-select-menu li[aria-selected="true"] {
+      background: linear-gradient(90deg, rgba(214, 162, 68, 0.26) 0%, rgba(120, 82, 26, 0.14) 100%);
+      color: #ffe49c;
+    }
+    .rpg-opt-label { flex: 1; }
+    .rpg-opt-tag {
+      font-family: var(--vs-font-ui);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--vs-text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Fallback select jika ada select lain di luar #setting-quality */
+    .setting-row > select {
+      min-width: 150px;
+      padding: 8px 11px;
+      border-radius: 3px;
+      color: #f4e6c3;
+      background: #1d150e;
+      border: 1px solid rgba(214, 168, 86, 0.58);
+      font-family: var(--vs-font-ui);
+    }
+
+    /* Custom checkbox emas berpendar */
+    .rpg-check {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .rpg-check input[type="checkbox"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .rpg-check-box {
+      width: 23px;
+      height: 23px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      border: 1.5px solid rgba(206, 160, 78, 0.62);
+      background: linear-gradient(180deg, #1b140d 0%, #0e0a07 100%);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.72);
+      color: #fff8df;
+      pointer-events: none;
+      transition: border-color 170ms var(--vs-ease), background 170ms var(--vs-ease), transform 170ms var(--vs-ease), box-shadow 170ms var(--vs-ease);
+    }
+    .rpg-check-box svg {
+      width: 15px;
+      height: 15px;
+      opacity: 0;
+      transform: scale(0.55);
+      transition: opacity 160ms var(--vs-ease), transform 190ms var(--vs-ease);
+    }
+    .rpg-check input[type="checkbox"]:checked + .rpg-check-box {
+      border-color: #ffe399;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(255, 238, 178, 0.42) 0%, transparent 65%),
+        linear-gradient(180deg, #dfa944 0%, #9b6b1d 100%);
+      box-shadow:
+        0 0 12px rgba(244, 192, 82, 0.56),
+        inset 0 1px 0 rgba(255, 244, 206, 0.72);
+    }
+    .rpg-check input[type="checkbox"]:checked + .rpg-check-box svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .rpg-check input[type="checkbox"]:focus-visible + .rpg-check-box {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+
+    /* Styling otomatis untuk checkbox injeksi langsung (021 & 024) */
+    .setting-row > input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      flex: 0 0 22px;
+      border-radius: 3px;
+      border: 1.5px solid rgba(206, 160, 78, 0.62);
+      background: linear-gradient(180deg, #1b140d 0%, #0e0a07 100%);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.72);
+      position: relative;
+      transition: border-color 170ms var(--vs-ease), box-shadow 170ms var(--vs-ease);
+    }
+    .setting-row > input[type="checkbox"]:checked {
+      border-color: #ffe399;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.4l3.2 3.2L13 4.6' fill='none' stroke='%23fff8df' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat,
+        linear-gradient(180deg, #dfa944 0%, #9b6b1d 100%);
+      box-shadow: 0 0 11px rgba(244, 192, 82, 0.48), inset 0 1px 0 rgba(255, 244, 206, 0.65);
+    }
+    .setting-row > input[type="checkbox"]:focus-visible {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+
+    /* Slider dengan indikator persen tabular-nums */
+    .rpg-range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: min(52%, 270px);
+    }
+    .setting-row input[type="range"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      margin: 0;
+      border-radius: 99px;
+      border: 1px solid rgba(186, 142, 68, 0.48);
+      background: linear-gradient(
+        90deg,
+        #e5b34c 0%,
+        #f7d989 var(--range-pct, 50%),
+        #221912 var(--range-pct, 50%),
+        #120d09 100%
+      );
+      cursor: pointer;
+    }
+    .setting-row input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 2px solid #fff0be;
+      background: radial-gradient(circle at 35% 30%, #ffe9a6 0%, #c89131 65%, #754e16 100%);
+      box-shadow: 0 0 8px rgba(235, 184, 78, 0.55), 0 2px 4px rgba(0, 0, 0, 0.7);
+      transition: transform 140ms var(--vs-ease);
+    }
+    .setting-row input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
+    .setting-row input[type="range"]::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 2px solid #fff0be;
+      background: radial-gradient(circle at 35% 30%, #ffe9a6 0%, #c89131 65%, #754e16 100%);
+      box-shadow: 0 0 8px rgba(235, 184, 78, 0.55), 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+    .rpg-range-val {
+      min-width: 44px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--vs-gold-bright);
+    }
+
+    /* Catatan informasi & performa */
+    .setting-hint {
+      margin: 14px 4px 2px;
+      padding: 0 10px;
+      color: #c8bc9e;
+      font-size: 12.5px;
+      font-style: italic;
+      line-height: 1.5;
+      letter-spacing: 0.01em;
+    }
+
+    /* Tombol aksi sekunder di tab Konfigurasi / Map / Layout */
+    .settings-action-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-top: 12px;
+    }
+    .settings-action,
+    .map-library-import,
+    .map-library-actions button {
+      appearance: none;
+      cursor: pointer;
+      padding: 9px 14px;
+      border-radius: 3px;
+      color: #f4e7c6;
+      font-family: var(--vs-font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      border: 1px solid rgba(206, 160, 78, 0.58);
+      background: linear-gradient(180deg, #352719 0%, #1c140d 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 226, 156, 0.2), 0 3px 8px rgba(0, 0, 0, 0.42);
+      transition: transform 160ms var(--vs-ease), border-color 160ms var(--vs-ease), color 160ms var(--vs-ease);
+    }
+    .settings-panel[data-panel="config"] > .settings-action {
+      margin-top: 6px;
+      align-self: flex-start;
+    }
+    .settings-action:hover,
+    .map-library-import:hover,
+    .map-library-actions button:hover:not(:disabled) {
+      border-color: var(--vs-gold-bright);
+      color: #fff6dc;
+      transform: translateY(-1px);
+    }
+    .map-library-actions button { padding: 6px 9px; font-size: 11px; }
+    .map-library-actions button:disabled { cursor: default; opacity: 0.38; transform: none; }
+
+    .layout-targets {
+      display: grid;
+      gap: 5px;
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 3px;
+      border: 1px solid rgba(198, 152, 74, 0.26);
+      background: rgba(12, 9, 6, 0.45);
+      color: var(--vs-text-muted);
+      font-size: 12px;
+    }
+    .layout-targets b { color: #efd28c; font-weight: 600; }
+
+    .map-library-list { display: grid; gap: 8px; margin-top: 8px; }
+    .map-library-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(198, 152, 74, 0.3);
+      background: rgba(16, 12, 8, 0.56);
+    }
+    .map-library-item.active {
+      border-color: #f0c96f;
+      box-shadow: inset 2px 0 0 #f0c96f;
+    }
+    .map-library-name { min-width: 0; overflow-wrap: anywhere; font-size: 13px; color: #f2e5c6; }
+    .map-library-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+
+    /* Garis pembatas filigri emas + permata tengah */
+    .settings-filigree {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 14px 0 16px;
+    }
+    .filigree-line {
+      height: 1px;
+      flex: 1;
+      position: relative;
+    }
+    .filigree-left {
+      background: linear-gradient(90deg, rgba(206, 160, 78, 0.14) 0%, rgba(235, 192, 102, 0.68) 100%);
+    }
+    .filigree-right {
+      background: linear-gradient(90deg, rgba(235, 192, 102, 0.68) 0%, rgba(206, 160, 78, 0.14) 100%);
+    }
+    .filigree-gem {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 9px;
+      transform: rotate(45deg);
+      background: #f5d88b;
+      border: 1px solid #593b12;
+      box-shadow: 0 0 10px rgba(245, 206, 112, 0.72);
+    }
+
+    /* Footer & tombol utama LANJUTKAN berukir emas tempa */
+    .settings-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .settings-foot-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--vs-text-soft);
+      font-size: 12.5px;
+    }
+    .settings-foot-hint kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      height: 25px;
+      padding: 0 8px;
+      border-radius: 3px;
+      color: #f4e6c4;
+      font-family: var(--vs-font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      border: 1px solid rgba(206, 160, 78, 0.56);
+      background: linear-gradient(180deg, #2d251d 0%, #17120d 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 232, 178, 0.2), 0 2px 4px rgba(0, 0, 0, 0.45);
+    }
+
+    .settings-resume-btn {
+      position: relative;
+      overflow: hidden;
+      appearance: none;
+      cursor: pointer;
+      min-width: 176px;
+      height: 44px;
+      padding: 0 28px;
+      border-radius: 4px;
+      color: #fff8e2;
+      font-family: var(--vs-font-display);
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-shadow: 0 1px 2px rgba(32, 18, 4, 0.95);
+      border: 1.5px solid #f4d382;
+      background:
+        radial-gradient(ellipse at 50% 0%, rgba(255, 232, 162, 0.34) 0%, transparent 62%),
+        linear-gradient(180deg, #a87528 0%, #6f4814 52%, #4a2e0b 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 240, 194, 0.65),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.45),
+        0 4px 16px rgba(214, 158, 56, 0.26),
+        0 6px 18px rgba(0, 0, 0, 0.55);
+      transition: transform 170ms var(--vs-ease), border-color 170ms var(--vs-ease), filter 170ms var(--vs-ease);
+    }
+    .settings-resume-btn::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 44%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 245, 206, 0.42) 50%, transparent 100%);
+      transform: translateX(-140%) skewX(-22deg);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .settings-resume-btn:hover {
+      border-color: #ffebb0;
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .settings-resume-btn:hover::before {
+      animation: vsSweep 520ms var(--vs-ease) forwards;
+    }
+    .settings-resume-btn:active { transform: translateY(0) scale(0.98); }
+    .settings-resume-btn:focus-visible {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+
+    /* Mode hemat efek visual (ketika toggle Efek visual dimatikan) */
+    body.reduced-effects #settings-overlay .vs-gem-core,
+    body.reduced-effects #settings-overlay .settings-resume-btn:hover::before {
+      animation: none !important;
+    }
+
     body.ui-layout-edit #minimap-wrap, body.ui-layout-edit #vitals, body.ui-layout-edit #compass-wrap,
     body.ui-layout-edit #weapon-bar, body.ui-layout-edit #money-hud { outline:2px dashed #f3c85e; outline-offset:5px; cursor:grab; touch-action:none; pointer-events:auto; }
     body.ui-layout-edit #minimap-wrap::after, body.ui-layout-edit #vitals::after, body.ui-layout-edit #compass-wrap::after,
     body.ui-layout-edit #weapon-bar::after, body.ui-layout-edit #money-hud::after { content:"GESER"; position:absolute; font-size:9px; color:#fff; background:#202020d9; padding:2px 5px; border-radius:4px; z-index:100; }
-    @media(max-width:600px) { .settings-window{padding:13px}.settings-tabs button{font-size:11px;padding:8px}.settings-foot{font-size:10px} #money-hud{top:12px;right:10px;padding:17px 10px 7px;min-width:94px} }
+
+    @media (max-width: 720px) {
+      .settings-tabs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .settings-tabs button { font-size: 11.5px; padding: 8px 6px; min-height: 38px; }
+      .rpg-range-wrap { width: 54%; }
+    }
+    @media (max-width: 600px) {
+      #settings-overlay { padding: 24px 10px 14px; }
+      .settings-window { padding: 24px 15px 16px; }
+      .settings-top-crest { width: 204px; height: 28px; top: -17px; }
+      .settings-head { padding-bottom: 12px; }
+      .settings-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding-bottom: 12px;
+      }
+      .settings-tabs button.selected::after { display: none; }
+      .setting-row { padding: 10px 8px; font-size: 13.5px; gap: 10px; }
+      .rpg-select { min-width: 142px; }
+      .settings-foot { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+      .settings-foot-hint { justify-content: center; font-size: 11.5px; }
+      .settings-resume-btn { width: 100%; }
+      #money-hud { top:12px; right:10px; padding:17px 10px 7px; min-width:94px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #settings-overlay.open,
+      .settings-shell,
+      .settings-panel:not([hidden]),
+      .rpg-select-menu,
+      .vs-gem-core,
+      .settings-resume-btn:hover::before {
+        animation: none !important;
+      }
+      #settings-overlay * {
+        transition-duration: 0.01ms !important;
+      }
+    }
 
   </style>
 </head>

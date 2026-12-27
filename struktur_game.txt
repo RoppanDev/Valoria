@@ -1,0 +1,104 @@
+]633;E;echo "=== BUILD.PY ===";36cddb19-a711-4699-acaf-007b9561af01]633;C=== BUILD.PY ===
+#!/usr/bin/env python3
+"""Gabungkan potongan jadi dist/*.html. Pakai --check untuk membandingkan dengan legacy/."""
+import hashlib, json, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GAME = "valoria_survivor.html"
+INSERT_BEFORE = "016_"   # runtime makhluk disisipkan setelah EnemyManager
+
+def between(folder, prefix, start, end):
+    """Ambil teks dari penanda start sampai sebelum penanda end pada satu potongan studio."""
+    matches = sorted((ROOT / folder).glob(prefix + "*.txt"))
+    if len(matches) != 1:
+        sys.exit(f"Potongan {prefix} di {folder} tidak ditemukan.")
+    text = matches[0].read_text(encoding="utf-8")
+    a = text.find(start)
+    b = text.find(end, a + len(start)) if end else len(text)
+    if a < 0 or b < 0:
+        sys.exit(f"Penanda '{start}' tidak ditemukan di {matches[0].name}.")
+    return text[a:b]
+
+def creature_runtime():
+    """Pembangun makhluk diambil langsung dari studio, supaya game dan studio selalu sama."""
+    studio = "apps/studio-creature/parts"
+    code = (
+        between(studio, "008_", "const matCache", None) + "\n"
+        + between(studio, "009_", "function buildCreature(", "function disposeTree(") + "\n"
+        + "const builtin = () => { throw new Error('model tidak bisa dibangun'); };\n"
+    )
+    loader = (ROOT / "shared/creature/game_loader.js").read_text(encoding="utf-8")
+    return ("      /* DIBUAT OTOMATIS oleh tools/build.py */\n" + code + loader).encode("utf-8")
+
+def main():
+    check, bad = "--check" in sys.argv, 0
+    manifests = sorted(ROOT.glob("apps/*/parts.json"))
+    if not manifests:
+        sys.exit("Belum ada potongan. Jalankan split.py dulu.")
+    (ROOT / "dist").mkdir(exist_ok=True)
+    for m in manifests:
+        cfg = json.loads(m.read_text())
+        folder = m.parent / "parts"
+        extra = {p.name for p in folder.iterdir()} - set(cfg["parts"])
+        if extra:
+            sys.exit(f"{folder}: file tidak terdaftar di parts.json: {sorted(extra)}")
+        chunks, inserted = [], False
+        for p in cfg["parts"]:
+            if cfg["output"] == GAME and p.startswith(INSERT_BEFORE):
+                chunks.append(creature_runtime())
+                inserted = True
+            chunks.append((folder / p).read_bytes())
+        if cfg["output"] == GAME and not inserted:
+            sys.exit("Posisi sisip runtime makhluk tidak ditemukan di game.")
+        data = b"".join(chunks)
+        (ROOT / "dist" / cfg["output"]).write_bytes(data)
+        status = "dibuat"
+        if check:
+            asli = (ROOT / "legacy" / cfg["output"]).read_bytes()
+            same = hashlib.sha256(data).digest() == hashlib.sha256(asli).digest()
+            status, bad = ("IDENTIK" if same else "BEDA"), bad + (not same)
+        print(f"{cfg['output']}: {status}")
+    sys.exit(1 if bad else 0)
+
+if __name__ == "__main__":
+    main()
+=== PARTS ===
+total 1.7M
+-rw-rw-rw- 1 codespace codespace  30K Dec 26 02:27 001_doctype_html.txt
+-rw-rw-rw- 1 codespace codespace 4.5K Dec 26 02:27 002_hud_gaya_gta_5_minimap.txt
+-rw-rw-rw- 1 codespace codespace  18K Dec 26 02:27 003_inventory_gaya_gta_referensi.txt
+-rw-rw-rw- 1 codespace codespace  13K Dec 26 02:27 004_body.txt
+-rw-rw-rw- 1 codespace codespace 912K Dec 26 02:27 005_DATA_jangan_dibuka.txt
+-rw-rw-rw- 1 codespace codespace  24K Dec 26 12:44 006_section_id_settings_overlay_aria.txt
+-rw-rw-rw- 1 codespace codespace 6.9K Dec 26 11:04 007_modul_audio_prosedural_ringan.txt
+-rw-rw-rw- 1 codespace codespace  16K Dec 26 02:27 008_3_pabrik_geometri_prosedural_low.txt
+-rw-rw-rw- 1 codespace codespace  14K Dec 26 12:41 009a_model_goblin.txt
+-rw-rw-rw- 1 codespace codespace  12K Dec 26 12:41 009b_efek_animasi_goblin.txt
+-rw-rw-rw- 1 codespace codespace 4.5K Dec 26 12:41 009c_golem.txt
+-rw-rw-rw- 1 codespace codespace  17K Dec 26 12:41 009d_lowpoly_factory_senjata.txt
+-rw-rw-rw- 1 codespace codespace  26K Dec 26 02:27 010_kit_tubuh_karakter_survivor_glb.txt
+-rw-rw-rw- 1 codespace codespace  27K Dec 26 12:39 011a_armor_modular.txt
+-rw-rw-rw- 1 codespace codespace 4.6K Dec 26 12:39 011b_mesh_monster.txt
+-rw------- 1 codespace codespace  22K Dec 27 05:02 011c_toko_dan_npc.txt
+-rw-rw-rw- 1 codespace codespace  20K Dec 26 12:39 011d_bangunan_dan_dekorasi.txt
+-rw-rw-rw- 1 codespace codespace  28K Dec 26 02:27 012_3b_pabrik_pohon_realistis_prosedural.txt
+-rw-rw-rw- 1 codespace codespace  37K Dec 26 02:27 013_4_worldrenderer_scene_lighting_chunk.txt
+-rw-rw-rw- 1 codespace codespace  24K Dec 26 02:27 014_5_playercontroller_gerak_armor_modular.txt
+-rw-rw-rw- 1 codespace codespace  17K Dec 26 02:27 015_6_enemyai_spawner.txt
+-rw-rw-rw- 1 codespace codespace  12K Dec 26 18:54 016_7_shop_ekonomi_wardrobe_armor.txt
+-rw------- 1 codespace codespace 7.1K Dec 27 05:02 017_tambahan_hud_gta_5_lapar.txt
+-rw-rw-rw- 1 codespace codespace 4.1K Dec 26 12:41 018a_game_inti_simpan.txt
+-rw-r--r-- 1 codespace codespace  18K Dec 27 01:41 018b_game_input.txt
+-rw-rw-rw- 1 codespace codespace 3.0K Dec 26 12:41 018c_game_rumah_menu.txt
+-rw-rw-rw- 1 codespace codespace  99K Dec 26 19:15 018d2_inventory_3d.txt
+-rw-rw-rw- 1 codespace codespace  13K Dec 26 18:54 018d_game_inventory_wardrobe.txt
+-rw------- 1 codespace codespace  12K Dec 27 05:02 018e_game_combat_loop.txt
+-rw-rw-rw- 1 codespace codespace   49 Dec 26 02:27 019_import_karakter_dari_studio.txt
+-rw-rw-rw- 1 codespace codespace 110K Dec 26 02:27 020_DATA_jangan_dibuka.txt
+-rw------- 1 codespace codespace  29K Dec 27 03:16 021_const_charimport.txt
+-rw-rw-rw- 1 codespace codespace  22K Dec 26 02:27 022_sistem_pertanian.txt
+-rw------- 1 codespace codespace  22K Dec 27 05:31 023_pembuat_aset_dipakai_studio_game.txt
+-rw------- 1 codespace codespace  25K Dec 27 05:31 024_muat_map.txt
+-rw------- 1 codespace codespace  14K Dec 27 03:16 024b_hidupkan_map.txt
+-rw-rw-rw- 1 codespace codespace   15 Dec 26 12:44 025_penutup.txt

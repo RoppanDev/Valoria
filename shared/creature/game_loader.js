@@ -263,7 +263,7 @@
         function buildPanel() {
           const panel = document.createElement('div');
           panel.id = 'animal-panel';
-          panel.style.cssText = 'position:fixed;right:12px;top:96px;z-index:50;display:flex;flex-direction:column;gap:6px;align-items:flex-end;font:12px system-ui,sans-serif';
+          panel.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:flex-start;font:12px system-ui,sans-serif';
           const list = document.createElement('div');
           list.style.cssText = 'display:none;flex-direction:column;gap:6px';
           const button = (label, parent, action) => {
@@ -280,7 +280,9 @@
           animalIds().forEach(id => button('Panggil ' + (loaded[id].name || id), list, () => summon(id, 1)));
           button('Hapus semua hewan', list, clearAnimals);
           panel.appendChild(list);
-          document.body.appendChild(panel);
+          const host = document.getElementById('settings-map-animal-controls');
+          if (!host) { console.warn('Kontrol Hewan tidak dapat dipasang: panel Settings Map & Hewan tidak ditemukan.'); return; }
+          host.appendChild(panel);
         }
 
         function startAnimals() {

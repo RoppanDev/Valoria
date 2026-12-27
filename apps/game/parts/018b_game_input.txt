@@ -1,4 +1,4 @@
-        _bindEvents() {
+_bindEvents() {
           window.addEventListener('resize', () => this.world.resize());
           document.getElementById('btn-start').addEventListener('click', () => this.startGame());
           document.getElementById('btn-close-shop').addEventListener('click', () => this.closeShop());
@@ -35,20 +35,131 @@
           });
 
 
-          // Settings menu: replaces the visible utility buttons; keyboard shortcuts remain active.
+          // Pengaturan game: navigasi panel, kontrol kustom RPG, dan sinkronisasi state renderer.
           const settingsOverlay = document.getElementById('settings-overlay');
+          const qualitySelect = document.getElementById('setting-quality');
+          const qualityUi = document.getElementById('setting-quality-ui');
+          const qualityTrigger = document.getElementById('setting-quality-trigger');
+          const qualityText = document.getElementById('setting-quality-text');
+          const qualityMenu = document.getElementById('setting-quality-menu');
+          const qualityOptions = qualityMenu ? Array.from(qualityMenu.querySelectorAll('[role="option"]')) : [];
+          const qualityLabels = { low: 'Rendah', medium: 'Menengah', high: 'Tinggi' };
+          const qualityRow = qualityUi ? qualityUi.closest('.setting-row-select') : null;
+          let qualityFocusIndex = -1;
+
+          const syncQualityUI = () => {
+            if (!qualitySelect || !qualityUi) return;
+            const val = qualityLabels[qualitySelect.value] ? qualitySelect.value : 'medium';
+            qualityUi.dataset.quality = val;
+            if (qualityText) qualityText.textContent = qualityLabels[val];
+            const triggerDots = qualityTrigger ? qualityTrigger.querySelector('.rpg-quality-dots') : null;
+            if (triggerDots) triggerDots.dataset.level = val;
+            qualityOptions.forEach((opt) => {
+              opt.setAttribute('aria-selected', opt.dataset.value === val ? 'true' : 'false');
+            });
+          };
+
+          const setQualityMenuOpen = (isOpen) => {
+            if (!qualityUi || !qualityTrigger || !qualityMenu) return;
+            qualityMenu.hidden = !isOpen;
+            qualityUi.classList.toggle('is-open', isOpen);
+            if (qualityRow) qualityRow.classList.toggle('is-open', isOpen);
+            qualityTrigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            if (isOpen) {
+              qualityFocusIndex = Math.max(0, qualityOptions.findIndex((o) => o.dataset.value === qualitySelect.value));
+              qualityOptions.forEach((o, i) => o.classList.toggle('is-focused', i === qualityFocusIndex));
+            } else {
+              qualityOptions.forEach((o) => o.classList.remove('is-focused'));
+              qualityFocusIndex = -1;
+            }
+          };
+
+          const selectQualityValue = (val) => {
+            if (!qualitySelect || !qualityLabels[val]) return;
+            const changed = qualitySelect.value !== val;
+            qualitySelect.value = val;
+            syncQualityUI();
+            setQualityMenuOpen(false);
+            if (changed) qualitySelect.dispatchEvent(new Event('change', { bubbles: true }));
+            if (qualityTrigger) qualityTrigger.focus();
+          };
+
+          const syncRangeControl = (inputId, outputId) => {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const min = Number(input.min || 0);
+            const max = Number(input.max || 100);
+            const val = Number(input.value);
+            const pct = max > min ? clamp(((val - min) / (max - min)) * 100, 0, 100) : 0;
+            input.style.setProperty('--range-pct', `${pct}%`);
+            const out = document.getElementById(outputId);
+            if (out) out.textContent = `${Math.round(val)}%`;
+          };
+
+          const syncAllSettingReadouts = () => {
+            syncQualityUI();
+            syncRangeControl('setting-volume', 'setting-volume-value');
+            syncRangeControl('setting-sensitivity', 'setting-sensitivity-value');
+          };
+
+          const applyQualityPreset = (value) => {
+            const ratio = value === 'low' ? 0.8 : value === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.35);
+            if (this.renderer) this.renderer.setPixelRatio(ratio);
+            if (this.renderer && this.camera) {
+              this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false);
+              this.camera.aspect = this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight);
+              this.camera.updateProjectionMatrix();
+            }
+          };
+
           const openSettings = () => {
             if (document.pointerLockElement === this.canvas) document.exitPointerLock();
             if (this.state === 'playing') this.state = 'settings';
+            syncAllSettingReadouts();
+            setQualityMenuOpen(false);
             settingsOverlay.classList.add('open');
           };
           const closeSettings = () => {
+            setQualityMenuOpen(false);
             settingsOverlay.classList.remove('open');
             if (this.state === 'settings') this.state = 'playing';
             document.body.classList.remove('ui-layout-edit');
             const lm = document.getElementById('setting-layout-mode'); if (lm) lm.checked = false;
           };
           this.openSettings = openSettings;
+
+          if (qualityTrigger && qualityMenu) {
+            qualityTrigger.addEventListener('click', (e) => {
+              e.stopPropagation();
+              setQualityMenuOpen(qualityMenu.hidden);
+            });
+            qualityTrigger.addEventListener('keydown', (e) => {
+              if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+                e.preventDefault();
+                if (qualityMenu.hidden) {
+                  setQualityMenuOpen(true);
+                  return;
+                }
+                const dir = e.code === 'ArrowDown' ? 1 : -1;
+                qualityFocusIndex = (qualityFocusIndex + dir + qualityOptions.length) % qualityOptions.length;
+                qualityOptions.forEach((o, i) => o.classList.toggle('is-focused', i === qualityFocusIndex));
+              } else if (e.code === 'Enter' || e.code === 'Space') {
+                e.preventDefault();
+                if (qualityMenu.hidden) setQualityMenuOpen(true);
+                else if (qualityOptions[qualityFocusIndex]) selectQualityValue(qualityOptions[qualityFocusIndex].dataset.value);
+              }
+            });
+            qualityOptions.forEach((opt) => {
+              opt.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectQualityValue(opt.dataset.value);
+              });
+            });
+            document.addEventListener('click', (e) => {
+              if (qualityUi && !qualityMenu.hidden && !qualityUi.contains(e.target)) setQualityMenuOpen(false);
+            });
+          }
+
           let wasLocked = false;
           document.addEventListener('pointerlockchange', () => {
             const now = document.pointerLockElement === this.canvas;
@@ -59,8 +170,15 @@
           if (!MOBILE) { const st = document.createElement('style'); st.textContent = '#touch-controls,#ci-tas,#ci-set{display:none!important}'; document.head.appendChild(st); }
           document.getElementById('settings-close').addEventListener('click', closeSettings);
           document.getElementById('settings-resume').addEventListener('click', closeSettings);
+          const settingsEscBtn = document.getElementById('settings-esc-btn');
+          if (settingsEscBtn) settingsEscBtn.addEventListener('click', closeSettings);
           document.querySelectorAll('.settings-tabs button').forEach((b) => b.addEventListener('click', () => {
-            document.querySelectorAll('.settings-tabs button').forEach(x => x.classList.toggle('selected', x === b));
+            setQualityMenuOpen(false);
+            document.querySelectorAll('.settings-tabs button').forEach(x => {
+              const active = x === b;
+              x.classList.toggle('selected', active);
+              x.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
             document.querySelectorAll('.settings-panel').forEach(x => x.hidden = x.dataset.panel !== b.dataset.tab);
           }));
           document.getElementById('setting-audio-toggle').addEventListener('change', e => {
@@ -68,25 +186,40 @@
           });
           document.getElementById('setting-volume').addEventListener('input', e => {
             SoundEngine.masterVolume = Number(e.target.value) / 100;
+            syncRangeControl('setting-volume', 'setting-volume-value');
           });
-          document.getElementById('setting-quality').addEventListener('change', e => {
-            const ratio = e.target.value === 'low' ? 0.8 : e.target.value === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.35);
-            if (this.renderer) this.renderer.setPixelRatio(ratio);
-            if (this.renderer && this.camera) { this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false); this.camera.aspect = this.canvas.clientWidth / Math.max(1,this.canvas.clientHeight); this.camera.updateProjectionMatrix(); }
+          qualitySelect.addEventListener('change', e => {
+            applyQualityPreset(e.target.value);
+            syncQualityUI();
           });
-          document.getElementById('setting-shadows').addEventListener('change', e => { if (this.renderer) this.renderer.shadowMap.enabled = e.target.checked; });
+          document.getElementById('setting-shadows').addEventListener('change', e => {
+            if (this.renderer) {
+              this.renderer.shadowMap.enabled = e.target.checked;
+              this.renderer.shadowMap.needsUpdate = true;
+            }
+          });
           document.getElementById('setting-effects').addEventListener('change', e => { document.body.classList.toggle('reduced-effects', !e.target.checked); });
-          document.getElementById('setting-sensitivity').addEventListener('input', e => { this.cameraSensitivity = Number(e.target.value) / 100; });
+          document.getElementById('setting-sensitivity').addEventListener('input', e => {
+            this.cameraSensitivity = Number(e.target.value) / 100;
+            syncRangeControl('setting-sensitivity', 'setting-sensitivity-value');
+          });
           document.getElementById('setting-invert').addEventListener('change', e => { this.invertCameraY = e.target.checked; });
           document.getElementById('settings-reset').addEventListener('click', () => {
             document.getElementById('setting-volume').value = 70; SoundEngine.masterVolume = .7;
             document.getElementById('setting-audio-toggle').checked = true; SoundEngine.muted = false;
-            document.getElementById('setting-quality').value = 'medium';
-            document.getElementById('setting-shadows').checked = true; if (this.renderer) this.renderer.shadowMap.enabled = true;
+            qualitySelect.value = 'medium';
+            applyQualityPreset('medium');
+            document.getElementById('setting-shadows').checked = true;
+            if (this.renderer) {
+              this.renderer.shadowMap.enabled = true;
+              this.renderer.shadowMap.needsUpdate = true;
+            }
             document.getElementById('setting-effects').checked = true; document.body.classList.remove('reduced-effects');
             document.getElementById('setting-sensitivity').value = 100; this.cameraSensitivity = 1;
             document.getElementById('setting-invert').checked = false; this.invertCameraY = false;
+            syncAllSettingReadouts();
           });
+          syncAllSettingReadouts();
           const layoutNodes = ['minimap-wrap','vitals','compass-wrap','weapon-bar','money-hud'].map(id => document.getElementById(id)).filter(Boolean);
           document.getElementById('setting-layout-mode').addEventListener('change', e => {
             document.body.classList.toggle('ui-layout-edit', e.target.checked);
@@ -118,7 +251,14 @@
             if (code === 'KeyC' && this.state === 'playing') { e.preventDefault(); this.openInventory(true); return; }
             if (code === 'Escape') {
               e.preventDefault();
-              if (this.state === 'settings') closeSettings();
+              if (this.state === 'settings') {
+                if (qualityMenu && !qualityMenu.hidden) {
+                  setQualityMenuOpen(false);
+                  if (qualityTrigger) qualityTrigger.focus();
+                } else {
+                  closeSettings();
+                }
+              }
               else if (this.state === 'shop') this.closeShop();
               else if (this.state === 'help') this.closeHelp();
               else if (this.state === 'inventory') this.closeInventory();
@@ -164,13 +304,13 @@
             const invertY = this.invertCameraY ? -1 : 1;
             if (document.pointerLockElement === this.canvas) {
               this.player.camYaw -= e.movementX * sens;
-              this.player.camPitch = clamp(this.player.camPitch + e.movementY * sens * invertY, 0.14, 1.05);
+              this.player.camPitch = clamp(this.player.camPitch + e.movementY * sens * invertY, this.player.inWater ? -0.7 : 0.14, 1.05);
             } else if (this.input.dragging) {
               const dx = e.clientX - this.input.lastX, dy = e.clientY - this.input.lastY;
               this.input.lastX = e.clientX; this.input.lastY = e.clientY;
               this.input.dragMoved += Math.abs(dx) + Math.abs(dy);
               this.player.camYaw -= dx * sens * 1.15;
-              this.player.camPitch = clamp(this.player.camPitch + dy * sens * invertY, 0.14, 1.05);
+              this.player.camPitch = clamp(this.player.camPitch + dy * sens * invertY, this.player.inWater ? -0.7 : 0.14, 1.05);
             }
           });
 
@@ -248,7 +388,7 @@
               const sens = this.cameraSensitivity || 1;
               const invertY = this.invertCameraY ? -1 : 1;
               this.player.camYaw -= dx * 0.0068 * sens;
-              this.player.camPitch = clamp(this.player.camPitch + dy * 0.0055 * sens * invertY, 0.14, 1.05);
+              this.player.camPitch = clamp(this.player.camPitch + dy * 0.0055 * sens * invertY, this.player.inWater ? -0.7 : 0.14, 1.05);
             }
           }, { passive: true });
           const endCam = (e) => { for (const t of e.changedTouches) if (t.identifier === this.touchState.camId) this.touchState.camId = null; };
@@ -265,4 +405,3 @@
           document.getElementById('btn-touch-sprint').addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this.player.sprintToggle = !this.player.sprintToggle; }, { passive: false });
           document.getElementById('btn-touch-shop').addEventListener('click', () => { if (this.activeShop) this.openShop(); });
         }
-

@@ -1,4 +1,11 @@
-        _selectWeaponSlot(slotNumber) {
+        _selectWeaponSlot(nomor) {
+          const id = UI.hotbar(this.player)[nomor - 1], w = CONFIG.weapons.find((x) => x.id === id);
+          if (!w) return;
+          this._pakaiSenjata(w.slot);
+          UI.renderWeaponBar(this.player, (n) => this._selectWeaponSlot(n));
+        }
+
+        _pakaiSenjata(slotNumber) {
           const weapon = CONFIG.weapons.find((w) => w.slot === slotNumber);
           if (!weapon) return;
           if (!this.player.ownedWeapons.has(weapon.id)) { SoundEngine.error(); UI.showToast(`${weapon.name} belum dimiliki (${weapon.price} Gold)`, 'error'); return; }
@@ -106,7 +113,7 @@
               }
               if (jarak < dekat) {
                 dekat = jarak;
-                sapa = shop ? shop.npcName + ': ' + shop.greeting : e.name + ': Halo! Hati-hati di luar sana.';
+                sapa = shop ? shop.npcName + ': ' + shop.greeting : (e.name || 'Penjaga') + ': ' + ((e.meta && e.meta.greeting) || 'Halo! Hati-hati di luar sana.');
               }
             });
             let el = document.getElementById('npc-sapa');
@@ -148,9 +155,16 @@
 
           if (this.state === 'title') {
             const a = this.elapsedTime * 0.12;
-            const camX = Math.sin(a) * 16.5, camZ = 18.5 + Math.cos(a) * 7.5;
-            this.world.camera.position.set(camX, 7.6 + getTerrainHeight(camX, camZ), camZ);
-            this.world.camera.lookAt(0, 3.2, -14);
+            const tc = window.VALORIA_TITLE_CENTER;
+            if (tc) {
+              const camX = tc.x + Math.sin(a) * tc.rx, camZ = tc.z + Math.cos(a) * tc.rz;
+              this.world.camera.position.set(camX, tc.h + getTerrainHeight(camX, camZ), camZ);
+              this.world.camera.lookAt(tc.tx, tc.ty, tc.tz);
+            } else {
+              const camX = Math.sin(a) * 16.5, camZ = 18.5 + Math.cos(a) * 7.5;
+              this.world.camera.position.set(camX, 7.6 + getTerrainHeight(camX, camZ), camZ);
+              this.world.camera.lookAt(0, 3.2, -14);
+            }
           } else {
             if (this.state === 'playing') {
               this._readMovementInput();

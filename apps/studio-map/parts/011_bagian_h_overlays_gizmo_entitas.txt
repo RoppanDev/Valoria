@@ -76,6 +76,131 @@
       gizmoRoot.renderOrder = 999; gizmoRoot.visible = false; scene.add(gizmoRoot);
     }
 
+    const scaleAwareStairAssets = new Set(['bridge_wood', 'house_csg_door', 'windmill_anim']);
+    function isScaleAwareStairAsset(ent) {
+      return !!ent && !ent.customCode && scaleAwareStairAssets.has(ent.assetId);
+    }
+    function generatedStairColliderLabel(collider) {
+      if (!collider || typeof collider.label !== 'string') return null;
+      if (collider.label.startsWith('Otomatis: ')) return collider.label;
+      if (collider.label.startsWith('Manual: Otomatis: ')) return collider.label.slice('Manual: '.length);
+      return null;
+    }
+    function markSubColliderManual(collider) {
+      if (collider && typeof collider.label === 'string' && collider.label.startsWith('Otomatis: ')) {
+        collider.label = 'Manual: ' + collider.label;
+      }
+    }
+    function legacyStairCollider(label, mode, x, y, z, w, h, d) {
+      const normalizedMode = mode === 'floor' ? 'walkable_deck' : mode;
+      return {
+        description: label,
+        collider: {
+          label: 'Collider Kode', mode: normalizedMode, type: 'aabb',
+          ox: x, oy: y - h * 0.5, oz: z, hw: w * 0.5, hd: d * 0.5, h,
+          step: normalizedMode === 'solid_wall' ? 0 : 0.35, ramp: false, rail: false
+        }
+      };
+    }
+    function getLegacyStairColliders(assetId) {
+      const out = [];
+      if (assetId === 'bridge_wood') {
+        const span = 8.5, halfSpan = span * 0.5, deckW = 2.2, deckThick = 0.14;
+        const edgeDeckY = 1.12, archRise = 0.82, segments = 18, segLen = span / segments;
+        const deckHeightAt = (x) => edgeDeckY + archRise * (1 - (x / halfSpan) ** 2);
+        for (let i = 0; i < segments; i++) {
+          const x = -halfSpan + (i + 0.5) * segLen, y = deckHeightAt(x) - deckThick * 0.5;
+          out.push(legacyStairCollider('Deck lama #' + (i + 1), 'floor', x, y, 0, segLen + 0.08, deckThick + 0.04, deckW));
+        }
+        const abutLen = 1.2, stepCount = 4, stepDepth = abutLen / stepCount;
+        for (const end of [-1, 1]) {
+          const edgeX = end * halfSpan;
+          for (let i = 0; i < stepCount; i++) {
+            const h = edgeDeckY * ((i + 1) / stepCount);
+            const x = edgeX + end * (abutLen - (i + 0.5) * stepDepth);
+            out.push(legacyStairCollider('Undakan batu lama ' + (end > 0 ? 'timur' : 'barat') + ' #' + (i + 1),
+              'floor', x, h * 0.5, 0, stepDepth + 0.04, h, deckW));
+          }
+        }
+      } else if (assetId === 'house_csg_door') {
+        out.push(legacyStairCollider('Teras rumah lama', 'floor', 0, 0.23, 2.95, 2.2, 0.46, 1.25));
+        out.push(legacyStairCollider('Tangga rumah lama bawah', 'floor', 0, 0.09, 3.74, 1.5, 0.18, 0.38));
+        out.push(legacyStairCollider('Tangga rumah lama atas', 'floor', 0, 0.27, 3.45, 1.5, 0.18, 0.38));
+      } else if (assetId === 'windmill_anim') {
+        const groundFloorY = 0.36;
+        out.push(legacyStairCollider('Lantai dasar kincir lama', 'floor', 0, groundFloorY * 0.5, 0, 5.2, groundFloorY, 5.2));
+        out.push(legacyStairCollider('Tangga teras kincir lama bawah', 'floor', 0, 0.09, 2.48 + 0.56, 1.56, 0.18, 0.68));
+        const deckTopY = 2.8 + 0.18 * 0.5, stairStartZ = 1.12, stairEndZ = -0.92;
+        const stairSteps = 14, stairDepth = (stairStartZ - stairEndZ) / stairSteps;
+        for (let i = 0; i < stairSteps; i++) {
+          const sy = groundFloorY + ((i + 1) / stairSteps) * (deckTopY - groundFloorY);
+          const z = stairStartZ - i * stairDepth;
+          out.push(legacyStairCollider('Tangga dalam kincir lama #' + (i + 1), 'floor',
+            1.38, sy - 0.05, z, 0.92, 0.1, stairDepth + 0.16));
+        }
+      }
+      return out;
+    }
+    function sameLegacyCollider(candidate, expected) {
+      if (!candidate || typeof candidate !== 'object') return false;
+      const allowed = new Set(['label', 'name', 'mode', 'type', 'tag', 'shape', 'x', 'y', 'z', 'w', 'd',
+        'ox', 'oy', 'oz', 'hw', 'hd', 'h', 'step', 'ramp', 'rail', 'ry', 'when']);
+      if (Object.keys(candidate).some((key) => !allowed.has(key))) return false;
+      const actual = normalizeCollider(candidate), target = expected.collider;
+      if (!actual) return false;
+      return ['label', 'mode', 'type', 'ramp', 'rail'].every((key) => actual[key] === target[key])
+        && ['ox', 'oy', 'oz', 'hw', 'hd', 'h', 'step'].every((key) => Math.abs(actual[key] - target[key]) <= 1e-6)
+        && !actual.when && !actual.ry;
+    }
+    function mergeScaleAwareSubColliders(ent, generated) {
+      if (!isScaleAwareStairAsset(ent)) return;
+      const retained = (ent.subColliders || []).filter((c) => !(typeof c.label === 'string' && c.label.startsWith('Otomatis: ')));
+      const manualOverrides = new Set(retained.map(generatedStairColliderLabel).filter(Boolean));
+      const tombstones = new Set(ent.stairColliderTombstones || []);
+      const freshAuto = (generated || []).filter((c) => typeof c.label === 'string' && c.label.startsWith('Otomatis: ')
+        && !manualOverrides.has(c.label) && !tombstones.has(c.label));
+      if (!freshAuto.length && !(generated || []).some((c) => typeof c.label === 'string' && c.label.startsWith('Otomatis: '))) return;
+      const legacy = getLegacyStairColliders(ent.assetId), unmatched = [];
+      for (const expected of legacy) {
+        const index = retained.findIndex((candidate) => sameLegacyCollider(candidate, expected));
+        if (index >= 0) {
+          retained.splice(index, 1);
+          continue;
+        }
+        const target = expected.collider;
+        const nearby = retained.map((candidate, i) => ({ candidate, i, normalized: normalizeCollider(candidate) }))
+          .filter(({ normalized }) => normalized && normalized.label === 'Collider Kode' && normalized.mode === target.mode
+            && Math.abs(normalized.ox - target.ox) <= 0.15 && Math.abs(normalized.oy - target.oy) <= 0.2
+            && Math.abs(normalized.oz - target.oz) <= 0.15)
+          .map(({ candidate, i, normalized }) => ({
+            index: i, label: normalized.label, mode: normalized.mode,
+            center: [normalized.ox, normalized.oy + normalized.h * 0.5, normalized.oz],
+            size: [normalized.hw * 2, normalized.h, normalized.hd * 2],
+            topY: +(ent.pos[1] + (normalized.oy + normalized.h) * ent.scale[1]).toFixed(3)
+          }));
+        if (nearby.length) unmatched.push({
+          expected: expected.description,
+          expectedSize: [target.hw * 2, target.h, target.hd * 2],
+          expectedTopY: +(ent.pos[1] + (target.oy + target.h) * ent.scale[1]).toFixed(3),
+          preservedCandidates: nearby
+        });
+      }
+      ent.subColliders = retained.concat(freshAuto);
+      if (unmatched.length) {
+        console.warn('[Tangga] Collider lama yang berbeda dipertahankan, tidak dimigrasi:', {
+          assetId: ent.assetId, entityId: ent.id, scale: ent.scale, colliders: unmatched
+        });
+      }
+    }
+    function rebuildScaleAwareEntity(ent) {
+      const res = mountEntityMesh(ent);
+      if (isScaleAwareStairAsset(ent) && res.subColliders && res.subColliders.length) {
+        mergeScaleAwareSubColliders(ent, res.subColliders);
+        updateColliderHelper(ent);
+      }
+      return res;
+    }
+
     function addEntity(assetId, pos, opts = {}) {
       const def = getAssetDef(assetId);
       const ent = {
@@ -97,10 +222,17 @@
         customCode: opts.customCode || null, hidden: !!opts.hidden, locked: !!opts.locked,
         meta: opts.meta || (def && def.isMob ? { radius: def.defRadius || 10, count: def.defCount || 3, mob: def.mob } : {})
       };
+      if (Array.isArray(opts.stairColliderTombstones) && opts.stairColliderTombstones.length) {
+        ent.stairColliderTombstones = opts.stairColliderTombstones.slice();
+      }
       if (ent.id >= state.nextId) state.nextId = ent.id + 1;
       state.entities.push(ent);
       const res = mountEntityMesh(ent);
       if (!opts.subColliders && res.subColliders && res.subColliders.length) { applyCodeColliders(ent, res.subColliders); updateColliderHelper(ent); }
+      else if (isScaleAwareStairAsset(ent) && res.subColliders && res.subColliders.length) {
+        mergeScaleAwareSubColliders(ent, res.subColliders);
+        updateColliderHelper(ent);
+      }
       return ent;
     }
 

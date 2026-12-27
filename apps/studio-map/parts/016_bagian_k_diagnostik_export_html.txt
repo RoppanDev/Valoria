@@ -170,9 +170,9 @@
         });
       };
       try {
-        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && String(e.assetId).startsWith('spawn')) set(m, 'visible', false); });
+        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && /^(spawn|npc_)/.test(String(e.assetId))) set(m, 'visible', false); });
         /* Resep animasi, vegetasi padat, dan data air untuk game. */
-        const hidup = state.entities.filter((e) => !e.hidden && entityAnimMap.has(e.id) && !String(e.assetId).startsWith('spawn'));
+        const hidup = state.entities.filter((e) => !e.hidden && entityAnimMap.has(e.id) && !/^(spawn|npc_)/.test(String(e.assetId)));
         const resep = {
           csg: createValoriaCSG.toString(), nameParts: nameParts.toString(), driver: makeAnimDriver.toString(),
           renang: swimStep.toString(), percik: waterFx.toString(),
@@ -194,7 +194,7 @@
         if (adaVeg) { bungkus(VEG.group, true); if (VEG.grid) set(VEG.grid, 'visible', false); }
         const kanvas = makeCanvas(albedoRes), ctx = kanvas.getContext('2d');
         ctx.drawImage(baseTerrainCanvas, 0, 0); ctx.drawImage(roadLayerCanvas, 0, 0);
-        const collider = state.entities.filter((e) => !e.hidden && !String(e.assetId).startsWith('spawn')).flatMap(getEntityColliderList);
+        const collider = state.entities.filter((e) => !e.hidden && !/^(spawn|npc_)/.test(String(e.assetId))).flatMap(getEntityColliderList);
         d.baked = { angin: vegMaterial.toString(), collider, fisika: walkCollide.toString(), resep, pohon, air, objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
       } catch (e) {
         console.error(e); showToast('Gagal kirim: ' + e.message, 'err'); return;
@@ -223,3 +223,4 @@
       const buildersObj = Object.entries(BUILTIN_BUILDERS).map(([k, fn]) => `${JSON.stringify(k)}: ${fn.toString()}`).join(',\n');
       return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${payload.world.name} — Valoria Playable</title>
+

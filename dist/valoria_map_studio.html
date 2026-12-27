@@ -2422,12 +2422,48 @@
       const fromRaw = raw ? [].concat(raw.subColliders || raw.colliders || []) : [];
       return fromRaw.map(normalizeCollider).concat(ctx._colliders).filter(Boolean);
     }
-    function makeBuilderCtx(tint, meta, animList) {
+    function makeBuilderCtx(tint, meta, animList, scaleY = 1) {
       const colliders = [];
+      const entityScaleY = Number.isFinite(+scaleY) && +scaleY > 0 ? +scaleY : 1;
+      const maxRiserWorld = 0.35;
+      const stairLevels = (startY, endY, minimum = 1) => {
+        const count = Math.max(minimum, Math.ceil((Math.abs(endY - startY) * entityScaleY - 1e-9) / maxRiserWorld));
+        return Array.from({ length: count }, (_, i) => {
+          const bottomY = startY + (endY - startY) * i / count;
+          const topY = startY + (endY - startY) * (i + 1) / count;
+          return { index: i, count, bottomY, topY, rise: Math.abs(topY - bottomY) };
+        });
+      };
+      const refineSegmentCount = (start, end, minimum, heightAt, startY, endY) => {
+        let count = Math.max(2, Math.ceil(minimum));
+        if (count % 2) count++;
+        while (count <= 2048) {
+          let previous = startY, maxRise = 0;
+          for (let i = 0; i < count; i++) {
+            const x = start + (i + 0.5) * (end - start) / count;
+            const y = heightAt(x);
+            maxRise = Math.max(maxRise, Math.abs(y - previous));
+            previous = y;
+          }
+          maxRise = Math.max(maxRise, Math.abs(endY - previous));
+          if (maxRise * entityScaleY <= maxRiserWorld + 1e-9) return count;
+          count += 2;
+        }
+        throw new RangeError('Skala terlalu besar untuk subdivisi tangga yang aman.');
+      };
       return {
         _colliders: colliders,
-        addCollider: (x, y, z, w, h, d, type = 'solid', ry = 0) => {
-          const c = colliderFromBox(+x, +y, +z, +w, +h, +d, type, { ry });
+        scaleY: entityScaleY,
+        stairLevels,
+        refineSegmentCount,
+        addStairBox: (parent, mat, x, y, z, w, h, d, label, mode = 'solid_walkable') => {
+          addPart(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z);
+          const c = colliderFromBox(+x, +y, +z, +w, +h, +d, mode, { label, step: maxRiserWorld });
+          if (c) colliders.push(c);
+          return c;
+        },
+        addCollider: (x, y, z, w, h, d, type = 'solid', ry = 0, extra = {}) => {
+          const c = colliderFromBox(+x, +y, +z, +w, +h, +d, type, Object.assign({ ry }, extra));
           if (c) colliders.push(c);
           return c;
         },
@@ -2484,7 +2520,7 @@
       const id = ent.assetId, def = getAssetDef(id);
       const c1 = ent.tint || (def && def.col) || '#888888', c2 = '#5a5650';
       const animList = [];
-      const ctx = makeBuilderCtx(c1, ent.meta, animList);
+      const ctx = makeBuilderCtx(c1, ent.meta, animList, ent.scale && ent.scale[1]);
 
       const wrapOut = (raw) => {
         let group = raw, animate = null;
@@ -2958,7 +2994,9 @@
 
       const mainMode = ent.colMode || (def && def.colMode) || 'solid_walkable';
       const mainType = ent.colType || (def && def.colType) || (mainMode === 'none' ? 'none' : 'aabb');
-      if (mainMode !== 'none' && mainType !== 'none') {
+      // Aset berkode custom yang mendaftarkan lantainya sendiri tidak memakai kotak utama preset
+      const lantaiKode = !!(ent.customCode || assetCodeOverrides[ent.assetId]) && (ent.subColliders || []).some((c) => c.mode === 'walkable_deck');
+      if (!lantaiKode && mainMode !== 'none' && mainType !== 'none') {
         const ox = ent.colOX || 0, oy = ent.colOY || 0, oz = ent.colOZ || 0;
         const p = toWorld(ox, oz);
         out.push({
@@ -2968,7 +3006,11 @@
           hd: ((ent.colHD !== undefined ? ent.colHD : (def && def.hd) || 1) * sz),
           minY: ent.pos[1] + oy * sy,
           maxY: ent.pos[1] + oy * sy + Math.max(0.05, (ent.colH !== undefined ? ent.colH : (def && def.h) || 1.5) * sy),
-          step: ent.colStep ?? 0.35, ramp: !!ent.colRamp, rail: !!ent.colRail
+          sx, sy, sz,
+          step: ent.colStep !== undefined ? ent.colStep : (mainMode === 'walkable_deck' ? 0.5 : 0.45),
+          ramp: !!ent.colRamp && !!ent.colRampMesh && Number(ent.colRampLen) > 0,
+          rampMesh: !!ent.colRampMesh, rampLen: ent.colRampLen || 0, rampAxis: ent.colRampAxis || 'x',
+          arch: ent.colArch ? ent.colArch * sy : 0, rail: !!ent.colRail
         });
       }
       // Sub-colliders (dinding kiri/kanan pintu tembus, jendela, dinding gua, dll!)
@@ -2976,12 +3018,19 @@
         if (!sc.mode || sc.mode === 'none') return;
         const ox = sc.ox || 0, oy = sc.oy || 0, oz = sc.oz || 0;
         const p = toWorld(ox, oz);
+        const subRy = ry - (sc.ry || 0);
+        const sCos = Math.abs(Math.cos(sc.ry || 0)), sSin = Math.abs(Math.sin(sc.ry || 0));
+        const scSX = sx * sCos + sz * sSin, scSZ = sx * sSin + sz * sCos;
         out.push({
           id: ent.id, name: sc.label || `${ent.name} #${idx + 1}`, mode: sc.mode, type: sc.type || 'aabb',
-          isSub: true, subIdx: idx, x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry,
-          hw: (sc.hw || 0.5) * sx, hd: (sc.hd || 0.5) * sz,
+          isSub: true, subIdx: idx, x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry: subRy,
+          hw: (sc.hw || 0.5) * scSX, hd: (sc.hd || 0.5) * scSZ,
           minY: ent.pos[1] + oy * sy, maxY: ent.pos[1] + oy * sy + Math.max(0.05, (sc.h || 2) * sy),
-          step: sc.step ?? 0, ramp: !!sc.ramp, rail: !!sc.rail, when: sc.when, ry: ry - (sc.ry || 0)
+          sx: scSX, sy, sz: scSZ,
+          step: sc.step !== undefined ? sc.step : (sc.mode === 'walkable_deck' ? 0.5 : sc.mode === 'solid_walkable' ? 0.45 : 0),
+          ramp: !!sc.ramp && !!sc.rampMesh && Number(sc.rampLen) > 0,
+          rampMesh: !!sc.rampMesh, rampLen: sc.rampLen || 0, rampAxis: sc.rampAxis || 'x',
+          arch: sc.arch ? sc.arch * sy : 0, rail: !!sc.rail, when: sc.when
         });
       });
       return out;
@@ -3043,44 +3092,99 @@
     }
 
     function walkCollide(cols, x, z, feetY, headY, playerRad, supportY, surfaceName, terrainAt) {
-        for (const c of cols) {
-          if (c.when === 'closed' && c.st && c.st.open) continue;
-          // auto step-up: undakan rendah dinaiki tanpa lompat
-          const step = c.mode === 'walkable_deck' ? Math.max(c.step || 0, 0.6) : c.mode === 'solid_walkable' ? Math.max(c.step || 0, 0.55) : 0;
-          // dinding hanya memblokir bila tingginya mengenai badan pemain
-          const hitsBody = feetY < c.maxY - 0.05 && headY > c.minY + 0.02;
-          const dx = x - c.x, dz = z - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry);
-          let lx = dx * co - dz * si, lz = dx * si + dz * co;
-          if (c.type === 'circle') {
-            const dist = Math.hypot(lx, lz);
-            if (c.mode !== 'solid_wall' && dist <= c.hw + playerRad * 0.6 && feetY + step >= c.maxY - 0.08) {
-              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
-            } else if ((c.mode === 'solid_wall' ? hitsBody : (feetY < c.maxY - step && headY > c.minY)) && dist < c.hw + playerRad) {
-              const p = (c.hw + playerRad) / (dist || 0.001); lx *= p; lz *= p;
-              const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
-            }
-          } else {
-            const insideXZ = Math.abs(lx) <= c.hw + playerRad * 0.45 && Math.abs(lz) <= c.hd + playerRad * 0.45;
-            const insideRamp = c.ramp && Math.abs(lz) <= c.hd + 0.25 && Math.abs(lx) > c.hw + playerRad * 0.45 && Math.abs(lx) <= c.hw + 2.35;
-            if (c.mode !== 'solid_wall' && insideXZ && feetY + step >= c.maxY - 0.08) {
-              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
-              if (c.rail) {
-                const lim = Math.max(0.2, c.hd - playerRad - 0.12);
-                if (Math.abs(lz) > lim && feetY < c.maxY + 0.85) { lz = Math.sign(lz) * lim; const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw); }
-              }
-            } else if (c.mode !== 'solid_wall' && insideRamp) {
-              const t = 1 - (Math.abs(lx) - (c.hw + playerRad * 0.45)) / (2.35 - playerRad * 0.45);
-              const ry = terrainAt(x, z) + (c.maxY - terrainAt(x, z)) * Math.max(0, Math.min(1, t));
-              if (ry > supportY) { supportY = ry; surfaceName = c.name + ' (Tanjakan)'; }
-            } else if (c.mode === 'solid_wall' ? hitsBody : (c.mode !== 'walkable_deck' && feetY < c.maxY - step && headY > c.minY)) {
-              const ox = (c.hw + playerRad) - Math.abs(lx), oz = (c.hd + playerRad) - Math.abs(lz);
-              if (ox > 0 && oz > 0) {
-                if (ox < oz) lx = Math.sign(lx || 1) * (c.hw + playerRad); else lz = Math.sign(lz || 1) * (c.hd + playerRad);
-                const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
-              }
+      const list = cols.filter((c) => !(c.when === 'closed' && c.st && c.st.open));
+      const toLocal = (c, wx, wz) => {
+        const dx = wx - c.x, dz = wz - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry);
+        return { lx: dx * co - dz * si, lz: dx * si + dz * co };
+      };
+      const toWorld = (c, lx, lz) => {
+        const cw = Math.cos(c.ry), sw = Math.sin(c.ry);
+        return { x: c.x + (lx * cw - lz * sw), z: c.z + (lx * sw + lz * cw) };
+      };
+      const getStep = (c) => {
+        if (c.step !== undefined && c.step !== null && Number.isFinite(c.step)) return Math.max(0, c.step);
+        return c.mode === 'walkable_deck' ? 0.5 : c.mode === 'solid_walkable' ? 0.45 : 0;
+      };
+      const deckTopAt = (c, lx, lz) => {
+        if (!c.arch) return c.maxY;
+        const along = c.rampAxis === 'z' ? (c.hd ? lz / c.hd : 0) : (c.hw ? lx / c.hw : 0);
+        const u = Math.max(-1, Math.min(1, along));
+        return c.maxY + c.arch * (1 - u * u);
+      };
+
+      // PASS 1: Cari pijakan tertinggi dari walkable_deck, solid_walkable, & ramp (tanpa ketarik dari bawah jembatan)
+      const rails = [];
+      for (const c of list) {
+        if (c.mode === 'solid_wall') continue;
+        const step = getStep(c);
+        const { lx, lz } = toLocal(c, x, z);
+        if (c.type === 'circle') {
+          const dist = Math.hypot(lx, lz);
+          if (dist <= c.hw + playerRad * 0.25 && feetY + step >= c.maxY - 0.08) {
+            if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
+          }
+        } else {
+          const isZ = c.rampAxis === 'z';
+          const a = isZ ? lz : lx, b = isZ ? lx : lz;
+          const ha = isZ ? c.hd : c.hw, hb = isZ ? c.hw : c.hd;
+          const pad = playerRad * 0.25;
+          const insideXZ = Math.abs(a) <= ha + pad && Math.abs(b) <= hb + pad;
+          const rLen = (c.rampLen && c.rampLen > 0) ? c.rampLen : 2.35 * ((isZ ? c.sz : c.sx) || 1);
+          const insideRamp = c.ramp === true && c.rampMesh === true && c.rampLen > 0 &&
+            Math.abs(b) <= hb + 0.15 && Math.abs(a) > ha + pad && Math.abs(a) <= ha + rLen;
+          const topY = deckTopAt(c, lx, lz);
+          if (insideXZ && feetY + step >= topY - 0.08) {
+            if (topY > supportY) { supportY = topY; surfaceName = c.name; }
+            if (c.rail) rails.push({ c, isZ, hb, topY });
+          } else if (insideRamp) {
+            const t = 1 - (Math.abs(a) - (ha + pad)) / Math.max(0.1, rLen - pad);
+            const baseY = terrainAt(x, z);
+            const ry = baseY + (c.maxY - baseY) * Math.max(0, Math.min(1, t));
+            if (feetY + step >= ry - 0.18 && ry > supportY) {
+              supportY = ry; surfaceName = c.name + ' (Tanjakan)';
+              if (c.rail) rails.push({ c, isZ, hb, topY: ry });
             }
           }
         }
+      }
+
+      // PASS 2: Blokir solid_wall & sisi solid_walkable dengan tinggi efektif sesudah naik undakan kecil
+      const effFeetY = supportY > feetY ? Math.min(supportY, feetY + 0.55) : feetY;
+      for (const c of list) {
+        if (c.mode === 'walkable_deck') continue;
+        const step = getStep(c);
+        const hitsBody = c.mode === 'solid_wall'
+          ? (effFeetY < c.maxY - 0.05 && headY > c.minY + 0.02)
+          : (effFeetY < c.maxY - step && headY > c.minY);
+        if (!hitsBody) continue;
+        const { lx, lz } = toLocal(c, x, z);
+        if (c.type === 'circle') {
+          const dist = Math.hypot(lx, lz);
+          if (dist < c.hw + playerRad) {
+            const p = (c.hw + playerRad) / (dist || 0.001);
+            const w = toWorld(c, lx * p, lz * p); x = w.x; z = w.z;
+          }
+        } else {
+          const ox = (c.hw + playerRad) - Math.abs(lx), oz = (c.hd + playerRad) - Math.abs(lz);
+          if (ox > 0 && oz > 0) {
+            let nlx = lx, nlz = lz;
+            if (ox < oz) nlx = Math.sign(lx || 1) * (c.hw + playerRad); else nlz = Math.sign(lz || 1) * (c.hd + playerRad);
+            const w = toWorld(c, nlx, nlz); x = w.x; z = w.z;
+          }
+        }
+      }
+
+      // PASS 3: Pagar pengaman (c.rail) untuk deck maupun tanjakan
+      for (const r of rails) {
+        if (effFeetY < r.topY - 0.25 || effFeetY > r.topY + 0.9) continue;
+        const { lx, lz } = toLocal(r.c, x, z);
+        const lim = Math.max(0.2, r.hb - playerRad - 0.12);
+        if (r.isZ) {
+          if (Math.abs(lx) > lim) { const w = toWorld(r.c, Math.sign(lx) * lim, lz); x = w.x; z = w.z; }
+        } else {
+          if (Math.abs(lz) > lim) { const w = toWorld(r.c, lx, Math.sign(lz) * lim); x = w.x; z = w.z; }
+        }
+      }
       return { x, z, supportY, surfaceName };
     }
 
@@ -3201,6 +3305,131 @@
       gizmoRoot.renderOrder = 999; gizmoRoot.visible = false; scene.add(gizmoRoot);
     }
 
+    const scaleAwareStairAssets = new Set(['bridge_wood', 'house_csg_door', 'windmill_anim']);
+    function isScaleAwareStairAsset(ent) {
+      return !!ent && !ent.customCode && scaleAwareStairAssets.has(ent.assetId);
+    }
+    function generatedStairColliderLabel(collider) {
+      if (!collider || typeof collider.label !== 'string') return null;
+      if (collider.label.startsWith('Otomatis: ')) return collider.label;
+      if (collider.label.startsWith('Manual: Otomatis: ')) return collider.label.slice('Manual: '.length);
+      return null;
+    }
+    function markSubColliderManual(collider) {
+      if (collider && typeof collider.label === 'string' && collider.label.startsWith('Otomatis: ')) {
+        collider.label = 'Manual: ' + collider.label;
+      }
+    }
+    function legacyStairCollider(label, mode, x, y, z, w, h, d) {
+      const normalizedMode = mode === 'floor' ? 'walkable_deck' : mode;
+      return {
+        description: label,
+        collider: {
+          label: 'Collider Kode', mode: normalizedMode, type: 'aabb',
+          ox: x, oy: y - h * 0.5, oz: z, hw: w * 0.5, hd: d * 0.5, h,
+          step: normalizedMode === 'solid_wall' ? 0 : 0.35, ramp: false, rail: false
+        }
+      };
+    }
+    function getLegacyStairColliders(assetId) {
+      const out = [];
+      if (assetId === 'bridge_wood') {
+        const span = 8.5, halfSpan = span * 0.5, deckW = 2.2, deckThick = 0.14;
+        const edgeDeckY = 1.12, archRise = 0.82, segments = 18, segLen = span / segments;
+        const deckHeightAt = (x) => edgeDeckY + archRise * (1 - (x / halfSpan) ** 2);
+        for (let i = 0; i < segments; i++) {
+          const x = -halfSpan + (i + 0.5) * segLen, y = deckHeightAt(x) - deckThick * 0.5;
+          out.push(legacyStairCollider('Deck lama #' + (i + 1), 'floor', x, y, 0, segLen + 0.08, deckThick + 0.04, deckW));
+        }
+        const abutLen = 1.2, stepCount = 4, stepDepth = abutLen / stepCount;
+        for (const end of [-1, 1]) {
+          const edgeX = end * halfSpan;
+          for (let i = 0; i < stepCount; i++) {
+            const h = edgeDeckY * ((i + 1) / stepCount);
+            const x = edgeX + end * (abutLen - (i + 0.5) * stepDepth);
+            out.push(legacyStairCollider('Undakan batu lama ' + (end > 0 ? 'timur' : 'barat') + ' #' + (i + 1),
+              'floor', x, h * 0.5, 0, stepDepth + 0.04, h, deckW));
+          }
+        }
+      } else if (assetId === 'house_csg_door') {
+        out.push(legacyStairCollider('Teras rumah lama', 'floor', 0, 0.23, 2.95, 2.2, 0.46, 1.25));
+        out.push(legacyStairCollider('Tangga rumah lama bawah', 'floor', 0, 0.09, 3.74, 1.5, 0.18, 0.38));
+        out.push(legacyStairCollider('Tangga rumah lama atas', 'floor', 0, 0.27, 3.45, 1.5, 0.18, 0.38));
+      } else if (assetId === 'windmill_anim') {
+        const groundFloorY = 0.36;
+        out.push(legacyStairCollider('Lantai dasar kincir lama', 'floor', 0, groundFloorY * 0.5, 0, 5.2, groundFloorY, 5.2));
+        out.push(legacyStairCollider('Tangga teras kincir lama bawah', 'floor', 0, 0.09, 2.48 + 0.56, 1.56, 0.18, 0.68));
+        const deckTopY = 2.8 + 0.18 * 0.5, stairStartZ = 1.12, stairEndZ = -0.92;
+        const stairSteps = 14, stairDepth = (stairStartZ - stairEndZ) / stairSteps;
+        for (let i = 0; i < stairSteps; i++) {
+          const sy = groundFloorY + ((i + 1) / stairSteps) * (deckTopY - groundFloorY);
+          const z = stairStartZ - i * stairDepth;
+          out.push(legacyStairCollider('Tangga dalam kincir lama #' + (i + 1), 'floor',
+            1.38, sy - 0.05, z, 0.92, 0.1, stairDepth + 0.16));
+        }
+      }
+      return out;
+    }
+    function sameLegacyCollider(candidate, expected) {
+      if (!candidate || typeof candidate !== 'object') return false;
+      const allowed = new Set(['label', 'name', 'mode', 'type', 'tag', 'shape', 'x', 'y', 'z', 'w', 'd',
+        'ox', 'oy', 'oz', 'hw', 'hd', 'h', 'step', 'ramp', 'rail', 'ry', 'when']);
+      if (Object.keys(candidate).some((key) => !allowed.has(key))) return false;
+      const actual = normalizeCollider(candidate), target = expected.collider;
+      if (!actual) return false;
+      return ['label', 'mode', 'type', 'ramp', 'rail'].every((key) => actual[key] === target[key])
+        && ['ox', 'oy', 'oz', 'hw', 'hd', 'h', 'step'].every((key) => Math.abs(actual[key] - target[key]) <= 1e-6)
+        && !actual.when && !actual.ry;
+    }
+    function mergeScaleAwareSubColliders(ent, generated) {
+      if (!isScaleAwareStairAsset(ent)) return;
+      const retained = (ent.subColliders || []).filter((c) => !(typeof c.label === 'string' && c.label.startsWith('Otomatis: ')));
+      const manualOverrides = new Set(retained.map(generatedStairColliderLabel).filter(Boolean));
+      const tombstones = new Set(ent.stairColliderTombstones || []);
+      const freshAuto = (generated || []).filter((c) => typeof c.label === 'string' && c.label.startsWith('Otomatis: ')
+        && !manualOverrides.has(c.label) && !tombstones.has(c.label));
+      if (!freshAuto.length && !(generated || []).some((c) => typeof c.label === 'string' && c.label.startsWith('Otomatis: '))) return;
+      const legacy = getLegacyStairColliders(ent.assetId), unmatched = [];
+      for (const expected of legacy) {
+        const index = retained.findIndex((candidate) => sameLegacyCollider(candidate, expected));
+        if (index >= 0) {
+          retained.splice(index, 1);
+          continue;
+        }
+        const target = expected.collider;
+        const nearby = retained.map((candidate, i) => ({ candidate, i, normalized: normalizeCollider(candidate) }))
+          .filter(({ normalized }) => normalized && normalized.label === 'Collider Kode' && normalized.mode === target.mode
+            && Math.abs(normalized.ox - target.ox) <= 0.15 && Math.abs(normalized.oy - target.oy) <= 0.2
+            && Math.abs(normalized.oz - target.oz) <= 0.15)
+          .map(({ candidate, i, normalized }) => ({
+            index: i, label: normalized.label, mode: normalized.mode,
+            center: [normalized.ox, normalized.oy + normalized.h * 0.5, normalized.oz],
+            size: [normalized.hw * 2, normalized.h, normalized.hd * 2],
+            topY: +(ent.pos[1] + (normalized.oy + normalized.h) * ent.scale[1]).toFixed(3)
+          }));
+        if (nearby.length) unmatched.push({
+          expected: expected.description,
+          expectedSize: [target.hw * 2, target.h, target.hd * 2],
+          expectedTopY: +(ent.pos[1] + (target.oy + target.h) * ent.scale[1]).toFixed(3),
+          preservedCandidates: nearby
+        });
+      }
+      ent.subColliders = retained.concat(freshAuto);
+      if (unmatched.length) {
+        console.warn('[Tangga] Collider lama yang berbeda dipertahankan, tidak dimigrasi:', {
+          assetId: ent.assetId, entityId: ent.id, scale: ent.scale, colliders: unmatched
+        });
+      }
+    }
+    function rebuildScaleAwareEntity(ent) {
+      const res = mountEntityMesh(ent);
+      if (isScaleAwareStairAsset(ent) && res.subColliders && res.subColliders.length) {
+        mergeScaleAwareSubColliders(ent, res.subColliders);
+        updateColliderHelper(ent);
+      }
+      return res;
+    }
+
     function addEntity(assetId, pos, opts = {}) {
       const def = getAssetDef(assetId);
       const ent = {
@@ -3222,10 +3451,17 @@
         customCode: opts.customCode || null, hidden: !!opts.hidden, locked: !!opts.locked,
         meta: opts.meta || (def && def.isMob ? { radius: def.defRadius || 10, count: def.defCount || 3, mob: def.mob } : {})
       };
+      if (Array.isArray(opts.stairColliderTombstones) && opts.stairColliderTombstones.length) {
+        ent.stairColliderTombstones = opts.stairColliderTombstones.slice();
+      }
       if (ent.id >= state.nextId) state.nextId = ent.id + 1;
       state.entities.push(ent);
       const res = mountEntityMesh(ent);
       if (!opts.subColliders && res.subColliders && res.subColliders.length) { applyCodeColliders(ent, res.subColliders); updateColliderHelper(ent); }
+      else if (isScaleAwareStairAsset(ent) && res.subColliders && res.subColliders.length) {
+        mergeScaleAwareSubColliders(ent, res.subColliders);
+        updateColliderHelper(ent);
+      }
       return ent;
     }
 
@@ -5055,9 +5291,9 @@
         });
       };
       try {
-        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && String(e.assetId).startsWith('spawn')) set(m, 'visible', false); });
+        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && /^(spawn|npc_)/.test(String(e.assetId))) set(m, 'visible', false); });
         /* Resep animasi, vegetasi padat, dan data air untuk game. */
-        const hidup = state.entities.filter((e) => !e.hidden && entityAnimMap.has(e.id) && !String(e.assetId).startsWith('spawn'));
+        const hidup = state.entities.filter((e) => !e.hidden && entityAnimMap.has(e.id) && !/^(spawn|npc_)/.test(String(e.assetId)));
         const resep = {
           csg: createValoriaCSG.toString(), nameParts: nameParts.toString(), driver: makeAnimDriver.toString(),
           renang: swimStep.toString(), percik: waterFx.toString(),
@@ -5079,7 +5315,7 @@
         if (adaVeg) { bungkus(VEG.group, true); if (VEG.grid) set(VEG.grid, 'visible', false); }
         const kanvas = makeCanvas(albedoRes), ctx = kanvas.getContext('2d');
         ctx.drawImage(baseTerrainCanvas, 0, 0); ctx.drawImage(roadLayerCanvas, 0, 0);
-        const collider = state.entities.filter((e) => !e.hidden && !String(e.assetId).startsWith('spawn')).flatMap(getEntityColliderList);
+        const collider = state.entities.filter((e) => !e.hidden && !/^(spawn|npc_)/.test(String(e.assetId))).flatMap(getEntityColliderList);
         d.baked = { angin: vegMaterial.toString(), collider, fisika: walkCollide.toString(), resep, pohon, air, objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
       } catch (e) {
         console.error(e); showToast('Gagal kirim: ' + e.message, 'err'); return;
@@ -5108,6 +5344,7 @@
       const buildersObj = Object.entries(BUILTIN_BUILDERS).map(([k, fn]) => `${JSON.stringify(k)}: ${fn.toString()}`).join(',\n');
       return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${payload.world.name} — Valoria Playable</title>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#0e1217;font-family:system-ui,sans-serif}canvas{display:block;width:100%;height:100%}#hud{position:fixed;top:12px;left:12px;background:#000a;color:#fff;padding:8px 12px;border-radius:8px;font-size:12px;border:1px solid #ffffff22}#prompt{display:none;position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#3b0764ee;border:1px solid #a78bfa;color:#fff;padding:8px 18px;border-radius:99px;font-weight:600}</style></head>
 <body><div id="hud"><b>${payload.world.name}</b> • WASD Jalan • Shift Lari • <b>Spasi Lompat</b> • <b>E Buka Pintu</b><div id="surf" style="color:#ffd166;font-family:monospace">Tanah</div></div><div id="prompt">[E] Buka / Tutup</div>
@@ -5496,6 +5733,7 @@ loop(performance.now());
             const ent = state.entities.find((x) => x.id === state.selectedIds[0]);
             const tgt = getActiveColliderTarget(ent); if (!ent || !tgt) return;
             const o = tgt.obj, st = pointerState.colStartSnap, tag = pointerState.colHandleTag;
+            if (tgt.isSub) markSubColliderManual(o);
             // Konversi delta ke ruang lokal objek!
             const ry = (ent.rot[1] || 0) + (((ent.subColliders || [])[state.colEdit.subIdx] || {}).ry || 0), lx = delta.x * Math.cos(ry) - delta.z * Math.sin(ry), lz = delta.x * Math.sin(ry) + delta.z * Math.cos(ry);
             const setF = (k, v) => { if (tgt.isSub) o[k] = +v.toFixed(2); else ent['col' + k.toUpperCase()] = +v.toFixed(2); };
@@ -5560,6 +5798,16 @@ loop(performance.now());
       addEventListener('pointerup', (e) => {
         if (state.appMode !== 'studio' || !pointerState.down) return;
         pointerState.down = false; $('#box-select-rect').style.display = 'none';
+        if (pointerState.mode === 'gizmo' && state.tool === 'scale' && Array.isArray(pointerState.gizmoStartEntityStates)) {
+          let rebuilt = false;
+          pointerState.gizmoStartEntityStates.forEach((s) => {
+            const en = state.entities.find((x) => x.id === s.id);
+            if (!en || en.locked || !isScaleAwareStairAsset(en)
+              || !s.scale.some((value, i) => Math.abs(value - en.scale[i]) > 1e-6)) return;
+            rebuildScaleAwareEntity(en); rebuilt = true;
+          });
+          if (rebuilt) { refreshSelectionVisuals(); refreshInspectorUI(); }
+        }
         if ((pointerState.mode === 'sculpt' && pointerState.sculptDirty) || pointerState.mode === 'gizmo' || pointerState.mode === 'colhandle') {
           pointerState.sculptDirty = false; pushHistory();
         }
@@ -5940,6 +6188,12 @@ function findInteractable(px,py,pz,yaw,list){
       };
       $('#p-subcol-del').onclick = () => {
         const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (!en || state.colEdit.subIdx < 0) return;
+        const deleted = en.subColliders[state.colEdit.subIdx];
+        const generatedLabel = generatedStairColliderLabel(deleted);
+        if (generatedLabel) {
+          en.stairColliderTombstones = en.stairColliderTombstones || [];
+          if (!en.stairColliderTombstones.includes(generatedLabel)) en.stairColliderTombstones.push(generatedLabel);
+        }
         en.subColliders.splice(state.colEdit.subIdx, 1); state.colEdit.subIdx = -1;
         updateColliderHelper(en); refreshInspectorUI(); refreshOutliner();
       };
@@ -5947,6 +6201,7 @@ function findInteractable(px,py,pz,yaw,list){
         const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (!en) return;
         const tgt = getActiveColliderTarget(en);
         if (tgt.isSub) {
+          markSubColliderManual(tgt.obj);
           Object.assign(tgt.obj, { mode: $('#p-col-mode').value, type: $('#p-col-type').value, h: +$('#p-col-h').value || 1, ox: +$('#p-col-ox').value || 0, oy: +$('#p-col-oy').value || 0, oz: +$('#p-col-oz').value || 0, hw: +$('#p-col-hw').value || 0.5, hd: +$('#p-col-hd').value || 0.5, step: +$('#p-col-step').value || 0, ramp: $('#p-col-ramp').checked, rail: $('#p-col-rail').checked });
         } else {
           Object.assign(en, { colMode: $('#p-col-mode').value, colType: $('#p-col-type').value, colH: +$('#p-col-h').value || 1, colOX: +$('#p-col-ox').value || 0, colOY: +$('#p-col-oy').value || 0, colOZ: +$('#p-col-oz').value || 0, colHW: +$('#p-col-hw').value || 0.5, colHD: +$('#p-col-hd').value || 0.5, colStep: +$('#p-col-step').value || 0, colRamp: $('#p-col-ramp').checked, colRail: $('#p-col-rail').checked });
@@ -5977,9 +6232,16 @@ function findInteractable(px,py,pz,yaw,list){
         en.name = $('#p-name').value;
         en.pos = [+$('#p-px').value, +$('#p-py').value, +$('#p-pz').value];
         en.rot = [(+$('#p-rx').value) * Math.PI / 180, (+$('#p-ry').value) * Math.PI / 180, (+$('#p-rz').value) * Math.PI / 180];
+        const oldScale = [...en.scale];
         en.scale = [Math.max(0.1, +$('#p-sx').value), Math.max(0.1, +$('#p-sy').value), Math.max(0.1, +$('#p-sz').value)];
-        const m = entityMeshMap.get(en.id); if (m) { m.position.set(...en.pos); m.rotation.set(...en.rot); m.scale.set(...en.scale); }
-        updateColliderHelper(en); refreshSelectionVisuals(); refreshOutliner();
+        const scaleChanged = oldScale.some((value, i) => Math.abs(value - en.scale[i]) > 1e-6);
+        if (scaleChanged && isScaleAwareStairAsset(en)) rebuildScaleAwareEntity(en);
+        else {
+          const m = entityMeshMap.get(en.id); if (m) { m.position.set(...en.pos); m.rotation.set(...en.rot); m.scale.set(...en.scale); }
+          updateColliderHelper(en);
+        }
+        refreshSelectionVisuals(); refreshOutliner();
+        if (scaleChanged && isScaleAwareStairAsset(en)) pushHistory();
       };
       ['p-name', 'p-px', 'p-py', 'p-pz', 'p-rx', 'p-ry', 'p-rz', 'p-sx', 'p-sy', 'p-sz'].forEach((id) => document.getElementById(id).onchange = applyTransform);
       $('#p-tint').onchange = (e) => { const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (en) { en.tint = e.target.value; mountEntityMesh(en); } };
@@ -6179,7 +6441,19 @@ function findInteractable(px,py,pz,yaw,list){
       } catch (e) {}
       setTimeout(muatPustaka, 0);
 
-      applySkyPreset('day'); syncWorldUI(); renderBiomeSwatches(); populateDesaValoria(); renderAssetLibrary();
+      applySkyPreset('day'); syncWorldUI(); renderBiomeSwatches(); populateDesaValoria();
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const project = JSON.parse(saved);
+          if (!project || !project.world || !Array.isArray(project.entities)) throw new Error('Format proyek browser tidak valid.');
+          loadProjectData(project);
+        }
+      } catch (e) {
+        console.error('[Map Studio] Gagal memuat proyek tersimpan:', e);
+        showToast('Proyek tersimpan tidak dapat dimuat: ' + e.message, 'err');
+      }
+      renderAssetLibrary();
       try { state.lockRotY = localStorage.getItem('valoria_lock_rot_y') === '1'; } catch (e) {}
       $('#btn-lock-y').onclick = () => {
         state.lockRotY = !state.lockRotY; updateGizmoShape();

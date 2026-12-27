@@ -106,7 +106,7 @@
       kotak.get(k).push(p);
       if (p.r >= 0.35) W.obstacles.push({ x: p.x, z: p.z, r: p.r });
     });
-    const dinding = pl._resolveObstacles.bind(pl);
+    const dinding = pl.__valoriaOrigResolve || (pl.__valoriaOrigResolve = pl._resolveObstacles.bind(pl));
     pl._resolveObstacles = (x, z) => {
       const hasil = dinding(x, z), cx = Math.floor(hasil.x / SEL), cz = Math.floor(hasil.z / SEL);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -122,9 +122,22 @@
     const air = B.air || { sel: {}, seg: 1 }, dunia = d.world;
     const dasar = dunia.waterEnabled ? dunia.waterLevel : -1e9;
     const permukaan = (x, z) => {
-      const ix = Math.floor((x / dunia.width + 0.5) * air.seg), iz = Math.floor((z / dunia.depth + 0.5) * air.seg);
-      const c = ix >= 0 && iz >= 0 && ix < air.seg && iz < air.seg ? air.sel[iz * air.seg + ix] : undefined;
-      return Math.max(dasar, c === undefined ? -1e9 : c);
+      const gx = (x / dunia.width + 0.5) * air.seg, gz = (z / dunia.depth + 0.5) * air.seg;
+      const x0 = Math.floor(gx), z0 = Math.floor(gz), fx = gx - x0, fz = gz - z0;
+      let jumlah = 0, bobot = 0;
+      for (let dz = 0; dz <= 1; dz++) {
+        for (let dx = 0; dx <= 1; dx++) {
+          const ix = x0 + dx, iz = z0 + dz;
+          if (ix < 0 || iz < 0 || ix >= air.seg || iz >= air.seg) continue;
+          const c = air.sel[iz * air.seg + ix];
+          if (!Number.isFinite(c)) continue;
+          const wx = dx === 0 ? 1 - fx : fx, wz = dz === 0 ? 1 - fz : fz;
+          const w = wx * wz;
+          jumlah += c * w;
+          bobot += w;
+        }
+      }
+      return bobot > 0 ? Math.max(dasar, jumlah / bobot) : -1e9;
     };
     if (dunia.waterEnabled) {
       const laut = new THREE.Mesh(new THREE.PlaneGeometry(dunia.width + 20, dunia.depth + 20),
@@ -135,21 +148,109 @@
     const renang = new Function('return (' + B.resep.renang + ')')();
     const percik = new Function('return (' + B.resep.percik + ')')();
     const fx = {};
-    const asliUpdate = pl.update;
+    /* Berenang: dilepas = tenggelam, Space = naik lalu mengambang, WASD mengikuti arah pandangan. */
+    const JEDA_APUNG = 2.3; // detik bertahan di permukaan setelah tombol dilepas
+    const selam = (p, vy, level, ground, naik, gerak, arah, loncat, dt, sisa) => {
+      const safeDt = Math.min(0.05, Math.max(0, dt || 0));
+      const dalam = level - p.y, keAtas = Math.max(-2.6, Math.min(2.8, (dalam - 1.3) * 3));
+      /* Cadangan apung hanya terisi di permukaan; di dalam air langsung tenggelam. */
+      if (dalam > 1.55) sisa = 0;
+      else if (naik || gerak) sisa = JEDA_APUNG;
+      else sisa = Math.max(0, sisa - safeDt);
+      let target = sisa > 0 ? keAtas : -0.45;
+      if (naik) target = keAtas;
+      else if (gerak) target = dalam < 1.3 ? keAtas : arah;
+      if (gerak && !naik && dalam <= 1.3 && arah < 0) target = arah;
+      vy += (target - vy) * (1 - Math.exp(-5 * safeDt));
+      if (loncat && dalam < 1.5) vy = 6;
+      let y = p.y + vy * safeDt, onGround = false;
+      if (y <= ground) { y = ground; vy = 0; onGround = true; }
+      return { y, velY: vy, onGround, sisa };
+    };
+    let spasiLalu = false, lompatTouch = false, sisaApung = 0;
+    const asliTriggerJump = pl.__valoriaOrigTriggerJump || (pl.__valoriaOrigTriggerJump = (typeof pl.triggerJump === 'function' ? pl.triggerJump.bind(pl) : null));
+    if (asliTriggerJump) {
+      pl.triggerJump = function () {
+        if (pl.inWater) { lompatTouch = true; return; }
+        return asliTriggerJump.apply(this, arguments);
+      };
+    }
+    const asliUpdate = pl.__valoriaOrigUpdate || (pl.__valoriaOrigUpdate = pl.update);
     pl.update = function (dt, input) {
+      const safeDt = Math.min(0.05, Math.max(0, dt || 0));
       const x0 = pl.position.x, y0 = pl.position.y, z0 = pl.position.z, v0 = pl.velocityY;
-      asliUpdate.apply(this, arguments);
+      const level0 = permukaan(x0, z0);
+      const dalam0 = level0 - y0;
+      const inWater0 = pl.inWater ? dalam0 > 0.85 : dalam0 > 1.05;
+
+      /* Saat di air, tahan _animateRig & _updateRigTransform serta blok Space darat sambil tetap meneruskan seluruh argumen (termasuk elapsed). */
+      let updateArgs = arguments;
+      if (inWater0 && input && input.keys && input.keys.has('Space')) {
+        const waterKeys = new Set(input.keys);
+        waterKeys.delete('Space');
+        const waterInput = Object.assign({}, input, { keys: waterKeys });
+        updateArgs = Array.prototype.slice.call(arguments);
+        updateArgs[1] = waterInput;
+      }
+      let pendingAnim = null;
+      const prevAnim = pl._animateRig, prevRig = pl._updateRigTransform;
+      if (inWater0) {
+        pl._animateRig = function () { pendingAnim = Array.prototype.slice.call(arguments); };
+        pl._updateRigTransform = function () {};
+      }
+      try {
+        asliUpdate.apply(this, updateArgs);
+      } finally {
+        if (inWater0) {
+          pl._animateRig = prevAnim;
+          pl._updateRigTransform = prevRig;
+        }
+      }
+
       const level = permukaan(pl.position.x, pl.position.z);
-      if (level - y0 > 1) {
+      const dalam = level - y0;
+      pl.inWater = inWater0 ? dalam > 0.85 : dalam > 1.05;
+      if (pl.inWater) {
         pl.position.x = x0 + (pl.position.x - x0) * 0.55;
         pl.position.z = z0 + (pl.position.z - z0) * 0.55;
-        const lompat = !!(input && input.keys && input.keys.has('Space'));
-        const v = renang({ x: pl.position.x, y: y0, z: pl.position.z }, v0, level, window.VALORIA_MAP.height(pl.position.x, pl.position.z), lompat, dt);
-        pl.position.y = v.y; pl.velocityY = v.velY; pl.isGrounded = v.onGround;
+        const lompatKey = !!(input && input.keys && input.keys.has('Space'));
+        const lompat = lompatKey || lompatTouch;
+        const maju = input ? -(Number(input.moveZ) || 0) : 0;
+        const gerakAir = !!input && Math.hypot(Number(input.moveX) || 0, maju) > 0.04;
+        /* Kamera agak menunduk dianggap lurus, supaya tidak tercelup tanpa sengaja. */
+        const lihat = pl.camPitch - 0.36, miring = Math.sign(lihat) * Math.max(0, Math.abs(lihat) - 0.2);
+        const arah = -Math.sin(miring) * maju * (pl.isSprinting ? 5.5 : 3.8);
+        /* Space ditekan baru sambil bergerak di permukaan = loncat keluar air. */
+        const loncat = lompat && !spasiLalu && gerakAir;
+        const v = selam({ x: pl.position.x, y: y0, z: pl.position.z }, v0, level, window.VALORIA_MAP.height(pl.position.x, pl.position.z), lompat, gerakAir, arah, loncat, safeDt, sisaApung);
+        sisaApung = v.sisa;
+        pl.underwater = pl.underwater ? (level - v.y > 1.45) : (level - v.y > 1.7);
+        pl.sinking = !gerakAir && !lompat && sisaApung <= 0 && !v.onGround && (level - v.y > 1.38);
+        spasiLalu = lompatKey;
+        lompatTouch = false;
+        pl.position.y = v.y;
+        pl.velocityY = v.velY;
+        pl.isGrounded = v.onGround;
         pl._updateRigTransform();
+        if (typeof pl._updateCamera === 'function') pl._updateCamera(safeDt);
+        if (pendingAnim) pl._animateRig.apply(pl, pendingAnim);
+      } else {
+        pl.underwater = false;
+        pl.sinking = false;
+        sisaApung = 0;
+        spasiLalu = false;
+        lompatTouch = false;
+        if (pl.camPitch < 0.14) {
+          pl.camPitch = Math.min(0.14, pl.camPitch + Math.max(0.008, (0.14 - pl.camPitch) * (1 - Math.exp(-8 * safeDt))));
+        }
+        if (inWater0) {
+          pl._updateRigTransform();
+          if (typeof pl._updateCamera === 'function') pl._updateCamera(safeDt);
+          if (pendingAnim) pl._animateRig.apply(pl, pendingAnim);
+        }
       }
       const gerak = Math.hypot(pl.position.x - x0, pl.position.z - z0) > 0.005;
-      percik(fx, W.scene, pl.position, level, pl.velocityY, gerak, dt);
+      percik(fx, W.scene, pl.position, level, pl.velocityY, gerak, safeDt);
     };
 
     cancelAnimationFrame(loopId);

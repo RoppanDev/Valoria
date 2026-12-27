@@ -165,7 +165,16 @@
     const slotIds = slot => { syncCustom(); return Array.isArray(SLOTS[slot]) ? SLOTS[slot] : Object.keys(bp.BLUEPRINT_CATALOG[SLOTS[slot]]); };
 
     function makeModel(lo) {
-      return build(bp, lo, d.body, d.transforms);
+      const m = build(bp, lo, d.body, d.transforms);
+      const shield = m.userData.parts.shieldPivot;
+      const shieldMeta = m.userData.editMeta.shield;
+      if (shield && shieldMeta) {
+        shieldMeta.node = shield;
+        shieldMeta.basePos = shield.position.toArray();
+        shieldMeta.baseRot = [shield.rotation.x, shield.rotation.y, shield.rotation.z];
+        shieldMeta.baseScale = shield.scale.toArray();
+      }
+      return m;
     }
 
     function pose(m, a, time) {

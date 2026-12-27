@@ -1,0 +1,414 @@
+===== FILE: apps/studio-map/parts/010_bagian_g_collider_3d_sub.txt =====
+    // =========================================================================
+    // BAGIAN G: COLLIDER 3D + SUB-COLLIDERS + DRAG HANDLE INTERAKTIF!
+    // =========================================================================
+    function getActiveColliderTarget(ent) {
+      if (!ent) return null;
+      if (state.colEdit.subIdx >= 0 && ent.subColliders && ent.subColliders[state.colEdit.subIdx]) {
+        return { isSub: true, obj: ent.subColliders[state.colEdit.subIdx] };
+      }
+      return { isSub: false, obj: ent };
+    }
+
+    function getEntityColliderList(ent) {
+      const out = [];
+      const def = getAssetDef(ent.assetId);
+      const sx = ent.scale[0], sy = ent.scale[1], sz = ent.scale[2];
+      const ry = -(ent.rot[1] || 0), co = Math.cos(ry), si = Math.sin(ry);
+      const toWorld = (ox, oz) => ({ x: ent.pos[0] + (ox * sx * co - oz * sz * si), z: ent.pos[2] + (ox * sx * si + oz * sz * co) });
+
+      const mainMode = ent.colMode || (def && def.colMode) || 'solid_walkable';
+      const mainType = ent.colType || (def && def.colType) || (mainMode === 'none' ? 'none' : 'aabb');
+      if (mainMode !== 'none' && mainType !== 'none') {
+        const ox = ent.colOX || 0, oy = ent.colOY || 0, oz = ent.colOZ || 0;
+        const p = toWorld(ox, oz);
+        out.push({
+          id: ent.id, name: ent.name, mode: mainMode, type: mainType, isSub: false, subIdx: -1,
+          x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry,
+          hw: ((ent.colHW !== undefined ? ent.colHW : (def && def.hw) || 1) * sx),
+          hd: ((ent.colHD !== undefined ? ent.colHD : (def && def.hd) || 1) * sz),
+          minY: ent.pos[1] + oy * sy,
+          maxY: ent.pos[1] + oy * sy + Math.max(0.05, (ent.colH !== undefined ? ent.colH : (def && def.h) || 1.5) * sy),
+          step: ent.colStep ?? 0.35, ramp: !!ent.colRamp, rail: !!ent.colRail
+        });
+      }
+      // Sub-colliders (dinding kiri/kanan pintu tembus, jendela, dinding gua, dll!)
+      (ent.subColliders || []).forEach((sc, idx) => {
+        if (!sc.mode || sc.mode === 'none') return;
+        const ox = sc.ox || 0, oy = sc.oy || 0, oz = sc.oz || 0;
+        const p = toWorld(ox, oz);
+        out.push({
+          id: ent.id, name: sc.label || `${ent.name} #${idx + 1}`, mode: sc.mode, type: sc.type || 'aabb',
+          isSub: true, subIdx: idx, x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry,
+          hw: (sc.hw || 0.5) * sx, hd: (sc.hd || 0.5) * sz,
+          minY: ent.pos[1] + oy * sy, maxY: ent.pos[1] + oy * sy + Math.max(0.05, (sc.h || 2) * sy),
+          step: sc.step ?? 0, ramp: !!sc.ramp, rail: !!sc.rail, when: sc.when, ry: ry - (sc.ry || 0)
+        });
+      });
+      return out;
+    }
+
+    function updateColliderHelper(ent) {
+      const prev = colliderHelperMap.get(ent.id);
+      if (prev) { colliderRoot.remove(prev); colliderHelperMap.delete(ent.id); }
+      const cols = getEntityColliderList(ent);
+      if (!cols.length) return;
+      const grp = new THREE.Group();
+      cols.forEach((c) => {
+        const subGrp = new THREE.Group();
+        subGrp.position.set(c.x, c.minY, c.z); subGrp.rotation.y = -c.ry;
+        if (c.when === 'closed') { subGrp.userData.doorEnt = ent; subGrp.visible = !(ent.animState && ent.animState.open); }
+        const h = c.maxY - c.minY;
+        const isEditingThis = state.colEdit.active && state.selectedIds[0] === ent.id && state.colEdit.subIdx === c.subIdx;
+        const colHex = isEditingThis ? 0xffffff : c.mode === 'walkable_deck' ? 0x22e58b : c.mode === 'solid_wall' ? 0xf05252 : 0xffc83b;
+        const lineMat = new THREE.LineBasicMaterial({ color: colHex, depthTest: false, transparent: true, opacity: isEditingThis ? 1 : 0.85 });
+        if (c.type === 'circle') {
+          const ls = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.CylinderGeometry(c.hw, c.hw, h, 16)), lineMat);
+          ls.position.y = h * 0.5; subGrp.add(ls);
+        } else {
+          const ls = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(c.hw * 2, h, c.hd * 2)), lineMat);
+          ls.position.y = h * 0.5; subGrp.add(ls);
+          const top = new THREE.Mesh(new THREE.PlaneGeometry(c.hw * 2, c.hd * 2), new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: isEditingThis ? 0.25 : 0.16, side: THREE.DoubleSide, depthWrite: false }));
+          top.rotation.x = -Math.PI / 2; top.position.y = h + 0.02; subGrp.add(top);
+        }
+        grp.add(subGrp);
+      });
+      colliderRoot.add(grp);
+      colliderHelperMap.set(ent.id, grp);
+      if (state.colEdit.active && state.selectedIds[0] === ent.id) rebuildColEditHandles(ent);
+    }
+
+    // Handle 3D Drag Interaktif untuk Mengubah Ukuran & Posisi Collider Langsung di Viewport!
+    function rebuildColEditHandles(ent) {
+      while (colEditHandlesRoot.children.length) colEditHandlesRoot.remove(colEditHandlesRoot.children[0]);
+      colEditHandles = [];
+      if (!state.colEdit.active || !ent) { colEditHandlesRoot.visible = false; return; }
+      const cols = getEntityColliderList(ent);
+      const c = cols.find((x) => x.subIdx === state.colEdit.subIdx);
+      if (!c) { colEditHandlesRoot.visible = false; return; }
+      colEditHandlesRoot.visible = true;
+      colEditHandlesRoot.position.set(c.x, (c.minY + c.maxY) * 0.5, c.z);
+      colEditHandlesRoot.rotation.y = -c.ry;
+      const halfH = (c.maxY - c.minY) * 0.5;
+      const specs = [
+        ['+x', c.hw, 0, 0, 0xf05252], ['-x', -c.hw, 0, 0, 0xf05252],
+        ['+y', 0, halfH, 0, 0x48c774], ['-y', 0, -halfH, 0, 0x48c774],
+        ['+z', 0, 0, c.hd, 0x3b9eff], ['-z', 0, 0, -c.hd, 0x3b9eff],
+        ['move', 0, halfH + 0.7, 0, 0xffd166]
+      ];
+      specs.forEach(([tag, x, y, z, col]) => {
+        const s = new THREE.Mesh(new THREE.SphereGeometry(tag === 'move' ? 0.34 : 0.28, 12, 10), new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.96 }));
+        s.position.set(x, y, z); s.userData.colHandleTag = tag; s.renderOrder = 1000;
+        colEditHandlesRoot.add(s); colEditHandles.push(s);
+      });
+    }
+
+    function walkCollide(cols, x, z, feetY, headY, playerRad, supportY, surfaceName, terrainAt) {
+        for (const c of cols) {
+          if (c.when === 'closed' && c.st && c.st.open) continue;
+          // auto step-up: undakan rendah dinaiki tanpa lompat
+          const step = c.mode === 'walkable_deck' ? Math.max(c.step || 0, 0.6) : c.mode === 'solid_walkable' ? Math.max(c.step || 0, 0.55) : 0;
+          // dinding hanya memblokir bila tingginya mengenai badan pemain
+          const hitsBody = feetY < c.maxY - 0.05 && headY > c.minY + 0.02;
+          const dx = x - c.x, dz = z - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry);
+          let lx = dx * co - dz * si, lz = dx * si + dz * co;
+          if (c.type === 'circle') {
+            const dist = Math.hypot(lx, lz);
+            if (c.mode !== 'solid_wall' && dist <= c.hw + playerRad * 0.6 && feetY + step >= c.maxY - 0.08) {
+              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
+            } else if ((c.mode === 'solid_wall' ? hitsBody : (feetY < c.maxY - step && headY > c.minY)) && dist < c.hw + playerRad) {
+              const p = (c.hw + playerRad) / (dist || 0.001); lx *= p; lz *= p;
+              const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
+            }
+          } else {
+            const insideXZ = Math.abs(lx) <= c.hw + playerRad * 0.45 && Math.abs(lz) <= c.hd + playerRad * 0.45;
+            const insideRamp = c.ramp && Math.abs(lz) <= c.hd + 0.25 && Math.abs(lx) > c.hw + playerRad * 0.45 && Math.abs(lx) <= c.hw + 2.35;
+            if (c.mode !== 'solid_wall' && insideXZ && feetY + step >= c.maxY - 0.08) {
+              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
+              if (c.rail) {
+                const lim = Math.max(0.2, c.hd - playerRad - 0.12);
+                if (Math.abs(lz) > lim && feetY < c.maxY + 0.85) { lz = Math.sign(lz) * lim; const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw); }
+              }
+            } else if (c.mode !== 'solid_wall' && insideRamp) {
+              const t = 1 - (Math.abs(lx) - (c.hw + playerRad * 0.45)) / (2.35 - playerRad * 0.45);
+              const ry = terrainAt(x, z) + (c.maxY - terrainAt(x, z)) * Math.max(0, Math.min(1, t));
+              if (ry > supportY) { supportY = ry; surfaceName = c.name + ' (Tanjakan)'; }
+            } else if (c.mode === 'solid_wall' ? hitsBody : (c.mode !== 'walkable_deck' && feetY < c.maxY - step && headY > c.minY)) {
+              const ox = (c.hw + playerRad) - Math.abs(lx), oz = (c.hd + playerRad) - Math.abs(lz);
+              if (ox > 0 && oz > 0) {
+                if (ox < oz) lx = Math.sign(lx || 1) * (c.hw + playerRad); else lz = Math.sign(lz || 1) * (c.hd + playerRad);
+                const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
+              }
+            }
+          }
+        }
+      return { x, z, supportY, surfaceName };
+    }
+
+    // Naik undakan dihaluskan supaya kamera tidak patah-patah
+    function settleY(y, velY, onGround, supportY, dt) {
+      if (onGround && velY <= 0 && supportY > y + 0.02) return { y: y + (supportY - y) * Math.min(1, dt * 28), velY: 0, onGround: true };
+      velY -= 22 * dt; y += velY * dt;
+      if (y <= supportY) return { y: supportY, velY: 0, onGround: true };
+      return { y, velY, onGround: y > supportY + 0.14 ? false : onGround };
+    }
+
+    function resolveWalkPhysics3D(nx, nz, feetY, headY, playerRad = 0.45) {
+      let x = nx, z = nz;
+      const inHole = isTerrainHoleAt(x, z);
+      const baseTerrain = inHole ? -25 : getTerrainHeight(x, z);
+      let supportY = baseTerrain, surfaceName = inHole ? 'Lobang / Gua' : 'Tanah';
+
+      for (const ent of state.entities) {
+        if (ent.hidden) continue;
+        const cols = getEntityColliderList(ent);
+        cols.forEach((c) => { c.st = ent.animState; });
+        ({ x, z, supportY, surfaceName } = walkCollide(cols, x, z, feetY, headY, playerRad, supportY, surfaceName, getTerrainHeight));
+      }
+      const hw = state.world.width * 0.5 - 2, hd = state.world.depth * 0.5 - 2;
+      return { x: Math.max(-hw, Math.min(hw, x)), z: Math.max(-hd, Math.min(hd, z)), supportY, surfaceName };
+    }
+
+    function autoFitColliderFromMesh(ent) {
+      const grp = entityMeshMap.get(ent.id); if (!grp) return;
+      const p = grp.position.clone(), r = grp.rotation.clone(), s = grp.scale.clone();
+      grp.position.set(0, 0, 0); grp.rotation.set(0, 0, 0); grp.scale.set(1, 1, 1); grp.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(grp);
+      grp.position.copy(p); grp.rotation.copy(r); grp.scale.copy(s); grp.updateMatrixWorld(true);
+      if (box.isEmpty()) return;
+      const sz = box.getSize(new THREE.Vector3()), ct = box.getCenter(new THREE.Vector3());
+      ent.colOX = +ct.x.toFixed(2); ent.colOZ = +ct.z.toFixed(2);
+      ent.colOY = +box.min.y.toFixed(2); ent.colH = +Math.max(0.2, sz.y).toFixed(2);
+      ent.colHW = +Math.max(0.2, sz.x * 0.5).toFixed(2); ent.colHD = +Math.max(0.2, sz.z * 0.5).toFixed(2);
+      updateColliderHelper(ent); refreshInspectorUI();
+      showToast('Collider disesuaikan otomatis!', 'ok');
+    }
+
+
+===== FILE: apps/studio-map/parts/016_bagian_k_diagnostik_export_html.txt =====
+    // =========================================================================
+    // BAGIAN K: DIAGNOSTIK, EXPORT HTML STANDALONE (DENGAN CSG + ANIMASI [E]!)
+    // =========================================================================
+    function updateDiagnostics() {
+      let tris = 0, cols = 0, decks = 0, holes = 0;
+      entityRoot.traverse((m) => { if (m.isMesh && m.geometry) tris += m.geometry.index ? m.geometry.index.count / 3 : (m.geometry.attributes.position.count / 3); });
+      state.entities.forEach((e) => {
+        getEntityColliderList(e).forEach((c) => { cols++; if (c.mode === 'walkable_deck') decks++; });
+      });
+      for (let i = 0; i < terrainHoles.length; i++) if (terrainHoles[i] === 1) holes++;
+      $('#dbg-rendered').textContent = state.entities.length;
+      $('#dbg-cols').textContent = cols; $('#dbg-decks').textContent = decks;
+      $('#dbg-anims').textContent = entityAnimMap.size; $('#dbg-holes').textContent = holes;
+      $('#dbg-tris').textContent = Math.round(tris).toLocaleString('id-ID');
+
+      const cv = $('#chunk-minimap-canvas'), ctx = cv.getContext('2d');
+      ctx.fillStyle = '#181a1f'; ctx.fillRect(0, 0, cv.width, cv.height);
+      const cell = cv.width / CHUNK_GRID; let active = 0;
+      for (let cz = 0; cz < CHUNK_GRID; cz++) for (let cx = 0; cx < CHUNK_GRID; cx++) {
+        const wx = -state.world.width * 0.5 + (cx + 0.5) * (state.world.width / CHUNK_GRID);
+        const wz = -state.world.depth * 0.5 + (cz + 0.5) * (state.world.depth / CHUNK_GRID);
+        const d = Math.hypot(wx - camOrbit.target.x, wz - camOrbit.target.z);
+        if (d <= state.world.cullRadius) { active++; ctx.fillStyle = d < 42 ? '#46c968' : '#c99636'; } else ctx.fillStyle = '#262930';
+        ctx.fillRect(cx * cell + 1, cz * cell + 1, cell - 2, cell - 2);
+      }
+      $('#dbg-chunks').textContent = `${active} / 64`;
+    }
+
+    function runMapValidator() {
+      const issues = [];
+      if (!state.entities.some((e) => e.assetId === 'spawn_player')) issues.push({ level: 'err', msg: 'Tidak ada Spawn Pemain.' });
+      if (!issues.length) issues.push({ level: 'ok', msg: 'Semua aset, lubang terowongan, animasi, dan collider 3D valid!' });
+      const html = issues.map((i) => `<div class="px-2 py-1 rounded border ${i.level === 'err' ? 'bg-red-500/15 border-red-500/40 text-red-200' : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200'}">${i.msg}</div>`).join('');
+      $('#mini-validator-list').innerHTML = html; $('#exp-validator-body').innerHTML = html;
+    }
+
+    function serializeProject() {
+      return {
+        format: 'valoria_map_studio_v3',
+        world: JSON.parse(JSON.stringify(state.world)),
+        terrain: { seg: TERRAIN_SEG, heights: Array.from(terrainHeights).map((v) => +v.toFixed(3)), colors: Array.from(terrainColors).map((v) => +v.toFixed(3)), holes: Array.from(terrainHoles) },
+        entities: state.entities.map((e) => JSON.parse(JSON.stringify(e))),
+        customCodeAssets: customCodeAssets.slice(),
+        assetCodeOverrides: Object.assign({}, assetCodeOverrides),
+        assetAnimCfg: JSON.parse(JSON.stringify(assetAnimCfg)),
+        waterTris: riverMeshesGroup.children.map((m) => Array.from(m.geometry.attributes.position.array, (v) => +v.toFixed(2))),
+        schemaVersion: 2, terrainData: getTerrainDataSnapshot()
+      };
+    }
+
+    function loadProjectData(d) {
+      if (!d || !d.world || !d.entities) return showToast('Format JSON tidak valid.', 'err');
+      state.world.vegetation = []; state.world.vegModels = null; state.world.vegSettings = null;
+      state.world = Object.assign(state.world, d.world);
+      state.world.rivers = d.world.rivers || []; state.world.waterBasins = d.world.waterBasins || [];
+      if (d.terrain && d.terrain.heights && d.terrain.heights.length === terrainHeights.length) {
+        terrainHeights = new Float32Array(d.terrain.heights);
+        terrainColors = new Float32Array(d.terrain.colors);
+        if (d.terrain.holes) terrainHoles = new Uint8Array(d.terrain.holes);
+      }
+      if (Array.isArray(d.customCodeAssets)) customCodeAssets = d.customCodeAssets;
+      if (d.assetCodeOverrides) assetCodeOverrides = d.assetCodeOverrides;
+      assetAnimCfg = d.assetAnimCfg || {};
+      terapkanPustaka(); /* pustaka repo menang atas salinan lama di file proyek */
+      loadTerrainData(d.terrainData);
+      state.world.roads = sanitizeRoads(d.world.roads); refreshRoads();
+      state.entities.slice().forEach((e) => removeEntityById(e.id));
+      buildTerrainMesh(); buildOverlays(); rebuildRiverMeshes();
+      d.entities.forEach((e) => addEntity(e.assetId, e.pos, e));
+      applyLightingAndExposure(); syncLightSliders(); syncWorldUI();
+      refreshSelectionVisuals(); refreshOutliner(); refreshInspectorUI(); updateDiagnostics();
+      showToast('Proyek berhasil dimuat!', 'ok');
+    }
+
+  /* ---- Pustaka permanen: content/studio/library.studio.json ---- */
+  let pustaka = null, pustakaSiap = false, antreSimpan = null, jejakVeg = '';
+
+  function terapkanPustaka() {
+    if (!pustaka) return;
+    const aset = new Map(customCodeAssets.map((a) => [a.id, a]));
+    (pustaka.assets || []).forEach((a) => aset.set(a.id, a));
+    customCodeAssets = [...aset.values()];
+    assetCodeOverrides = Object.assign({}, assetCodeOverrides, pustaka.overrides);
+    assetAnimCfg = Object.assign({}, assetAnimCfg, pustaka.anim);
+    if (Array.isArray(pustaka.veg)) {
+      const simpanan = JSON.parse(JSON.stringify(pustaka.veg));
+      const ada = new Set(simpanan.map((m) => m.id)), dipakai = new Set((state.world.vegetation || []).map((i) => i.t));
+      /* Model milik map yang masih tertanam tetap dipertahankan. */
+      state.world.vegModels = simpanan.concat((state.world.vegModels || []).filter((m) => !ada.has(m.id) && dipakai.has(m.id)));
+      jejakVeg = JSON.stringify(state.world.vegModels);
+      VEG.thumbs = {}; VEG.ref = null; vegUI(); vegCodeUI();
+    }
+  }
+
+  function kirimPustaka() {
+    if (!pustakaSiap) return;
+    clearTimeout(antreSimpan);
+    antreSimpan = setTimeout(async () => {
+      pustaka = { valoriaStudio: 1, assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg, veg: vegModels() };
+      try {
+        const res = await fetch('/api/save/studio/library', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pustaka)
+        });
+        if (!res.ok) throw new Error((await res.text()) || res.status);
+        showToast('Tersimpan permanen di content/studio/', 'ok');
+      } catch (e) {
+        jejakVeg = '';
+        showToast('BELUM tersimpan ke repo (server Rust mati?): ' + e.message, 'err');
+      }
+    }, 600);
+  }
+
+  async function muatPustaka() {
+    try {
+      const res = await fetch('/content/studio/library.studio.json', { cache: 'no-store' });
+      if (res.ok) pustaka = await res.json();
+      else if (res.status !== 404) throw new Error(res.status);
+    } catch (e) { console.warn('Pustaka tidak terbaca:', e.message); return; }
+    pustakaSiap = true;
+    if (pustaka) {
+      terapkanPustaka();
+      compiledFactoryCache.clear(); assetThumbCache.clear();
+      state.entities.forEach((e) => mountEntityMesh(e));
+      renderAssetLibrary(); refreshOutliner();
+    } else if (customCodeAssets.length || Object.keys(assetCodeOverrides).length) {
+      kirimPustaka(); /* pindahkan editan lama di browser ini ke repo */
+    }
+    /* Setiap perubahan model vegetasi (kode, warna, gambar, slider) ikut disimpan. */
+    setInterval(() => {
+      const kini = JSON.stringify(vegModels());
+      if (kini !== jejakVeg) { jejakVeg = kini; kirimPustaka(); }
+    }, 1500);
+  }
+
+  /** Membuka editor layar penuh untuk sebuah aset di library. */
+  function editAsset(a) {
+    if (focus) exitFocusMode();
+    const code = getEditableCodeForEntity({ assetId: a.id, name: a.name, meta: {} });
+    enterFocusMode(null);
+    fillForm({ id: a.id, name: a.name, cat: a.cat, col: a.col, colMode: a.colMode, code }, true);
+    focus.autoId = false; /* simpan menimpa aset ini, bukan membuat salinan */
+    resetFocusPose(); isolateFocus();
+    focus.appliedCode = $('#ca-code-input').value;
+    setCodeStatus(true, '✓ Mengedit aset "' + a.name + '". Tekan Simpan untuk menyimpan.');
+  }
+
+  function simpan(d) {
+    return new Promise((ok, gagal) => {
+      const buka = indexedDB.open('valoria_kirim', 1);
+      buka.onupgradeneeded = () => buka.result.createObjectStore('map');
+      buka.onerror = () => gagal(buka.error);
+      buka.onsuccess = () => {
+        const db = buka.result, tx = db.transaction('map', 'readwrite'), st = tx.objectStore('map');
+        const req = d === undefined ? st.get('aktif') : d === null ? st.delete('aktif') : st.put(d, 'aktif');
+        tx.oncomplete = () => { db.close(); ok(req.result); };
+        tx.onerror = () => gagal(tx.error);
+      };
+    });
+  }
+    function kirimKeGame() {
+      rebuildRiverMeshes();
+      const d = serializeProject(), bekas = [];
+      const set = (o, k, v) => { bekas.push([o, k, o[k]]); o[k] = v; };
+      const bungkus = (root, tampilkan) => {
+        root.traverse((o) => {
+          set(o, 'userData', o.userData.model ? { view: o.userData.model.view } : {});
+          if (tampilkan) set(o, 'visible', true);
+          const g = o.geometry;
+          if (g && g.parameters) { set(g, 'parameters', undefined); set(g, 'type', 'BufferGeometry'); set(g, 'toJSON', THREE.BufferGeometry.prototype.toJSON); }
+        });
+      };
+      try {
+        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && String(e.assetId).startsWith('spawn')) set(m, 'visible', false); });
+        /* Resep animasi, vegetasi padat, dan data air untuk game. */
+        const hidup = state.entities.filter((e) => !e.hidden && entityAnimMap.has(e.id) && !String(e.assetId).startsWith('spawn'));
+        const resep = {
+          csg: createValoriaCSG.toString(), nameParts: nameParts.toString(), driver: makeAnimDriver.toString(),
+          renang: swimStep.toString(), percik: waterFx.toString(),
+          animasi: hidup.map((e) => {
+            const ca = customCodeAssets.find((x) => x.id === e.assetId);
+            const kode = e.customCode || assetCodeOverrides[e.assetId] || (ca && ca.code);
+            const pabrik = BUILTIN_BUILDERS[e.assetId];
+            return { id: e.id, kode: kode || null, pabrik: !kode && pabrik ? pabrik.toString() : null };
+          }).filter((a) => a.kode || a.pabrik)
+        };
+        resep.animasi.forEach((a) => { const m = entityMeshMap.get(a.id); if (m) set(m, 'visible', false); });
+        const pohon = (state.world.vegetation || []).map((i) => {
+          const meta = VEG.meta && VEG.meta[i.t];
+          return meta && meta.solid ? { x: i.x, z: i.z, r: +(meta.solid * i.s).toFixed(2) } : null;
+        }).filter(Boolean);
+        const air = { sel: waterCells, seg: TERRAIN_SEG };
+        bungkus(entityRoot, false);
+        const adaVeg = typeof VEG !== 'undefined' && VEG.group;
+        if (adaVeg) { bungkus(VEG.group, true); if (VEG.grid) set(VEG.grid, 'visible', false); }
+        const kanvas = makeCanvas(albedoRes), ctx = kanvas.getContext('2d');
+        ctx.drawImage(baseTerrainCanvas, 0, 0); ctx.drawImage(roadLayerCanvas, 0, 0);
+        const collider = state.entities.filter((e) => !e.hidden && !String(e.assetId).startsWith('spawn')).flatMap(getEntityColliderList);
+        d.baked = { angin: vegMaterial.toString(), collider, fisika: walkCollide.toString(), resep, pohon, air, objek: entityRoot.toJSON(), tanaman: adaVeg ? VEG.group.toJSON() : null, tanah: kanvas.toDataURL('image/jpeg', 0.9) };
+      } catch (e) {
+        console.error(e); showToast('Gagal kirim: ' + e.message, 'err'); return;
+      } finally {
+        for (let i = bekas.length - 1; i >= 0; i--) bekas[i][0][bekas[i][1]] = bekas[i][2];
+      }
+      simpan(d).then(() => showToast('Terkirim. Refresh game.', 'ok')).catch((e) => showToast('Gagal simpan: ' + e.message, 'err'));
+    }
+    setTimeout(() => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = 'Kirim ke Game';
+      b.style.cssText = 'position:fixed;bottom:36px;right:16px;z-index:99999;padding:10px 16px;background:#059669;color:#fff;border:0;border-radius:8px;cursor:pointer';
+      b.onclick = kirimKeGame;
+      document.body.appendChild(b);
+    }, 1000);
+
+    function generateStandalonePlayableHTML() {
+      rebuildRiverMeshes();
+      const payload = serializeProject();
+      payload.waterTris = riverMeshesGroup.children.map((m) => Array.from(m.geometry.attributes.position.array, (v) => +v.toFixed(2)));
+      payload.waterCells = waterCells;
+      const flat = makeCanvas(albedoRes), fg = flat.getContext('2d');
+      fg.drawImage(baseTerrainCanvas, 0, 0); fg.drawImage(roadLayerCanvas, 0, 0);
+      payload.terrainData.baseTerrainDataUrl = flat.toDataURL('image/jpeg', 0.92);
+      const jsonStr = JSON.stringify(payload).replace(/</g, '\\u003c').replace(/<\/script/gi, '<\\/script');
+      const buildersObj = Object.entries(BUILTIN_BUILDERS).map(([k, fn]) => `${JSON.stringify(k)}: ${fn.toString()}`).join(',\n');
+      return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${payload.world.name} — Valoria Playable</title>
+

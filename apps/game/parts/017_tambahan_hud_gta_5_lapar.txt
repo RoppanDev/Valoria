@@ -17,9 +17,21 @@
             f.classList.toggle('low', v < 20);
             document.getElementById(k + '-text').textContent = Math.round(v) + '%';
           });
-          const d = distXZ(player.position.x, player.position.z, 0, 0);
-          const edge = Math.max(Math.abs(player.position.x), Math.abs(player.position.z));
-          const zoneName = d < 16 ? 'Pelataran Kastil' : edge >= 49 && edge <= 59 ? 'Parit & Gerbang Valoria' : d < CONFIG.world.safeVillageRadius ? 'Desa Valoria' : d < 62 ? 'Padang Rumput' : 'Perbatasan Liar';
+          const px = player.position.x, pz = player.position.z;
+          const MD = window.VALORIA_MAP_DATA;
+          let zoneName;
+          if (MD) {
+            const sz = (MD.entities || []).find((e) => !e.hidden && e.assetId === 'safe_zone' && Math.hypot(px - e.pos[0], pz - e.pos[2]) <= ((e.meta && e.meta.radius) || Math.max((e.scale && e.scale[0]) || 1, (e.scale && e.scale[2]) || 1) * 4 || 12));
+            const base = MD.name || 'Desa Valoria';
+            if (sz) zoneName = sz.name || 'Zona Aman';
+            else if (player.inWater) zoneName = 'Sungai ' + base;
+            else if (Math.abs(px) > MD.width * 0.42 || Math.abs(pz) > MD.depth * 0.42) zoneName = 'Perbatasan ' + base;
+            else zoneName = base;
+          } else {
+            const d = distXZ(px, pz, 0, 0);
+            const edge = Math.max(Math.abs(px), Math.abs(pz));
+            zoneName = d < 16 ? 'Pelataran Kastil' : edge >= 49 && edge <= 59 ? 'Parit & Gerbang Valoria' : d < CONFIG.world.safeVillageRadius ? 'Desa Valoria' : d < 62 ? 'Padang Rumput' : 'Perbatasan Liar';
+          }
           const zoneEl = document.getElementById('minimap-zone');
           if (zoneEl && zoneEl.dataset.zone !== zoneName) {
             zoneEl.dataset.zone = zoneName;

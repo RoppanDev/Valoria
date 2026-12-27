@@ -1,27 +1,386 @@
 <script>
 (() => {
   const KEY = 'valoria_map_terrain_v1';
-  function pakai(d) {
+
+  // Layar muat langsung aktif sebelum map asli sempat berkedip di belakang layar judul.
+  let loader = document.getElementById('valoria-map-loader');
+  if (!loader) {
+    loader = document.createElement('div');
+    loader.id = 'valoria-map-loader';
+    loader.style.cssText = 'position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0f1012;color:#f8e6b8;font:600 14px Inter,sans-serif;letter-spacing:.08em;transition:opacity .28s ease';
+    loader.innerHTML = '<div data-map-spinner style="width:42px;height:42px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:#ff4d6a;border-right-color:#e8be5a;animation:vMapSpin .8s linear infinite"></div><div data-map-message>MEMUAT DUNIA VALORIA...</div><button data-map-continue type="button" style="display:none;padding:9px 14px;border:1px solid #c9a44a;border-radius:8px;background:#1b2233;color:#ffe4a8;cursor:pointer">Tutup pesan dan lanjutkan</button><style>@keyframes vMapSpin{to{transform:rotate(360deg)}}</style>';
+    (document.body || document.documentElement).appendChild(loader);
+  }
+  const lanjutMap = loader.querySelector('[data-map-continue]');
+  const tutupLoader = () => {
+    if (!loader || loader.dataset.done) return;
+    loader.dataset.done = '1';
+    loader.style.opacity = '0';
+    loader.style.pointerEvents = 'none';
+    setTimeout(() => { if (loader && loader.parentNode) loader.parentNode.removeChild(loader); }, 320);
+  };
+  if (lanjutMap) lanjutMap.onclick = tutupLoader;
+  const tampilkanGagalMuat = (e) => {
+    console.error('[Valoria Map] Gagal menerapkan map:', e);
+    const spinner = loader.querySelector('[data-map-spinner]');
+    const message = loader.querySelector('[data-map-message]');
+    const lanjut = loader.querySelector('[data-map-continue]');
+    if (spinner) spinner.style.display = 'none';
+    if (message) message.textContent = 'Map kustom gagal dimuat. Periksa konsol; dunia saat ini mungkin belum lengkap.';
+    if (lanjut) lanjut.style.display = 'block';
+  };
+  const tampilkanMapTidakAda = () => {
+    console.warn('[Valoria Map] Tidak ada map kustom di IndexedDB pada origin ini.');
+    const spinner = loader.querySelector('[data-map-spinner]');
+    const message = loader.querySelector('[data-map-message]');
+    const lanjut = loader.querySelector('[data-map-continue]');
+    if (spinner) spinner.style.display = 'none';
+    if (message) message.textContent = 'Map kustom tidak ditemukan di origin browser ini. Dunia bawaan belum ditampilkan.';
+    if (lanjut) {
+      lanjut.textContent = 'Lanjutkan dengan dunia bawaan';
+      lanjut.style.display = 'block';
+    }
+  };
+
+  // Mulai baca IndexedDB paralel dengan inisialisasi Three.js.
+  const preloadMap = simpan();
+  const batasWaktuLoader = setTimeout(() => tampilkanGagalMuat(new Error('Game atau map belum siap setelah 15 detik.')), 15000);
+  let dataMapAktif = null;
+  let groupOverlayCollider = null;
+  const panelAnalisisCollider = document.createElement('div');
+  panelAnalisisCollider.id = 'valoria-collider-analysis';
+  panelAnalisisCollider.style.cssText = 'position:fixed;right:10px;bottom:72px;z-index:99998;display:none;max-width:280px;padding:8px 10px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(10,14,20,.88);color:#dfe9f7;font:12px monospace;white-space:pre-line;pointer-events:none';
+  (document.body || document.documentElement).appendChild(panelAnalisisCollider);
+
+  function colliderEfektif(cols) {
+    const idDenganDeckSub = new Set(cols.filter((c) => c.isSub && c.mode === 'walkable_deck').map((c) => c.id));
+    return cols.filter((c) => !(c.isSub !== true && c.mode === 'walkable_deck' && idDenganDeckSub.has(c.id)));
+  }
+
+  function hapusOverlayCollider() {
+    if (!groupOverlayCollider) return;
+    const scene = window.valoriaGame && window.valoriaGame.world && window.valoriaGame.world.scene;
+    if (scene) scene.remove(groupOverlayCollider);
+    groupOverlayCollider.traverse((n) => {
+      if (n.geometry) n.geometry.dispose();
+      if (n.material) n.material.dispose();
+    });
+    groupOverlayCollider = null;
+  }
+
+  function gambarOverlayCollider(d) {
+    hapusOverlayCollider();
+    if (!window.VALORIA_COLLIDER_OVERLAY || !d || !d.baked || !d.baked.collider) return;
+    const scene = window.valoriaGame && window.valoriaGame.world && window.valoriaGame.world.scene;
+    if (!scene) return;
+    groupOverlayCollider = new THREE.Group();
+    colliderEfektif(d.baked.collider).forEach((c) => {
+      if (c.type === 'circle') {
+        const h = Math.max(0.05, c.maxY - c.minY);
+        const helper = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.CylinderGeometry(c.hw, c.hw, h, 16)),
+          new THREE.LineBasicMaterial({ color: c.mode === 'walkable_deck' ? 0x22e58b : c.mode === 'solid_wall' ? 0xf05252 : 0xffc83b, transparent: true, opacity: 0.9, depthTest: false })
+        );
+        helper.position.set(c.x, c.minY + h * 0.5, c.z);
+        helper.renderOrder = 1000;
+        groupOverlayCollider.add(helper);
+      } else {
+        const h = Math.max(0.05, c.maxY - c.minY);
+        const helper = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(c.hw * 2, h, c.hd * 2)),
+          new THREE.LineBasicMaterial({ color: c.mode === 'walkable_deck' ? 0x22e58b : c.mode === 'solid_wall' ? 0xf05252 : 0xffc83b, transparent: true, opacity: 0.9, depthTest: false })
+        );
+        helper.position.set(c.x, c.minY + h * 0.5, c.z);
+        helper.rotation.y = c.ry || 0;
+        helper.renderOrder = 1000;
+        groupOverlayCollider.add(helper);
+      }
+    });
+    scene.add(groupOverlayCollider);
+  }
+
+  window.VALORIA_COLLIDER_OVERLAY = false;
+  const pasangToggleCollider = () => {
+    const toggle = document.getElementById('setting-collider-overlay');
+    if (!toggle) return;
+    toggle.checked = false;
+    toggle.addEventListener('change', (e) => {
+      window.VALORIA_COLLIDER_OVERLAY = !!e.target.checked;
+      panelAnalisisCollider.style.display = window.VALORIA_COLLIDER_OVERLAY ? 'block' : 'none';
+      gambarOverlayCollider(dataMapAktif);
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasangToggleCollider, { once: true });
+  else pasangToggleCollider();
+
+  setInterval(() => {
+    if (!window.VALORIA_COLLIDER_OVERLAY || !dataMapAktif) {
+      panelAnalisisCollider.textContent = '';
+      return;
+    }
+    const pl = window.valoriaGame && window.valoriaGame.player;
+    if (!pl) return;
+    const px = pl.position.x, py = pl.position.y, pz = pl.position.z;
+    const cols = colliderEfektif((dataMapAktif.baked && dataMapAktif.baked.collider) || []);
+    let dekat = null;
+    cols.forEach((c) => {
+      if (c.mode !== 'walkable_deck') return;
+      const j = Math.hypot(c.x - px, c.z - pz);
+      if (!dekat || j < dekat.jarak) dekat = { c, jarak: j };
+    });
+    if (!dekat) {
+      panelAnalisisCollider.textContent = `Posisi: ${px.toFixed(2)}, ${py.toFixed(2)}, ${pz.toFixed(2)}\nDeck terdekat: tidak ada`;
+      return;
+    }
+    const gap = dekat.c.maxY - py;
+    let status = gap > 0.55 ? 'Ramp mesh diperlukan untuk beda tinggi ini' : gap < -1.25 ? 'Di bawah/luar deck' : 'Dekat deck';
+    panelAnalisisCollider.textContent =
+      `Posisi: ${px.toFixed(2)}, ${py.toFixed(2)}, ${pz.toFixed(2)}\n` +
+      `Deck: ${dekat.c.name || dekat.c.id} | jarak ${dekat.jarak.toFixed(2)} m\n` +
+      `Atas deck ${dekat.c.maxY.toFixed(2)} | beda ${gap.toFixed(2)} m\n` +
+      status;
+  }, 250);
+
+  function walkCollideV2(cols, x, z, feetY, headY, playerRad, supportY, surfaceName, terrainAt) {
+    const list = cols.filter((c) => !(c.when === 'closed' && c.st && c.st.open));
+    const toLocal = (c, wx, wz) => {
+      const dx = wx - c.x, dz = wz - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry);
+      return { lx: dx * co - dz * si, lz: dx * si + dz * co };
+    };
+    const toWorld = (c, lx, lz) => {
+      const cw = Math.cos(c.ry), sw = Math.sin(c.ry);
+      return { x: c.x + (lx * cw - lz * sw), z: c.z + (lx * sw + lz * cw) };
+    };
+    const getStep = (c) => {
+      if (c.step !== undefined && c.step !== null && Number.isFinite(c.step)) return Math.max(0, c.step);
+      return c.mode === 'walkable_deck' ? 0.5 : c.mode === 'solid_walkable' ? 0.45 : 0;
+    };
+    const deckTopAt = (c, lx, lz) => {
+      if (!c.arch) return c.maxY;
+      const along = c.rampAxis === 'z' ? (c.hd ? lz / c.hd : 0) : (c.hw ? lx / c.hw : 0);
+      const u = Math.max(-1, Math.min(1, along));
+      return c.maxY + c.arch * (1 - u * u);
+    };
+
+    const rails = [];
+    for (const c of list) {
+      if (c.mode === 'solid_wall') continue;
+      const step = getStep(c);
+      const { lx, lz } = toLocal(c, x, z);
+      if (c.type === 'circle') {
+        const dist = Math.hypot(lx, lz);
+        if (dist <= c.hw + playerRad * 0.25 && feetY + step >= c.maxY - 0.08) {
+          if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
+        }
+      } else {
+        const isZ = c.rampAxis === 'z';
+        const a = isZ ? lz : lx, b = isZ ? lx : lz;
+        const ha = isZ ? c.hd : c.hw, hb = isZ ? c.hw : c.hd;
+        const pad = playerRad * 0.25;
+        const insideXZ = Math.abs(a) <= ha + pad && Math.abs(b) <= hb + pad;
+        const rLen = (c.rampLen && c.rampLen > 0) ? c.rampLen : 2.35 * ((isZ ? c.sz : c.sx) || 1);
+        const insideRamp = c.ramp === true && c.rampMesh === true && c.rampLen > 0 &&
+          Math.abs(b) <= hb + 0.15 && Math.abs(a) > ha + pad && Math.abs(a) <= ha + rLen;
+        const topY = deckTopAt(c, lx, lz);
+        if (insideXZ && feetY + step >= topY - 0.08) {
+          if (topY > supportY) { supportY = topY; surfaceName = c.name; }
+          if (c.rail) rails.push({ c, isZ, hb, topY });
+        } else if (insideRamp) {
+          const t = 1 - (Math.abs(a) - (ha + pad)) / Math.max(0.1, rLen - pad);
+          const baseY = terrainAt(x, z);
+          const ry = baseY + (c.maxY - baseY) * Math.max(0, Math.min(1, t));
+          if (feetY + step >= ry - 0.18 && ry > supportY) {
+            supportY = ry; surfaceName = c.name + ' (Tanjakan)';
+            if (c.rail) rails.push({ c, isZ, hb, topY: ry });
+          }
+        }
+      }
+    }
+
+    const effFeetY = supportY > feetY ? Math.min(supportY, feetY + 0.55) : feetY;
+    for (const c of list) {
+      if (c.mode === 'walkable_deck') continue;
+      const step = getStep(c);
+      const hitsBody = c.mode === 'solid_wall'
+        ? (effFeetY < c.maxY - 0.05 && headY > c.minY + 0.02)
+        : (effFeetY < c.maxY - step && headY > c.minY);
+      if (!hitsBody) continue;
+      const { lx, lz } = toLocal(c, x, z);
+      if (c.type === 'circle') {
+        const dist = Math.hypot(lx, lz);
+        if (dist < c.hw + playerRad) {
+          const p = (c.hw + playerRad) / (dist || 0.001);
+          const w = toWorld(c, lx * p, lz * p); x = w.x; z = w.z;
+        }
+      } else {
+        const ox = (c.hw + playerRad) - Math.abs(lx), oz = (c.hd + playerRad) - Math.abs(lz);
+        if (ox > 0 && oz > 0) {
+          let nlx = lx, nlz = lz;
+          if (ox < oz) nlx = Math.sign(lx || 1) * (c.hw + playerRad); else nlz = Math.sign(lz || 1) * (c.hd + playerRad);
+          const w = toWorld(c, nlx, nlz); x = w.x; z = w.z;
+        }
+      }
+    }
+
+    for (const r of rails) {
+      if (effFeetY < r.topY - 0.25 || effFeetY > r.topY + 0.9) continue;
+      const { lx, lz } = toLocal(r.c, x, z);
+      const lim = Math.max(0.2, r.hb - playerRad - 0.12);
+      if (r.isZ) {
+        if (Math.abs(lx) > lim) { const w = toWorld(r.c, Math.sign(lx) * lim, lz); x = w.x; z = w.z; }
+      } else {
+        if (Math.abs(lz) > lim) { const w = toWorld(r.c, lx, Math.sign(lz) * lim); x = w.x; z = w.z; }
+      }
+    }
+    return { x, z, supportY, surfaceName };
+  }
+
+  function buatDataPeta(d) {
+    const w = d.world, B = d.baked || {}, ents = d.entities || [];
+    const npcIds = new Set(ents.filter((e) => String(e.assetId).startsWith('npc_') || String(e.assetId).startsWith('spawn')).map((e) => e.id));
+    const S = 512, cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const ctx = cv.getContext('2d');
+    const toX = (x) => (x / w.width + 0.5) * S;
+    const toZ = (z) => (z / w.depth + 0.5) * S;
+    const sx = S / w.width, sz = S / w.depth;
+
+    const gambarOverlay = () => {
+      // Air / sungai dari waterTris
+      const tris = d.waterTris || [];
+      if (tris.length) {
+        ctx.save();
+        ctx.fillStyle = w.waterColor || '#2b7cb3';
+        ctx.globalAlpha = 0.86;
+        ctx.beginPath();
+        tris.forEach((arr) => {
+          for (let i = 0; i < arr.length; i += 9) {
+            ctx.moveTo(toX(arr[i]), toZ(arr[i + 2]));
+            ctx.lineTo(toX(arr[i + 3]), toZ(arr[i + 5]));
+            ctx.lineTo(toX(arr[i + 6]), toZ(arr[i + 8]));
+            ctx.closePath();
+          }
+        });
+        ctx.fill();
+        ctx.restore();
+      }
+      // Bangunan & jembatan dari collider baked (akurat dengan rotasi ry)
+      (B.collider || []).forEach((c) => {
+        if (npcIds.has(c.id)) return;
+        const size = Math.max(c.hw || 0, c.hd || 0);
+        if (size < 0.65) return;
+        ctx.save();
+        ctx.translate(toX(c.x), toZ(c.z));
+        ctx.rotate(c.ry || 0);
+        if (c.type === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(2, c.hw * sx), 0, Math.PI * 2);
+          ctx.fillStyle = c.mode === 'walkable_deck' ? '#b79d78' : size < 1.6 ? '#2f5a2c' : '#7c5e4b';
+          ctx.fill();
+        } else {
+          const rw = Math.max(2, c.hw * 2 * sx), rd = Math.max(2, c.hd * 2 * sz);
+          ctx.fillStyle = c.mode === 'walkable_deck' ? '#c2a67d' : c.mode === 'solid_wall' ? '#8c6d56' : '#7a5943';
+          ctx.fillRect(-rw * 0.5, -rd * 0.5, rw, rd);
+          ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(-rw * 0.5, -rd * 0.5, rw, rd);
+        }
+        ctx.restore();
+      });
+    };
+
+    ctx.fillStyle = '#486b3a';
+    ctx.fillRect(0, 0, S, S);
+    gambarOverlay();
+
+    const data = {
+      width: w.width,
+      depth: w.depth,
+      name: w.name || 'Desa Valoria',
+      entities: ents,
+      colliders: B.collider || [],
+      bakeCanvas: cv,
+      ready: false
+    };
+    window.VALORIA_MAP_DATA = data;
+
+    if (B.tanah) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, S, S);
+          ctx.drawImage(img, 0, 0, S, S);
+          gambarOverlay();
+          data.ready = true;
+          resolve(data);
+        };
+        img.onerror = () => {
+          console.warn('[Valoria Map] Tekstur minimap gagal dimuat; memakai overlay map.');
+          data.ready = true;
+          resolve(data);
+        };
+        img.src = B.tanah;
+      });
+    }
+    data.ready = true;
+    return Promise.resolve(data);
+  }
+
+  function pasangNPC(d, baseHeightFn) {
+    const g = window.valoriaGame, W = g.world, ents = d.entities || [];
+    if (window.VALORIA_NPC_ENT) {
+      window.VALORIA_NPC_ENT.forEach((item) => {
+        if (item.mesh && item.mesh.parent) item.mesh.parent.remove(item.mesh);
+      });
+    }
+    window.VALORIA_NPC_ENT = [];
+    if (!W.shopNPCs) W.shopNPCs = [];
+    W.shopNPCs.length = 0;
+
+    const LPF = (typeof LowPolyFactory !== 'undefined' ? LowPolyFactory : window.LowPolyFactory);
+    if (!LPF || !LPF.createShopNPC) { console.warn('[Valoria Map] LowPolyFactory belum tersedia di window.'); return; }
+    const npcEnts = ents.filter((e) => !e.hidden && String(e.assetId).startsWith('npc_'));
+    npcEnts.forEach((e, idx) => {
+      const aid = String(e.assetId);
+      const type = aid === 'npc_blacksmith' ? 'blacksmith' : aid === 'npc_alchemist' ? 'alchemist' : 'guard';
+      const rig = LPF.createShopNPC(type);
+      const ty = (baseHeightFn || window.VALORIA_MAP.height)(e.pos[0], e.pos[2]);
+      const py = Number.isFinite(e.pos[1]) ? (Math.abs(e.pos[1] - ty) < 0.35 ? ty : e.pos[1]) : ty;
+      const yaw = (e.rot && Number.isFinite(e.rot[1])) ? e.rot[1] : 0;
+      rig.root.position.set(e.pos[0], py, e.pos[2]);
+      rig.root.rotation.y = yaw;
+      if (e.scale && e.scale.length === 3) {
+        rig.root.scale.set(e.scale[0] || 1, e.scale[1] || 1, e.scale[2] || 1);
+      }
+      W.scene.add(rig.root);
+      W.shopNPCs.push({ type, rig, baseYaw: yaw, phase: idx * 1.4 });
+      window.VALORIA_NPC_ENT.push({ e, mesh: rig.root });
+    });
+  }
+
+  async function pakai(d) {
     const t = d && d.terrain, w = d && d.world;
     if (!t || !w || !w.width || !w.depth || t.heights.length !== (t.seg + 1) ** 2) throw new Error('Format map tidak cocok');
+    dataMapAktif = d;
     const n = t.seg, clip = (v) => Math.max(0, Math.min(n, v));
     const idx = (ix, iz) => clip(iz) * (n + 1) + clip(ix);
     const grid = (x, z) => [(x / w.width + 0.5) * n, (z / w.depth + 0.5) * n];
-    window.VALORIA_MAP = { height(x, z) {
+    const baseHeight = (x, z) => {
       const [gx, gz] = grid(x, z), x0 = Math.floor(gx), z0 = Math.floor(gz), fx = gx - x0, fz = gz - z0;
       const h = (a, b) => t.heights[idx(a, b)];
       return (h(x0, z0) * (1 - fx) + h(x0 + 1, z0) * fx) * (1 - fz) + (h(x0, z0 + 1) * (1 - fx) + h(x0 + 1, z0 + 1) * fx) * fz;
-    } };
+    };
+    window.VALORIA_MAP = { height: baseHeight };
     const W = window.valoriaGame.world;
     W.chunks.forEach((c) => c.group.children.slice(1).forEach((o) => o.parent && o.parent.remove(o)));
     [W._castleLandmark, W._castleWallRoot].forEach((o) => o && o.parent && o.parent.remove(o));
     W.obstacles.length = 0;
     if (W.houses) W.houses.length = 0;
-    window.valoriaGame.world.chunks.forEach((c) => {
+    W.chunks.forEach((c) => {
       const g = c.group.children[0].geometry, p = g.attributes.position, col = g.attributes.color;
       let min = Infinity, max = -Infinity;
       for (let i = 0; i < p.count; i++) {
-        const x = p.getX(i), z = p.getZ(i), y = window.VALORIA_MAP.height(x, z);
+        const x = p.getX(i), z = p.getZ(i), y = baseHeight(x, z);
         p.setY(i, y); min = Math.min(min, y); max = Math.max(max, y);
         const [gx, gz] = grid(x, z), k = idx(Math.round(gx), Math.round(gz)) * 3;
         if (t.colors) col.setXYZ(i, t.colors[k], t.colors[k + 1], t.colors[k + 2]);
@@ -30,18 +389,33 @@
       g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
       c.box.min.y = min - 1.5; c.box.max.y = max + 9;
     });
-    isi(d);
-    hias(d);
-    angin(d);
-    /* Kilau bawaan game dimatikan; kabut mengikuti setelan map. */
+
+    try { isi(d); } catch (e) { console.error('[Valoria Map] isi() error:', e); }
+    const petaPromise = Promise.resolve().then(() => buatDataPeta(d)).catch((e) => console.error('[Valoria Map] buatDataPeta() error:', e));
+    const tanahPromise = Promise.resolve().then(() => hias(d)).catch((e) => console.error('[Valoria Map] hias() error:', e));
     const dunia = window.valoriaGame.world;
     if (dunia.dustMotes) dunia.dustMotes.visible = false;
     if (dunia.scene.fog && d.world.fogDensity !== undefined) dunia.scene.fog = new THREE.FogExp2(dunia.scene.fog.color.getHex(), d.world.fogDensity);
-    fisika(d);
-    if (window.VALORIA_HIDUPKAN) window.VALORIA_HIDUPKAN(d);
+    await tanahPromise;
+    try { angin(d); } catch (e) { console.error('[Valoria Map] angin() error:', e); }
+    try { fisika(d, baseHeight); } catch (e) { console.error('[Valoria Map] fisika() error:', e); throw e; }
+    try { pasangNPC(d, baseHeight); } catch (e) { console.error('[Valoria Map] pasangNPC() error:', e); }
+    try { if (window.VALORIA_HIDUPKAN) window.VALORIA_HIDUPKAN(d); } catch (e) { console.error('[Valoria Map] VALORIA_HIDUPKAN() error:', e); }
+
+    await petaPromise;
+    if (window.VALORIA_COLLIDER_OVERLAY) gambarOverlayCollider(d);
+    // Render 1 frame dengan map baru sebelum layar muat ditutup.
+    const gm = window.valoriaGame;
+    if (gm && gm.world && gm.world.camera && window.VALORIA_TITLE_CENTER) {
+      const tc = window.VALORIA_TITLE_CENTER;
+      const cx = tc.x, cz = tc.z + tc.rz;
+      gm.world.camera.position.set(cx, tc.h + baseHeight(cx, cz), cz);
+      gm.world.camera.lookAt(tc.tx, tc.ty, tc.tz);
+      gm.world.updateCullingAndRender(gm.player.position, gm.elapsedTime || 0);
+    }
   }
 
-    function isi(d) {
+  function isi(d) {
     const g = window.valoriaGame, em = g.enemyMgr, ents = d.entities || [];
     const defs = window.VALORIA_DEFS || (window.VALORIA_DEFS = {});
     em.enemies.forEach((e) => { defs[e.def.id] = e.def; });
@@ -68,39 +442,77 @@
       return m;
     });
     const awal = ents.find((e) => e.assetId === 'spawn_player');
-    if (awal) g.player.position.set(awal.pos[0], window.VALORIA_MAP.height(awal.pos[0], awal.pos[2]), awal.pos[2]);
+    if (awal) {
+      const sy = window.VALORIA_MAP.height(awal.pos[0], awal.pos[2]);
+      g.player.position.set(awal.pos[0], sy, awal.pos[2]);
+      const cfg = (typeof CONFIG !== 'undefined' ? CONFIG : window.CONFIG);
+      if (cfg && cfg.player && cfg.player.spawnPos) {
+        cfg.player.spawnPos.x = awal.pos[0];
+        cfg.player.spawnPos.z = awal.pos[2];
+      }
+      window.VALORIA_TITLE_CENTER = {
+        x: awal.pos[0], z: awal.pos[2],
+        tx: awal.pos[0], ty: sy + 2.2, tz: awal.pos[2] - 8,
+        rx: 15, rz: 14, h: 7.5
+      };
+    } else {
+      window.VALORIA_TITLE_CENTER = { x: 0, z: 0, tx: 0, ty: 2.5, tz: -6, rx: 18, rz: 18, h: 8.5 };
+    }
   }
 
-  /** Tabrakan memakai data dan fungsi yang sama dengan mode jalan di Map Studio. */
-  function fisika(d) {
+  /** Tabrakan memakai versi walkCollideV2 yang sinkron dengan Studio & anti double-wrap. */
+  function fisika(d, baseHeightFn) {
     const B = d.baked || {};
     if (!B.collider || !B.fisika) { console.warn('Map belum membawa data tabrakan: Kirim ke Game ulang dari Studio.'); return; }
     const g = window.valoriaGame, W = g.world, pl = g.player;
-    const jalan = new Function('return (' + B.fisika + ')')();
     const R = 0.45;
-    /* Pintu belum bisa dibuka di game, jadi penghalang pintu tertutup dilewati dulu. */
+    const skipIds = new Set((d.entities || []).filter((e) => /^(npc_|spawn)/.test(String(e.assetId))).map((e) => e.id));
     const status = window.VALORIA_PINTU = {};
     const beranimasi = new Set(((B.resep && B.resep.animasi) || []).map((a) => a.id));
-    /* Penghalang pintu hanya dipakai bila pintunya bisa dibuka. */
-    const cols = B.collider.filter((c) => c.when !== 'closed' || beranimasi.has(c.id));
+    const cols = colliderEfektif(B.collider).filter((c) => !skipIds.has(c.id) && (c.when !== 'closed' || beranimasi.has(c.id)));
     cols.forEach((c) => { c.st = status[c.id] = status[c.id] || { open: false }; });
-    const dekat = (x, z) => cols.filter((c) => Math.abs(c.x - x) < c.hw + c.hd + 4 && Math.abs(c.z - z) < c.hw + c.hd + 4);
-    const tanah = window.VALORIA_MAP.height;
-    const hitung = (x, z) => jalan(dekat(x, z), x, z, pl.position.y, pl.position.y + 1.85, R, tanah(x, z), 'Tanah', tanah);
+    let resolveWalkCollision = walkCollideV2;
+    if (typeof B.fisika === 'string') {
+      resolveWalkCollision = new Function('return (' + B.fisika + ')')();
+      if (typeof resolveWalkCollision !== 'function') throw new Error('Fungsi collider map tidak valid.');
+    }
+
+    const tanah = baseHeightFn || window.VALORIA_MAP.height;
+    const state = pl.__valoriaFisikaState || (pl.__valoriaFisikaState = { cols: [], tanah, R, updating: false });
+    state.cols = cols;
+    state.tanah = tanah;
+    state.R = R;
+
+    const dekat = (x, z) => state.cols.filter((c) => {
+      const m = Math.max(c.hw || 0, c.hd || 0) * 1.5 + (c.rampLen || 4) + 2;
+      return Math.abs(c.x - x) < m && Math.abs(c.z - z) < m;
+    });
+    const hitung = (x, z) => resolveWalkCollision(dekat(x, z), x, z, pl.position.y, pl.position.y + 1.85, state.R, state.tanah(x, z), 'Tanah', state.tanah);
 
     pl._resolveObstacles = (x, z) => { const r = hitung(x, z); return { x: r.x, z: r.z }; };
-
-    /* Lantai, tangga, dan dek: hanya berlaku untuk tinggi pijakan pemain. */
-    let memperbarui = false;
     window.VALORIA_MAP.height = (x, z) =>
-      memperbarui && x === pl.position.x && z === pl.position.z ? hitung(x, z).supportY : tanah(x, z);
-    const asliUpdate = pl.update;
-    pl.update = function () {
-      memperbarui = true;
-      try { return asliUpdate.apply(this, arguments); } finally { memperbarui = false; }
-    };
+      state.updating && x === pl.position.x && z === pl.position.z ? hitung(x, z).supportY : state.tanah(x, z);
 
-    /* Monster dan hewan: dinding diteruskan ke daftar penghalang game. */
+    if (!pl.__valoriaFisikaWrapped) {
+      pl.__valoriaFisikaWrapped = true;
+      const origUpdate = pl.update;
+      pl.update = function (dt) {
+        const prevY = pl.position.y, wasGrounded = pl.isGrounded, prevVelY = pl.velocityY;
+        state.updating = true;
+        try {
+          const res = origUpdate.apply(this, arguments);
+          // Haluskan naik tangga/undakan supaya tidak lompat patah seperti di versi lama.
+          if (wasGrounded && prevVelY <= 0 && pl.isGrounded && pl.position.y > prevY + 0.03 && pl.position.y - prevY <= 0.72) {
+            pl.position.y = prevY + (pl.position.y - prevY) * Math.min(1, (dt || 0.016) * 18);
+          }
+          return res;
+        } finally {
+          state.updating = false;
+        }
+      };
+    }
+
+    /* Monster dan hewan: dinding diteruskan ke daftar penghalang game (tanpa NPC/deck). */
     cols.forEach((c) => {
       if (c.when === 'closed' || c.mode === 'walkable_deck' || c.maxY - tanah(c.x, c.z) < 0.6) return;
       if (c.type === 'circle') { W.obstacles.push({ x: c.x, z: c.z, r: c.hw }); return; }
@@ -146,11 +558,214 @@
       };
     });
   }
+
+  const KUNCI_DAFTAR_MAP = 'daftar';
+  const awalanMapTersimpan = 'tersimpan:';
+  const bukaDatabaseMap = () => new Promise((resolve, reject) => {
+    const buka = indexedDB.open('valoria_kirim', 1);
+    buka.onupgradeneeded = () => {
+      if (!buka.result.objectStoreNames.contains('map')) buka.result.createObjectStore('map');
+    };
+    buka.onerror = () => reject(buka.error);
+    buka.onsuccess = () => resolve(buka.result);
+  });
+  const bacaDatabaseMap = (kunci) => bukaDatabaseMap().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction('map', 'readonly'), req = tx.objectStore('map').get(kunci);
+    let hasil;
+    req.onsuccess = () => { hasil = req.result; };
+    tx.oncomplete = () => { db.close(); resolve(hasil); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  }));
+  const bacaDaftarMap = async () => {
+    const daftar = await bacaDatabaseMap(KUNCI_DAFTAR_MAP);
+    return Array.isArray(daftar) ? daftar : [];
+  };
+  const tulisDaftarMap = (daftar) => bukaDatabaseMap().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction('map', 'readwrite');
+    tx.objectStore('map').put(daftar, KUNCI_DAFTAR_MAP);
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  }));
+  function idMap(d) {
+    const signature = JSON.stringify({
+      format: d.format, world: d.world,
+      terrain: [d.terrain && d.terrain.seg, d.terrain && d.terrain.heights, d.terrain && d.terrain.colors, d.terrain && d.terrain.holes],
+      entities: (Array.isArray(d.entities) ? d.entities : []).map((e) => [e.id, e.assetId, e.pos, e.rot, e.scale, e.hidden, e.meta]),
+      water: d.waterTris, collider: d.baked && d.baked.collider,
+      animasi: d.baked && d.baked.resep && d.baked.resep.animasi
+    });
+    let hash = 2166136261;
+    for (let i = 0; i < signature.length; i++) hash = Math.imul(hash ^ signature.charCodeAt(i), 16777619);
+    return 'map-' + (hash >>> 0).toString(16);
+  }
+  function validasiMapLengkap(d) {
+    if (!d || d.format !== 'valoria_map_studio_v3' || !d.world || !d.terrain || !Array.isArray(d.entities)) {
+      throw new Error('Format map tidak valid. Impor file JSON proyek Valoria Map Studio.');
+    }
+    const n = d.terrain.seg;
+    if (!Number.isInteger(n) || n < 1 || !Array.isArray(d.terrain.heights) || d.terrain.heights.length !== (n + 1) ** 2 ||
+        !Number.isFinite(d.world.width) || d.world.width <= 0 || !Number.isFinite(d.world.depth) || d.world.depth <= 0) {
+      throw new Error('Map tidak lengkap: data world atau terrain tidak valid.');
+    }
+    const b = d.baked;
+    if (!b || !Array.isArray(b.collider) || typeof b.fisika !== 'string' || !b.resep ||
+        typeof b.angin !== 'string' || typeof b.resep.csg !== 'string' ||
+        typeof b.resep.nameParts !== 'string' || typeof b.resep.driver !== 'string' ||
+        typeof b.resep.renang !== 'string' || typeof b.resep.percik !== 'string' ||
+        !Array.isArray(b.resep.animasi) || !Array.isArray(b.pohon) || !b.objek ||
+        !b.air || !Number.isInteger(b.air.seg) || b.air.seg < 1 || !b.air.sel ||
+        typeof b.tanah !== 'string' || !b.tanah.startsWith('data:image/')) {
+      throw new Error('File JSON belum memiliki data baked. Ekspor proyek biasa dari Studio tidak dapat diimpor sebagai map siap game. Gunakan “Kirim ke Game” untuk mengirim langsung, atau impor file yang sudah menyertakan baked.');
+    }
+    return d;
+  }
+  async function simpanMapKeDaftar(d, nama) {
+    const id = idMap(d), db = await bukaDatabaseMap();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('map', 'readwrite'), st = tx.objectStore('map');
+      const req = st.get(KUNCI_DAFTAR_MAP);
+      req.onsuccess = () => {
+        const daftar = Array.isArray(req.result) ? req.result : [];
+        const ada = daftar.find((m) => m.id === id);
+        if (ada) ada.name = nama || d.world.name || ada.name;
+        else daftar.push({ id, name: nama || d.world.name || 'Map Valoria' });
+        st.put(d, awalanMapTersimpan + id);
+        st.put(daftar, KUNCI_DAFTAR_MAP);
+      };
+      tx.oncomplete = () => { db.close(); resolve(id); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+  async function hapusMapDariDaftar(id) {
+    const db = await bukaDatabaseMap();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('map', 'readwrite'), st = tx.objectStore('map');
+      const req = st.get(KUNCI_DAFTAR_MAP);
+      req.onsuccess = () => {
+        const daftar = (Array.isArray(req.result) ? req.result : []).filter((m) => m.id !== id);
+        st.delete(awalanMapTersimpan + id);
+        st.put(daftar, KUNCI_DAFTAR_MAP);
+      };
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  }
+  const setelanMap = () => ({
+    list: document.getElementById('settings-map-library'),
+    importButton: document.getElementById('settings-map-import'),
+    file: document.getElementById('settings-map-file'),
+    defaultButton: document.getElementById('settings-map-default')
+  });
+  async function gambarDaftarMap() {
+    const ui = setelanMap();
+    if (!ui.list) return;
+    ui.list.textContent = 'Memuat daftar map...';
+    try {
+      const daftar = await bacaDaftarMap(), aktif = await simpan(), aktifId = aktif ? idMap(aktif) : null;
+      ui.list.textContent = '';
+      if (!daftar.length) {
+        ui.list.textContent = 'Belum ada map tersimpan. Map aktif dari Studio akan ditambahkan setelah diterima game.';
+        return;
+      }
+      for (let i = 0; i < daftar.length; i++) {
+        const item = daftar[i], row = document.createElement('div');
+        row.className = 'map-library-item' + (item.id === aktifId ? ' active' : '');
+        const name = document.createElement('span');
+        name.className = 'map-library-name';
+        name.textContent = item.name + (item.id === aktifId ? ' (aktif)' : '');
+        const actions = document.createElement('div');
+        actions.className = 'map-library-actions';
+        const tombol = (label, aksi, disabled) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.textContent = label; b.disabled = !!disabled;
+          b.addEventListener('click', aksi);
+          actions.appendChild(b);
+        };
+        tombol('Pakai', async () => {
+          try {
+            const d = await bacaDatabaseMap(awalanMapTersimpan + item.id);
+            validasiMapLengkap(d);
+            await simpan(d);
+            location.reload();
+          } catch (e) { alert('Gagal memakai map: ' + e.message); }
+        }, item.id === aktifId);
+        tombol('↑', async () => {
+          try {
+            const urutan = await bacaDaftarMap();
+            [urutan[i - 1], urutan[i]] = [urutan[i], urutan[i - 1]];
+            await tulisDaftarMap(urutan);
+            await gambarDaftarMap();
+          } catch (e) { alert('Gagal mengubah urutan map: ' + e.message); }
+        }, i === 0);
+        tombol('↓', async () => {
+          try {
+            const urutan = await bacaDaftarMap();
+            [urutan[i], urutan[i + 1]] = [urutan[i + 1], urutan[i]];
+            await tulisDaftarMap(urutan);
+            await gambarDaftarMap();
+          } catch (e) { alert('Gagal mengubah urutan map: ' + e.message); }
+        }, i === daftar.length - 1);
+        tombol('Hapus', async () => {
+          if (!confirm('Hapus map "' + item.name + '" dari daftar tersimpan?')) return;
+          try {
+            await hapusMapDariDaftar(item.id);
+            if (item.id === aktifId) {
+              await simpan(null);
+              location.reload();
+              return;
+            }
+            await gambarDaftarMap();
+          } catch (e) { alert('Gagal menghapus map: ' + e.message); }
+        });
+        row.append(name, actions);
+        ui.list.appendChild(row);
+      }
+    } catch (e) {
+      console.error('[Valoria Map] Gagal menampilkan daftar map:', e);
+      ui.list.textContent = 'Daftar map gagal dimuat: ' + e.message;
+    }
+  }
+  async function sinkronkanMapAktif() {
+    try {
+      const aktif = await simpan();
+      if (aktif) await simpanMapKeDaftar(aktif);
+      await gambarDaftarMap();
+    } catch (e) {
+      console.error('[Valoria Map] Gagal menyimpan map aktif ke daftar:', e);
+    }
+  }
+  function pasangPengelolaMap() {
+    const ui = setelanMap();
+    if (!ui.list || !ui.importButton || !ui.file || !ui.defaultButton) return;
+    ui.importButton.addEventListener('click', () => ui.file.click());
+    ui.file.addEventListener('change', async () => {
+      const file = ui.file.files && ui.file.files[0];
+      if (!file) return;
+      try {
+        const d = validasiMapLengkap(JSON.parse(await file.text()));
+        await simpanMapKeDaftar(d, d.world.name || file.name.replace(/\.json$/i, ''));
+        await simpan(d);
+        location.reload();
+      } catch (e) {
+        alert('Gagal mengimpor map: ' + e.message);
+      } finally { ui.file.value = ''; }
+    });
+    ui.defaultButton.addEventListener('click', async () => {
+      if (!confirm('Kembali ke map bawaan? Map tersimpan tidak akan dihapus.')) return;
+      try { await simpan(null); location.reload(); }
+      catch (e) { alert('Gagal kembali ke map bawaan: ' + e.message); }
+    });
+    gambarDaftarMap();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasangPengelolaMap, { once: true });
+  else pasangPengelolaMap();
+  window.addEventListener('focus', sinkronkanMapAktif);
+
   function hias(d) {
     const g = window.valoriaGame, W = g.world, B = d.baked;
     if (window.VALORIA_HIASAN) window.VALORIA_HIASAN.forEach((o) => W.scene.remove(o));
     window.VALORIA_HIASAN = [];
-    if (!B) return;
+    if (!B) return Promise.resolve();
     [B.objek, B.tanaman].forEach((json) => {
       if (!json) return;
       const o = new THREE.ObjectLoader().parse(json, (hasil) => hasil.traverse((n) => {
@@ -159,6 +774,25 @@
       W.scene.add(o);
       window.VALORIA_HIASAN.push(o);
     });
+
+    // Sembunyikan kapsul NPC placeholder jika map di IndexedDB dibake sebelum patch Studio diterapkan.
+    const npcEnts = (d.entities || []).filter((e) => !e.hidden && String(e.assetId).startsWith('npc_'));
+    const objekUtama = B.objek && window.VALORIA_HIASAN[0];
+    if (objekUtama && npcEnts.length) {
+      const tmpBox = new THREE.Box3(), tmpSz = new THREE.Vector3(), tmpCt = new THREE.Vector3();
+      objekUtama.children.forEach((o) => {
+        try {
+          tmpBox.setFromObject(o);
+          if (tmpBox.isEmpty()) return;
+          tmpBox.getSize(tmpSz);
+          tmpBox.getCenter(tmpCt);
+          if (tmpSz.x > 2.2 || tmpSz.z > 2.2 || tmpSz.y > 3.8) return;
+          const kenaNpc = npcEnts.some((e) => Math.hypot(tmpCt.x - e.pos[0], tmpCt.z - e.pos[2]) < 0.75 || Math.hypot(o.position.x - e.pos[0], o.position.z - e.pos[2]) < 0.45);
+          if (kenaNpc) { o.visible = false; o.userData.tampil = false; }
+        } catch (err) { /* abaikan node helper/non-mesh */ }
+      });
+    }
+
     clearInterval(window.VALORIA_CULL);
     const daftar = [];
     window.VALORIA_HIASAN.forEach((o) => o.traverse((m) => {
@@ -171,11 +805,10 @@
     const kotak = new WeakMap(), jauh = d.world.objView || 90;
     window.VALORIA_CULL = setInterval(() => {
       const p = g.player.position;
-      /* Objek 3D (rumah, props) di luar jarak render disembunyikan. */
       const objek = B.objek && window.VALORIA_HIASAN[0];
       if (objek) objek.children.forEach((o) => {
         let b = kotak.get(o);
-        if (!b) { o.userData.tampil = o.visible; b = new THREE.Box3().setFromObject(o); kotak.set(o, b); }
+        if (!b) { if (o.userData.tampil === undefined) o.userData.tampil = o.visible; b = new THREE.Box3().setFromObject(o); kotak.set(o, b); }
         const jarak = b.isEmpty() ? 0 : Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z));
         o.visible = o.userData.tampil && jarak <= jauh;
       });
@@ -183,39 +816,49 @@
         m.visible = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)) <= m.userData.view;
       });
     }, 250);
-    new THREE.TextureLoader().load(B.tanah, (tex) => {
-      if (W.renderer) tex.encoding = W.renderer.outputEncoding;
-      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 });
-      W.chunks.forEach((c) => {
-        const mesh = c.group.children[0], p = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv;
-        for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / d.world.width + 0.5, 0.5 - p.getZ(i) / d.world.depth);
-        uv.needsUpdate = true;
-        mesh.material = mat;
-      });
+
+    if (!B.tanah) return Promise.resolve();
+    return new Promise((resolve) => {
+      new THREE.TextureLoader().load(
+        B.tanah,
+        (tex) => {
+          if (W.renderer) tex.encoding = W.renderer.outputEncoding;
+          const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 });
+          W.chunks.forEach((c) => {
+            const mesh = c.group.children[0], p = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv;
+            for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / d.world.width + 0.5, 0.5 - p.getZ(i) / d.world.depth);
+            uv.needsUpdate = true;
+            mesh.material = mat;
+          });
+          resolve();
+        },
+        undefined,
+        () => { console.warn('[Valoria Map] Tekstur terrain gagal dimuat; memakai warna terrain.'); resolve(); }
+      );
     });
   }
 
-  const bar = document.createElement('div');
-  bar.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;gap:6px';
-  bar.innerHTML = '<button type="button">Muat Map</button><button type="button">Map Asli</button><input type="file" accept=".json" hidden>';
-  document.body.appendChild(bar);
-  const [muat, asli, file] = bar.children;
-  muat.onclick = () => file.click();
-  asli.onclick = async () => { await simpan(null); location.reload(); };
-  file.onchange = async () => {
-    try {
-      const d = JSON.parse(await file.files[0].text());
-      pakai(d);
-      await simpan(d);
-    } catch (e) { alert('Gagal muat map: ' + e.message); }
-    file.value = '';
-  };
-
-  const tunggu = setInterval(() => {
+  // Polling via rAF agar langsung menerapkan map begitu game selesai init (bukan delay 300ms).
+  const mulaiCek = () => {
     const g = window.valoriaGame;
-    if (!g || !g.world || !g.world.chunks || !g.world.chunks.length) return;
-    clearInterval(tunggu);
-    simpan().then((d) => d && pakai(d)).catch((e) => console.warn(e));
-  }, 300);
+    if (!g || !g.world || !g.world.chunks || !g.world.chunks.length) {
+      requestAnimationFrame(mulaiCek);
+      return;
+    }
+    preloadMap
+      .then((d) => {
+        clearTimeout(batasWaktuLoader);
+        if (!d) { tampilkanMapTidakAda(); return; }
+        return simpanMapKeDaftar(d).then(() => gambarDaftarMap()).then(() => pakai(d)).then(() => {
+          clearTimeout(batasWaktuLoader);
+          tutupLoader();
+        });
+      })
+      .catch((e) => {
+        clearTimeout(batasWaktuLoader);
+        tampilkanGagalMuat(e);
+      });
+  };
+  requestAnimationFrame(mulaiCek);
 })();
 </script>

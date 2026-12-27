@@ -55,19 +55,10 @@
     // =========================================================================
     // 16. INISIALISASI STUDIO SAAT WINDOW LOAD
     // =========================================================================
-    window.onload = function () {
-      let restored = false;
+    window.onload = async function () {
+      let restored = null;
       try {
-        // Muat hasil Simpan bila cocok dengan file ini, selain itu pakai #pkg bawaan
-        try {
-          const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-          if (saved && saved.sig === pkgSig()) {
-            bp = compilePackage(saved.data);
-            build = new Function('return ' + saved.data.build)();
-            d = saved.data;
-            restored = true;
-          }
-        } catch (e) { console.warn('Simpanan lokal diabaikan:', e); }
+        restored = await loadSaved();
         if (!restored) {
           d = JSON.parse($('#pkg').textContent);
           bp = compilePackage(d);
@@ -97,7 +88,10 @@
       syncPlayBtn();
       hist = [snapshot()];
       markDirty(false);
-      if (restored) toast('Simpanan terakhir dipulihkan (lihat Bantuan untuk kembali ke bawaan)', 'ok', 3500);
+      const nama = document.getElementById('proj-name');
+      if (nama) nama.value = projName();
+      if (restored) toast('Karakter dimuat dari ' + restored, 'ok', 3500);
+      window.addEventListener('beforeunload', e => { if (isDirty) { e.preventDefault(); e.returnValue = ''; } });
       requestAnimationFrame(animate);
     };
   </script>
@@ -210,6 +204,9 @@
         saveBtn.textContent = 'Menyimpan...';
         if (resetTimer) clearTimeout(resetTimer);
         try {
+          d.savedAt = Date.now();
+          writeBrowser();
+          try { localStorage.setItem(PROJ_NAME_KEY, id); } catch (e) {}
           const res = await fetch('/api/save/characters/' + encodeURIComponent(id), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -243,6 +240,7 @@
         });
       });
       saveBtn.onclick = saveToProject;
+      window.saveToProject = saveToProject;
     })();
   </script>
   <!-- SIMPAN KE PROYEK (selesai) -->

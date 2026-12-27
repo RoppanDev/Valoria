@@ -28,19 +28,32 @@
           setTimeout(() => el.remove(), 960);
         },
 
+        hotbar(player) {
+          if (!this._hot) {
+            try { this._hot = JSON.parse(localStorage.getItem('valoria_hotbar_v1')); } catch (e) {}
+            if (!Array.isArray(this._hot)) {
+              this._hot = [null, null, null, null];
+              CONFIG.weapons.forEach((w) => { if (player.ownedWeapons.has(w.id)) this._hot[w.slot - 1] = w.id; });
+            }
+          }
+          for (let i = 0; i < 4; i++) if (!this._hot[i] || !player.ownedWeapons.has(this._hot[i])) this._hot[i] = null;
+          return this._hot;
+        },
+
         renderWeaponBar(player, onSelectSlot) {
-          const bar = document.getElementById('weapon-bar');
+          const bar = document.getElementById('weapon-bar'), g = window.valoriaGame || window.__valoriaGame;
+          if (!g) setTimeout(() => this.renderWeaponBar(player, onSelectSlot), 500);
           bar.innerHTML = '';
-          CONFIG.weapons.forEach((w) => {
-            const owned = player.ownedWeapons.has(w.id);
-            const active = player.equippedWeaponId === w.id;
+          this.hotbar(player).forEach((id, i) => {
             const slot = document.createElement('button');
             slot.type = 'button';
-            slot.className = `weapon-slot${active ? ' active' : ''}${owned ? '' : ' locked'}`;
-            slot.title = `${w.shortName} · Tombol ${w.slot}${owned ? '' : ' · Belum dimiliki'}`;
+            slot.className = `weapon-slot${id && player.equippedWeaponId === id ? ' active' : ''}${id ? '' : ' locked'}`;
+            const w = CONFIG.weapons.find((x) => x.id === id);
+            slot.title = `${w ? w.shortName : 'Kosong'} · Tombol ${i + 1}`;
             slot.setAttribute('aria-label', slot.title);
-            slot.innerHTML = `${this.getWeaponIconSvg(w.id)}`;
-            slot.addEventListener('click', () => onSelectSlot(w.slot));
+            const url = w && g && g._ikonSenjata ? g._ikonSenjata(id) : '';
+            slot.innerHTML = url ? `<img src="${url}" alt="" style="width:85%;height:85%;pointer-events:none">` : (w ? this.getWeaponIconSvg(id) : '');
+            slot.addEventListener('click', () => onSelectSlot(i + 1));
             bar.appendChild(slot);
           });
         },

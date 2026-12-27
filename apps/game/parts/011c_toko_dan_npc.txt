@@ -54,18 +54,19 @@
 
         createShopNPC(type) {
           const isSmith = type === 'blacksmith';
+          const isGuard = type === 'guard';
           const root = new THREE.Group();
           const bodyPivot = new THREE.Group();
           root.add(bodyPivot);
 
-          const skinMat = this.mat(isSmith ? 0xdca982 : 0xefd0b3);
-          const tunicMat = this.mat(isSmith ? 0xdfd3be : 0x3b6e58);
-          const apronMat = this.mat(isSmith ? 0x4f3524 : 0x61427d);
+          const skinMat = this.mat(isSmith ? 0xdca982 : isGuard ? 0xe6be9a : 0xefd0b3);
+          const tunicMat = this.mat(isSmith ? 0xdfd3be : isGuard ? 0x2f5e8a : 0x3b6e58);
+          const apronMat = this.mat(isSmith ? 0x4f3524 : isGuard ? 0x475569 : 0x61427d);
           const trimMat = this.mat(0xd4aa4e, { roughness: 0.55, metalness: 0.25 });
-          const hairMat = this.mat(isSmith ? 0x3f291c : 0x523121);
+          const hairMat = this.mat(isSmith ? 0x3f291c : isGuard ? 0x2d2622 : 0x523121);
           const eyeMat = this.mat(0x1f1916);
 
-          const lower = this.makeMesh(new THREE.BoxGeometry(0.46, 0.78, 0.28), this.mat(isSmith ? 0x3c2f27 : 0x3d2a4f));
+          const lower = this.makeMesh(new THREE.BoxGeometry(0.46, 0.78, 0.28), this.mat(isSmith ? 0x3c2f27 : isGuard ? 0x273447 : 0x3d2a4f));
           lower.position.y = 0.39;
           bodyPivot.add(lower);
 
@@ -94,6 +95,17 @@
             const band = this.makeMesh(new THREE.BoxGeometry(0.45, 0.07, 0.43), this.mat(0x9e3b2b));
             band.position.y = 0.10;
             headGroup.add(beard, hairTop, band);
+          } else if (isGuard) {
+            const steelMat = this.mat(0x8e9ba8, { roughness: 0.4, metalness: 0.65 });
+            const helm = this.makeMesh(new THREE.CylinderGeometry(0.24, 0.26, 0.22, 8), steelMat);
+            helm.position.set(0, 0.14, 0);
+            const visor = this.makeMesh(new THREE.BoxGeometry(0.44, 0.06, 0.22), trimMat);
+            visor.position.set(0, 0.08, 0.12);
+            const crest = this.makeMesh(new THREE.BoxGeometry(0.08, 0.16, 0.36), this.mat(0x2e6ba6));
+            crest.position.set(0, 0.30, -0.02);
+            const neckGuard = this.makeMesh(new THREE.BoxGeometry(0.44, 0.16, 0.16), steelMat);
+            neckGuard.position.set(0, -0.04, -0.14);
+            headGroup.add(helm, visor, crest, neckGuard);
           } else {
             const hairBack = this.makeMesh(new THREE.BoxGeometry(0.42, 0.28, 0.20), hairMat);
             hairBack.position.set(0, 0.0, -0.12);
@@ -131,6 +143,12 @@
             const hHead = this.makeMesh(new THREE.BoxGeometry(0.14, 0.13, 0.24), this.mat(0x6e7882, { roughness: 0.45, metalness: 0.6 }));
             hHead.position.set(0, -0.53, 0.36);
             rightArm.add(hShaft, hHead);
+          } else if (isGuard) {
+            const pole = this.makeMesh(new THREE.CylinderGeometry(0.028, 0.032, 1.85, 6), this.mat(0x6b4728));
+            pole.position.set(0, -0.02, 0.18);
+            const tip = this.makeMesh(new THREE.ConeGeometry(0.075, 0.28, 4), this.mat(0xb8c6d4, { roughness: 0.35, metalness: 0.7 }));
+            tip.position.set(0, 1.02, 0.18);
+            rightArm.add(pole, tip);
           } else {
             const flask = this.makeMesh(new THREE.OctahedronGeometry(0.11, 0), this.mat(0x52c973, { roughness: 0.28, emissive: 0x1d7038, emissiveIntensity: 0.22 }), false, false);
             flask.position.set(0, -0.48, 0.16);

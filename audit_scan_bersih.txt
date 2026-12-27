@@ -1,0 +1,268 @@
+./legacy/valoria_survivor.html:529:    #weapon-bar {
+./legacy/valoria_survivor.html:544:    .weapon-slot {
+./legacy/valoria_survivor.html:562:    .weapon-slot:hover {
+./legacy/valoria_survivor.html:567:    .weapon-slot.active {
+./legacy/valoria_survivor.html:574:    .weapon-slot.locked {
+./legacy/valoria_survivor.html:969:    .shop-btn.equipped {
+./legacy/valoria_survivor.html:1174:      #weapon-bar {
+./legacy/valoria_survivor.html:1179:      .weapon-slot {
+./legacy/valoria_survivor.html:1206:    #weapon-bar .slot-key, #weapon-bar .slot-status,
+./legacy/valoria_survivor.html:1207:    #weapon-bar .slot-name, #weapon-bar .slot-dmg { display: none !important; }
+./legacy/valoria_survivor.html:1208:    #weapon-bar .weapon-slot svg { width: 30px; height: 30px; max-width: 100%; max-height: 100%; }
+./legacy/valoria_survivor.html:1209:    #weapon-bar .weapon-slot.locked { opacity: .42; filter: grayscale(.7); }
+./legacy/valoria_survivor.html:1363:    .shop-btn.secondary{background:#e9e9ec;color:#0b0b0d;border:0}.shop-btn.equipped{background:rgba(255,255,255,.08);color:#8b8b93;border:0}
+./legacy/valoria_survivor.html:1372:    .weapon-slot{border-radius:0;background:rgba(12,12,14,.84);border:1px solid rgba(255,255,255,.12)}
+./legacy/valoria_survivor.html:1373:    .weapon-slot.active{background:rgba(255,77,106,.14);border-color:#ff4d6a;box-shadow:none;transform:none}
+./legacy/valoria_survivor.html:1488:    body.ui-layout-edit #weapon-bar, body.ui-layout-edit #money-hud { outline:2px dashed #f3c85e; outline-offset:5px; cursor:grab; touch-action:none; pointer-events:auto; }
+./legacy/valoria_survivor.html:1490:    body.ui-layout-edit #weapon-bar::after, body.ui-layout-edit #money-hud::after { content:"GESER"; position:absolute; font-size:9px; color:#fff; background:#202020d9; padding:2px 5px ... [DIPOTONG, total 255 karakter]
+./legacy/valoria_survivor.html:1617:    <div id="weapon-bar" class="med-panel"></div>
+./legacy/valoria_survivor.html:1674:          <div id="shop-weapons-list" class="shop-list"></div>
+./legacy/valoria_survivor.html:1728:        <span>Senjata Dimiliki</span><span id="death-weapons" style="text-align:right; font-weight:700;">1 / 4</span>
+./legacy/valoria_survivor.html:1838:        bridge: { clearWidth: 6, parapet: 0.35, z0: 46.9, z1: 50.2, z2: 58.8, z3: 61.8, deckY: 0.5, arch: 0.2 },
+./legacy/valoria_survivor.html:1860:          moat: { inner: 50, outer: 57, depth: 1.6, bridgeWidth: 8 }
+./legacy/valoria_survivor.html:2008:        weapons: [
+./legacy/valoria_survivor.html:2248:        const B = MAP_CONFIG.bridge;
+./legacy/valoria_survivor.html:2328:        equip() { this.playTone(480, 620, 0.09, 'triangle', 0.05); },
+./legacy/valoria_survivor.html:2350:        weapon: ic('<path d="M19 3l2 2-10 10-3-3zM7 13l4 4-3 3-2-1-1-2z"/>'),
+./legacy/valoria_survivor.html:3493:      const LowPolyFactory = {
+./legacy/valoria_survivor.html:3664:        loadIcyWeapons(url = './free_low-poly_icy_weapons_pack.glb') {
+./legacy/valoria_survivor.html:3676:                  for (const [weaponId, nodeName] of Object.entries(this._icyWeaponNames)) {
+./legacy/valoria_survivor.html:3677:                    if (obj.name === nodeName) sourceNodes[weaponId] = obj;
+./legacy/valoria_survivor.html:3681:                for (const weaponId of ['war_axe', 'knight_sword', 'iron_dagger', 'icy_variant_4']) {
+./legacy/valoria_survivor.html:3682:                  if (!sourceNodes[weaponId]) {
+./legacy/valoria_survivor.html:3683:                    throw new Error(`Node GLB tidak ditemukan: ${this._icyWeaponNames[weaponId]}`);
+./legacy/valoria_survivor.html:3694:                const normalizeWeapon = (source, weaponId) => {
+./legacy/valoria_survivor.html:3704:                    throw new Error(`Bounding box model tidak valid: ${weaponId}`);
+./legacy/valoria_survivor.html:3722:                  const scale = targetLengths[weaponId] / longest;
+./legacy/valoria_survivor.html:3737:                  root.userData.icyWeaponId = weaponId;
+./legacy/valoria_survivor.html:3742:                for (const weaponId of Object.keys(sourceNodes)) {
+./legacy/valoria_survivor.html:3743:                  assets.set(weaponId, normalizeWeapon(sourceNodes[weaponId], weaponId));
+./legacy/valoria_survivor.html:3772:        createWeaponMesh(weaponId) {
+./legacy/valoria_survivor.html:3773:          const icyAsset = this._icyWeaponAssets.get(weaponId);
+./legacy/valoria_survivor.html:3778:          if (weaponId === 'wooden_sword') {
+./legacy/valoria_survivor.html:3791:          } else if (weaponId === 'iron_dagger') {
+./legacy/valoria_survivor.html:3805:          } else if (weaponId === 'knight_sword') {
+./legacy/valoria_survivor.html:4140:          const weaponMount = new THREE.Group();
+./legacy/valoria_survivor.html:4141:          weaponMount.position.set(fistR.x, fistR.y - 0.0185, -0.047);
+./legacy/valoria_survivor.html:4142:          weaponMount.rotation.x = Math.PI * 0.38;
+./legacy/valoria_survivor.html:4143:          rightArm.elbow.add(weaponMount);
+./legacy/valoria_survivor.html:4203:            weaponMount, slashArc, buffRing, shieldGroup, shieldPlate, shieldAura, contactShadow, capePivot,
+./legacy/valoria_survivor.html:6391:          const castle = LowPolyFactory.createCastle();
+./legacy/valoria_survivor.html:6490:          const southHalf = (moat.outer - moat.bridgeWidth * 0.5) * 0.5;
+./legacy/valoria_survivor.html:6491:          waterRect(-(moat.bridgeWidth * 0.5 + southHalf * 0.5), mid, southHalf, width);
+./legacy/valoria_survivor.html:6492:          waterRect( (moat.bridgeWidth * 0.5 + southHalf * 0.5), mid, southHalf, width);
+./legacy/valoria_survivor.html:6495:          const bridge = new THREE.Mesh(new THREE.BoxGeometry(moat.bridgeWidth, 0.75, moat.outer - wallCfg.south + 8), capMat);
+./legacy/valoria_survivor.html:6496:          bridge.position.set(0, 0.06, (wallCfg.south + moat.outer) * 0.5);
+./legacy/valoria_survivor.html:6497:          bridge.castShadow = true; bridge.receiveShadow = true;
+./legacy/valoria_survivor.html:6498:          wallRoot.add(bridge);
+./legacy/valoria_survivor.html:6519:            addToChunk(LowPolyFactory.createHouse(7.8, 6.8, 4.9, roof), h.x, h.z, h.rot, 2.8);
+./legacy/valoria_survivor.html:6523:            const built = LowPolyFactory.createShopHouse(shop.id);
+./legacy/valoria_survivor.html:6532:          addToChunk(LowPolyFactory.createWell(), 0, 27, 0, 1.45);
+./legacy/valoria_survivor.html:6533:          addToChunk(LowPolyFactory.createChapel(), 0, -28, Math.PI, 3.8);
+./legacy/valoria_survivor.html:6535:            addToChunk(LowPolyFactory.createLamppost(), p[0], p[1], idx % 2 ? Math.PI : 0, 0.25);
+./legacy/valoria_survivor.html:6543:              addToChunk(LowPolyFactory.createFenceSegment(3.2), x, z0, 0, 0);
+./legacy/valoria_survivor.html:6544:              addToChunk(LowPolyFactory.createFenceSegment(3.2), x, z1, 0, 0);
+./legacy/valoria_survivor.html:6547:              addToChunk(LowPolyFactory.createFenceSegment(3.2), x0, z, Math.PI * 0.5, 0);
+./legacy/valoria_survivor.html:6548:              addToChunk(LowPolyFactory.createFenceSegment(3.2), x1, z, Math.PI * 0.5, 0);
+./legacy/valoria_survivor.html:6627:          LowPolyFactory.disposeAllCachedMaterials();
+./legacy/valoria_survivor.html:6641:          this.rig = LowPolyFactory.createPlayerMesh();
+./legacy/valoria_survivor.html:6665:          this.weaponLevels = { wooden_sword: 0, iron_dagger: 0, knight_sword: 0, war_axe: 0 };
+./legacy/valoria_survivor.html:6666:          this.equippedWeaponId = 'wooden_sword';
+./legacy/valoria_survivor.html:6669:          LowPolyFactory.applyModularArmor(this.rig, this.armor);
+./legacy/valoria_survivor.html:6693:          this.equipWeapon('wooden_sword', true);
+./legacy/valoria_survivor.html:6697:        get equippedWeapon() {
+./legacy/valoria_survivor.html:6698:          return CONFIG.weapons.find((w) => w.id === this.equippedWeaponId) || CONFIG.weapons[0];
+./legacy/valoria_survivor.html:6703:        getEffectiveDamage() { return Math.round((this.equippedWeapon.damage + (this.weaponLevels[this.equippedWeaponId] || 0) * 4) * this.getDamageMultiplier()); }
+./legacy/valoria_survivor.html:6706:        get equippedArmorId() {
+./legacy/valoria_survivor.html:6712:        equipArmor(armorId) {
+./legacy/valoria_survivor.html:6716:          LowPolyFactory.applyModularArmor(this.rig, this.armor);
+./legacy/valoria_survivor.html:6717:          SoundEngine.equip();
+./legacy/valoria_survivor.html:6722:        equipArmorPiece(slot, style) {
+./legacy/valoria_survivor.html:6726:          LowPolyFactory.applyArmorSlot(this.rig, slot, style);
+./legacy/valoria_survivor.html:6727:          SoundEngine.equip();
+./legacy/valoria_survivor.html:6731:        equipWeapon(weaponId, silent = false) {
+./legacy/valoria_survivor.html:6732:          if (!this.ownedWeapons.has(weaponId)) return false;
+./legacy/valoria_survivor.html:6733:          this.equippedWeaponId = weaponId;
+./legacy/valoria_survivor.html:6735:            LowPolyFactory.disposeWeaponInstance(this._currentWeaponMesh);
+./legacy/valoria_survivor.html:6737:          this._currentWeaponMesh = LowPolyFactory.createWeaponMesh(weaponId);
+./legacy/valoria_survivor.html:6738:          this.rig.weaponMount.add(this._currentWeaponMesh);
+./legacy/valoria_survivor.html:6739:          const weapon = this.equippedWeapon;
+./legacy/valoria_survivor.html:6741:            this.rig.slashArc.material.uniforms.uColor.value.setHex(weapon.arcColor);
+./legacy/valoria_survivor.html:6743:          if (!silent) SoundEngine.equip();
+./legacy/valoria_survivor.html:6764:          const weapon = this.equippedWeapon;
+./legacy/valoria_survivor.html:6767:          this.attackCooldownTimer = weapon.cooldown;
+./legacy/valoria_survivor.html:6768:          this.swingDuration = clamp(weapon.cooldown * 0.72, 0.22, 0.42);
+./legacy/valoria_survivor.html:6770:          this.stamina = Math.max(0, this.stamina - (weapon.staminaCost || CONFIG.player.attackStaminaCost));
+./legacy/valoria_survivor.html:6772:          SoundEngine.swing(weapon.id === 'iron_dagger' ? 1.35 : weapon.id === 'war_axe' ? 0.72 : 1.0);
+./legacy/valoria_survivor.html:6773:          return { origin: this.position.clone(), dirX: Math.sin(this.facingYaw), dirZ: Math.cos(this.facingYaw), range: weapon.range, damage: this.getEffectiveDamage(), isBuffed: this ... [DIPOTONG, total 391 karakter]
+./legacy/valoria_survivor.html:6779:          const armorDefense = window.CharImport && window.CharImport.getDefense ? window.CharImport.getDefense(this) : 0;
+./legacy/valoria_survivor.html:7011:            LowPolyFactory.armChainQ(r, T.qp).conjugate();
+./legacy/valoria_survivor.html:7055:          LowPolyFactory.syncRig(r);
+./legacy/valoria_survivor.html:7129:          const built = LowPolyFactory.createMonsterMesh(def.id);
+./legacy/valoria_survivor.html:7394:          const bar = document.getElementById('weapon-bar');
+./legacy/valoria_survivor.html:7396:          CONFIG.weapons.forEach((w) => {
+./legacy/valoria_survivor.html:7398:            const active = player.equippedWeaponId === w.id;
+./legacy/valoria_survivor.html:7401:            slot.className = `weapon-slot${active ? ' active' : ''}${owned ? '' : ' locked'}`;
+./legacy/valoria_survivor.html:7423:          const wList = document.getElementById('shop-weapons-list');
+./legacy/valoria_survivor.html:7429:          CONFIG.weapons.forEach((w) => {
+./legacy/valoria_survivor.html:7432:            const equipped = player.equippedWeaponId === w.id;
+./legacy/valoria_survivor.html:7435:            if (equipped) { btnClass = 'shop-btn equipped'; btnText = 'Dipakai'; disabled = true; }
+./legacy/valoria_survivor.html:7442:            const weapon = CONFIG.weapons.find((w) => w.id === player.equippedWeaponId);
+./legacy/valoria_survivor.html:7443:            const level = player.weaponLevels?.[weapon.id] || 0;
+./legacy/valoria_survivor.html:7446:            forge.innerHTML = `<div class="shop-item-info"><span class="shop-item-name">Tempa ${weapon.name} · +${level}/5</span><span class="shop-item-desc">Tambah +4 DMG permanen se ... [DIPOTONG, total 422 karakter]
+./legacy/valoria_survivor.html:7447:            forge.querySelector('button').addEventListener('click', () => { if (level >= 5 || player.gold < forgeCost) return; player.gold -= forgeCost; player.weaponLevels[weapon.id]  ... [DIPOTONG, total 518 karakter]
+./legacy/valoria_survivor.html:7638:          try { localStorage.setItem('valoria_progress_v1', JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equipped ... [DIPOTONG, total 525 karakter]
+./legacy/valoria_survivor.html:7643:            const raw = localStorage.getItem('valoria_progress_v1'); if (!raw) return;
+./legacy/valoria_survivor.html:7647:            if (Array.isArray(data.ownedWeapons)) data.ownedWeapons.forEach((id) => { if (CONFIG.weapons.some((w) => w.id === id)) p.ownedWeapons.add(id); });
+./legacy/valoria_survivor.html:7653:            if (data.weaponLevels) Object.assign(p.weaponLevels, data.weaponLevels);
+./legacy/valoria_survivor.html:7656:            LowPolyFactory.applyModularArmor(p.rig, p.armor);
+./legacy/valoria_survivor.html:7657:            if (data.equippedWeaponId && p.ownedWeapons.has(data.equippedWeaponId)) p.equipWeapon(data.equippedWeaponId, true);
+./legacy/valoria_survivor.html:7678:              if (it.type === 'weapon') p.equipWeapon(it.id); else if (it.type === 'armor') p.equipArmor(it.id); else this.useItem(it.id);
+./legacy/valoria_survivor.html:7682:            else if (a === 'wdset') { p.studioParts={}; p.equipArmor(v); }
+./legacy/valoria_survivor.html:7683:            else if (a === 'wdpiece') { if(window.CharImport&&window.CharImport.setPart)window.CharImport.setPart(p,b.dataset.s,v); else p.equipArmorPiece(b.dataset.s,v); }
+./legacy/valoria_survivor.html:7684:            else if (a === 'cyclew') { const ow = CONFIG.weapons.filter((w) => p.ownedWeapons.has(w.id)); p.equipWeapon(ow[(ow.findIndex((w) => w.id === p.equippedWeaponId) + 1) % ow.l ... [DIPOTONG, total 233 karakter]
+./legacy/valoria_survivor.html:7752:          const layoutNodes = ['minimap-wrap','vitals','compass-wrap','weapon-bar','money-hud'].map(id => document.getElementById(id)).filter(Boolean);
+./legacy/valoria_survivor.html:8014:          CONFIG.weapons.forEach((w) => { if (p.ownedWeapons.has(w.id)) out.push({ id: w.id, type: 'weapon', name: w.name, desc: `${w.desc} DMG ${w.damage} · Jangkauan ${w.range}m`, i ... [DIPOTONG, total 291 karakter]
+./legacy/valoria_survivor.html:8033:          const tabs = [['all', 'Semua'], ['weapon', 'Senjata'], ['item', 'Konsumsi']].map((t) => `<button class="inv-tab${f === t[0] ? ' on' : ''}" data-act="tab" data-v="${t[0]}">${t ... [DIPOTONG, total 245 karakter]
+./legacy/valoria_survivor.html:8035:          const label = !sel ? '' : sel.type === 'armor' ? 'Pasang' : sel.type === 'weapon' && sel.on ? 'Dipakai' : 'Pakai';
+./legacy/valoria_survivor.html:8038:          const quick = CONFIG.weapons.map((w) => `<button class="inv-q${p.equippedWeaponId === w.id ? ' eq' : ''}${p.ownedWeapons.has(w.id) ? '' : ' lock'}" data-act="qs" data-v="${w. ... [DIPOTONG, total 257 karakter]
+./legacy/valoria_survivor.html:8041:          const studioLoad = window.CharImport && window.CharImport.getLoadout ? window.CharImport.getLoadout(p) : {};
+./legacy/valoria_survivor.html:8042:          const studioCat = window.CharImport && window.CharImport.getCatalog ? window.CharImport.getCatalog() : {};
+./legacy/valoria_survivor.html:8054:          const cw = CONFIG.weapons.find((w) => w.id === p.equippedWeaponId);
+./legacy/valoria_survivor.html:8059:          const aset = CONFIG.armors.find((x) => x.id === p.equippedArmorId);
+./legacy/valoria_survivor.html:8060:          const armorDef = window.CharImport && window.CharImport.getDefense ? window.CharImport.getDefense(p) : 0;
+./legacy/valoria_survivor.html:8087:            cells=CONFIG.armors.filter(a=>['no_armor','valoria_knight','ranger_tunic','royal_paladin','northern_viking'].includes(a.id)).map(a=>`<button class="wd-c${p.equippedArmorId= ... [DIPOTONG, total 272 karakter]
+./legacy/valoria_survivor.html:8091:            const cat=window.CharImport&&window.CharImport.getCatalog?window.CharImport.getCatalog():null;
+./legacy/valoria_survivor.html:8092:            const load=window.CharImport&&window.CharImport.getLoadout?window.CharImport.getLoadout(p):{};
+./legacy/valoria_survivor.html:8116:          const rig = LowPolyFactory.createPlayerMesh();
+./legacy/valoria_survivor.html:8132:          LowPolyFactory.applyModularArmor(pv.rig, p.armor);
+./legacy/valoria_survivor.html:8133:          if (pv.wm) LowPolyFactory.disposeWeaponInstance(pv.wm);
+./legacy/valoria_survivor.html:8134:          pv.wm = LowPolyFactory.createWeaponMesh(p.equippedWeaponId);
+./legacy/valoria_survivor.html:8135:          pv.rig.weaponMount.add(pv.wm);
+./legacy/valoria_survivor.html:8142:          LowPolyFactory.syncRig(pv.rig);
+./legacy/valoria_survivor.html:8152:          const weapon = CONFIG.weapons.find((w) => w.slot === slotNumber);
+./legacy/valoria_survivor.html:8153:          if (!weapon) return;
+./legacy/valoria_survivor.html:8154:          if (!this.player.ownedWeapons.has(weapon.id)) { SoundEngine.error(); UI.showToast(`${weapon.name} belum dimiliki (${weapon.price} Gold)`, 'error'); return; }
+./legacy/valoria_survivor.html:8155:          if (this.player.equippedWeaponId !== weapon.id) {
+./legacy/valoria_survivor.html:8156:            this.player.equipWeapon(weapon.id);
+./legacy/valoria_survivor.html:8158:            UI.showToast(`Senjata diganti: ${weapon.name}`);
+./legacy/valoria_survivor.html:8162:        _handleShopWeapon(weapon) {
+./legacy/valoria_survivor.html:8163:          if (this.player.ownedWeapons.has(weapon.id)) {
+./legacy/valoria_survivor.html:8164:            this.player.equipWeapon(weapon.id);
+./legacy/valoria_survivor.html:8165:            UI.showToast(`Memakai ${weapon.name}`, 'success');
+./legacy/valoria_survivor.html:8167:            if (this.player.gold < weapon.price) { SoundEngine.error(); UI.showToast('Gold tidak cukup!', 'error'); return; }
+./legacy/valoria_survivor.html:8168:            this.player.gold -= weapon.price;
+./legacy/valoria_survivor.html:8169:            this.player.ownedWeapons.add(weapon.id);
+./legacy/valoria_survivor.html:8170:            this.player.equipWeapon(weapon.id, true);
+./legacy/valoria_survivor.html:8172:            UI.showToast(`Berhasil membeli ${weapon.name}!`, 'success');
+./legacy/valoria_survivor.html:8220:          document.getElementById('death-weapons').textContent = `${this.player.ownedWeapons.size} / ${CONFIG.weapons.length}`;
+./legacy/valoria_survivor.html:8313:      const DEFAULT_STUDIO_CHARACTER = {"valoria":1,"core":"\nconst BP=(()=>{\n    const BLUEPRINT_CATALOG = {\n      skinTones: [\n        { id: 'warm', label: 'Natural', hex: 0xe0b18 ... [DIPOTONG, total 112341 karakter]
+./legacy/valoria_survivor.html:8314:      const CharImport = (() => {
+./legacy/valoria_survivor.html:8326:        const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});
+./legacy/valoria_survivor.html:8336:          if(p.equippedWeaponId!==base.weapon)l.weapon=WEAPON[p.equippedWeaponId]||l.weapon;
+./legacy/valoria_survivor.html:8348:          try{localStorage.setItem(KEY,JSON.stringify({d:data,base}));}catch(e){}
+./legacy/valoria_survivor.html:8361:          const pp=m.userData.parts,skip=new Set([pp.weaponMesh,pp.shieldMesh]);Object.values(m.userData.editMeta).forEach(x=>x&&skip.add(x.node));
+./legacy/valoria_survivor.html:8389:            return d<=(p.equippedWeapon.range||2.4)+0.4&&(dx*Math.sin(p.facingYaw)+dz*Math.cos(p.facingYaw))/d>0.3;});
+./legacy/valoria_survivor.html:8402:          const wp=BP.BLUEPRINT_CATALOG.weapons[m.userData.loadout.weapon]||{},dur=(wp.cycle||1)*1.25;
+./legacy/valoria_survivor.html:8419:        function apply(text){ const d=JSON.parse(text),c=compile(d),g=window.valoriaGame,p=g.player; p.studioParts={}; remove(); data=d;BP=c.bp;build=c.fn; base=snapshot(p); try{localS ... [DIPOTONG, total 340 karakter]
+./legacy/valoria_survivor.html:8420:        function reset(){ remove(); data=null; const g=window.valoriaGame,p=g&&g.player;if(p){p.studioParts={};if(g._saveProgress)g._saveProgress();} try{localStorage.removeItem(KEY);} ... [DIPOTONG, total 243 karakter]
+./legacy/valoria_survivor.html:8440:            '#vitals{zoom:.68}#minimap-wrap{zoom:.6}#money-hud{zoom:.7}#compass-wrap{zoom:.6;opacity:.75}#weapon-bar{zoom:.62}'+
+./legacy/valoria_survivor.html:8456:            const sv=JSON.parse(localStorage.getItem(KEY));
+./legacy/valoria_survivor.html:8459:              const d=DEFAULT_STUDIO_CHARACTER,c=compile(d);
+./legacy/valoria_survivor.html:8461:              base={armor:{helm:'none',chest:'none',legs:'none',boots:'none',cape:'none'},studioParts:{},weapon:'wooden_sword',shield:0};
+./legacy/valoria_survivor.html:8462:              try{localStorage.setItem(KEY,JSON.stringify({d,base}));}catch(saveErr){}
+./legacy/valoria_survivor.html:8479:          window.CharImport={apply,reset,state:()=>cur,getDefense,getLoadout,getCatalog,setPart};
+./legacy/valoria_survivor.html:8485:            try{map.checked=localStorage.getItem('valoria_map_hp')!=='0';}catch(e){map.checked=true;}
+./legacy/valoria_survivor.html:8487:            map.onchange=()=>{try{localStorage.setItem('valoria_map_hp',map.checked?'1':'0');}catch(e){}setMap();};
+./legacy/valoria_survivor.html:8503:      window.addEventListener('DOMContentLoaded', () => setTimeout(CharImport.init, 0));
+./legacy/valoria_survivor.html:8514:        const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({bag,plots:plots.map(o=>o.d)}));}catch(e){}};
+./legacy/valoria_survivor.html:8695:          try{const sv=JSON.parse(localStorage.getItem(KEY));if(sv){bag=sv.bag||{};(sv.plots||[]).forEach(d=>{if(plots.some(p=>Math.abs(p.d.x-d.x)<PW-0.01&&Math.abs(p.d.z-d.z)<PD-0.01) ... [DIPOTONG, total 441 karakter]
+./legacy/valoria_survivor.html:8731:  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({lib,placed:placed.map(o=>o.d)}));}catch(e){}};
+./legacy/valoria_survivor.html:8753:    try{const d=JSON.parse(localStorage.getItem(KEY));if(d){lib=d.lib||[];(d.placed||[]).forEach(x=>placed.push(spawn(x)));}}catch(e){console.warn(e);}
+./legacy/valoria_survivor.html:8807:        LowPolyFactory.loadIcyWeapons('./free_low-poly_icy_weapons_pack.glb')
+./legacy/valoria_survivor.html:8813:            game.player.equipWeapon(game.player.equippedWeaponId, true);
+./legacy/Valoria_Creature_Studio.html:871:<script id="charpkg" type="application/json">{"valoria":1,"core":"\nconst BP=(()=>{\n    const BLUEPRINT_CATALOG = {\n      skinTones: [\n        { id: 'warm', label: 'Natural',  ... [DIPOTONG, total 228030 karakter]
+./legacy/Valoria_Creature_Studio.html:2455:    const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null');
+./legacy/Valoria_Creature_Studio.html:2476:try { const raw = localStorage.getItem(KEY); S = raw ? normalize(JSON.parse(raw)) : migrateOld(freshState()); }
+./legacy/Valoria_Creature_Studio.html:2487:    try { localStorage.setItem(KEY, JSON.stringify(S)); $('#save-state').textContent = '● Tersimpan'; }
+./legacy/Valoria_Creature_Studio.html:2503:addEventListener('beforeunload', () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } });
+./legacy/Valoria_Creature_Studio.html:2742:const JOINTS = ['torso', 'head', 'armR', 'armL', 'forearmR', 'forearmL', 'legR', 'legL', 'shinR', 'shinL', 'weaponPivot'];
+./legacy/Valoria_Creature_Studio.html:2756:  const saved = localStorage.getItem(CHAR_KEY);
+./legacy/Valoria_Creature_Studio.html:2757:  loadRider(JSON.parse(saved || $('#charpkg').textContent));
+./legacy/Valoria_Creature_Studio.html:2760:  try { loadRider(JSON.parse($('#charpkg').textContent)); } catch (e2) { riderError = e2.message; }
+./legacy/Valoria_Creature_Studio.html:3049:const rebuildWithCheck = () => { rebuild(); return buildErrors.join(' | '); };
+./legacy/Valoria_Creature_Studio.html:3073:  return rebuildWithCheck();
+./legacy/Valoria_Creature_Studio.html:3126:    const ed = liveCode(c.parts[codePart] || '', v => { const e = syntax(['THREE', 'node', 'model', 'ctx'], v); if (e) return e; if (v.trim()) c.parts[codePart] = v; else delete ... [DIPOTONG, total 270 karakter]
+./legacy/Valoria_Creature_Studio.html:3131:    const ed = liveCode(c.model, v => { const e = syntax(['THREE', 'model', 'ctx'], v); if (e) return e; c.model = v; return rebuildWithCheck(); }, 420);
+./legacy/Valoria_Creature_Studio.html:3174:  const ed = liveCode(c.aura, v => { const e = syntax(['THREE', 'model', 'ctx'], v); if (e) return e; c.aura = v; return rebuildWithCheck(); });
+./legacy/Valoria_Creature_Studio.html:3192:    el('div', { className: 'wrap' }, btn('Muat karakter (.json)', () => $('#f-char').click(), 'primary'), btn('Pakai bawaan', () => { localStorage.removeItem(CHAR_KEY); loadRide ... [DIPOTONG, total 288 karakter]
+./legacy/Valoria_Creature_Studio.html:3226:    try { localStorage.setItem(CHAR_KEY, JSON.stringify(pkg)); } catch (x) { toast('Terlalu besar untuk disimpan, muat ulang lagi nanti'); }
+./legacy/Valoria_Creature_Studio.html:3273:  try { localStorage.setItem(PKEY, JSON.stringify(hidden)); } catch (e) { }
+./legacy/Valoria_Creature_Studio.html:3279:try { setPanels(JSON.parse(localStorage.getItem(PKEY)) || []); } catch (e) { setPanels([]); }
+./legacy/valoria_character_studio.html:1103:          <span id="hud-active-label" class="text-[11px] font-semibold text-slate-100">weapon › unarmed</span>
+./legacy/valoria_character_studio.html:1239:          <div id="insp-title" class="text-[11px] font-bold text-sky-300 truncate">weapon › unarmed</div>
+./legacy/valoria_character_studio.html:1240:          <div id="insp-subtitle" class="text-[9px] text-slate-400 truncate">Part aktif: weapon • Mode: absolute</div>
+./legacy/valoria_character_studio.html:1283:    type="application/json">{"valoria":1,"core":"\nconst BP=(()=>{\n    const BLUEPRINT_CATALOG = {\n      skinTones: [\n        { id: 'warm', label: 'Natural', hex: 0xe0b18c } ... [DIPOTONG, total 137344 karakter]
+./legacy/valoria_character_studio.html:1444:      weapon: 'weapons', shield: 'shields', head: 'head', torso: 'torso',
+./legacy/valoria_character_studio.html:1452:      weapon: 'Senjata', shield: 'Perisai', head: 'Helm', torso: 'Torso',
+./legacy/valoria_character_studio.html:1457:      weapon: 'weapon', shield: 'shield', head: 'head', hairStyle: 'head', bangs: 'head', beard: 'head', face: 'head',
+./legacy/valoria_character_studio.html:1461:      weapon: 'weapon', shield: 'shield', head: 'head', torso: 'torso', cape: 'cape',
+./legacy/valoria_character_studio.html:1466:      { id: 'weapon', label: 'Weapon (Kanan)', icon: '⚔️' },
+./legacy/valoria_character_studio.html:1629:        weapon: 'weapons', shield: 'shields', head: 'head', torso: 'torso',
+./legacy/valoria_character_studio.html:1640:        if (!p.weaponMesh && p.forearmR) {
+./legacy/valoria_character_studio.html:1641:          p.weaponPivot = p.weaponPivot || pivot(p.forearmR, 0, -0.265, 0.015, 1.32, 0);
+./legacy/valoria_character_studio.html:1642:          p.weaponMesh = new THREE.Group(); p.weaponPivot.add(p.weaponMesh);
+./legacy/valoria_character_studio.html:1686:          weapon: p.weaponMesh, shield: p.shieldPivot, cape: p.capePivot,
+./legacy/valoria_character_studio.html:1713:        } else if (s === 'weapon') {
+./legacy/valoria_character_studio.html:1714:          pushFrom(p.weaponMesh, null);
+./legacy/valoria_character_studio.html:1731:          if (p.weaponPivot) stop.add(p.weaponPivot);
+./legacy/valoria_character_studio.html:2132:              weapon: ['weaponMesh'], shield: ['shieldPivot'], cape: ['capePivot'], torso: ['torso'],
+./legacy/valoria_character_studio.html:2194:          // Enchant +1..+15 untuk aset apa pun. level diabaikan utk senjata (pakai weaponUpgrade)
+./legacy/valoria_character_studio.html:2197:            const lvl = slot === 'weapon' ? (this.lo && this.lo.weaponUpgrade) || 0 : level || 0;
+./legacy/valoria_character_studio.html:2200:            if (slot === 'weapon') { g.userData.aura = Object.assign(a, { level: lvl }); return; }
+./legacy/valoria_character_studio.html:2241:      const BARE = { head: 'none', torso: 'bare', shoulders: 'none', arms: 'wraps', cape: 'none', legs: 'shorts', boots: 'bare_wraps', weapon: 'unarmed', shield: 'none', hairSt ... [DIPOTONG, total 280 karakter]
+./legacy/valoria_character_studio.html:2378:        const a = g.userData.aura || X.aura[lo.weaponUpgrade || 0], w = g.userData.parts.weaponMesh;
+./legacy/valoria_character_studio.html:2589:          weapon: ['weaponMesh'], shield: ['shieldPivot'], cape: ['capePivot'], torso: ['torso'],
+./legacy/valoria_character_studio.html:2601:            weapon: ['partikel', 'cincin'], shield: ['cincin', 'bola'], head: ['halo'], torso: ['sayap', 'partikel'],
+./legacy/valoria_character_studio.html:2611:          weapon: [
+./legacy/valoria_character_studio.html:2615:            'ctx.addPart(P.weaponMesh, new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), kayu, 0, 0, 0);',
+./legacy/valoria_character_studio.html:2616:            'ctx.addPart(P.weaponMesh, new THREE.BoxGeometry(0.17, 0.028, 0.045), kayu, 0, 0.09, 0);',
+./legacy/valoria_character_studio.html:2617:            'ctx.addPart(P.weaponMesh, new THREE.BoxGeometry(0.06, 0.62, 0.016), besi, 0, 0.41, 0);'
+./legacy/valoria_character_studio.html:2654:        const w = C.weapons[m.userData.loadout.weapon] || {}, c = clipOf(a), D = c ? c.dur : (w.cycle || 1) * 1.25;
+./legacy/valoria_character_studio.html:2656:        // Bila senjata punya weaponFX sendiri, ia yang memegang VFX/SFX serangan (hindari dobel)
+./legacy/valoria_character_studio.html:2657:        const own = a === 'attack' && !!m.userData.weaponFX;
+./legacy/valoria_character_studio.html:2802:        const BONES = ['torso', 'head', 'armR', 'armL', 'forearmR', 'forearmL', 'legR', 'legL', 'shinR', 'shinL', 'capePivot', 'capeLowerPivot', 'weaponPivot'];
+./legacy/valoria_character_studio.html:3006:    let part = 'weapon';
+./legacy/valoria_character_studio.html:3007:    let activeSlot = 'weapon';
+./legacy/valoria_character_studio.html:3262:        const wp = bp.BLUEPRINT_CATALOG.weapons[d.loadout.weapon] || {};
+./legacy/valoria_character_studio.html:3601:        m.rotation.y = slot === 'cape' ? 2.75 : (slot === 'weapon' ? 0.65 : 0.45);
+./legacy/valoria_character_studio.html:5305:        const slot = activeSlot, isWeapon = slot === 'weapon';
+./legacy/valoria_character_studio.html:5311:          const lvl = isWeapon ? d.loadout.weaponUpgrade || 0 : st.level || 0;
+./legacy/valoria_character_studio.html:5325:              if (isWeapon) { d.loadout.weaponUpgrade = v; rebuildSoon(); }
+./legacy/valoria_character_studio.html:5331:                if (isWeapon) d.loadout.weaponUpgrade = show; else level = show;
+./legacy/valoria_character_studio.html:5577:        [P.weaponMesh, 'weapon'], [P.shieldPivot, 'shield'], [P.capePivot, 'cape'], [P.head, 'head'],
+./legacy/valoria_character_studio.html:5752:        localStorage.setItem(STORE_KEY, JSON.stringify({ sig: pkgSig(), data: d }));
+./legacy/valoria_character_studio.html:5945:          localStorage.removeItem(STORE_KEY);
+./legacy/valoria_character_studio.html:6088:        const wpDef = bp.BLUEPRINT_CATALOG.weapons[d.loadout.weapon] || {};
+./legacy/valoria_character_studio.html:6093:        if (bp.updateTrail && p && p.weaponMesh) {
+./legacy/valoria_character_studio.html:6126:          const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+./legacy/valoria_map_studio.html:681:              <option value="bridge_wood">Jembatan Kayu</option>
+./legacy/valoria_map_studio.html:989:                  <button data-cpre="bridge" class="col-pre-btn py-1 rounded bg-studio-bg hover:bg-emerald-500/25 border border-studio-border text-[9px] text-emerald-200">Preset Jemba ... [DIPOTONG, total 232 karakter]
+./legacy/valoria_map_studio.html:1702:      function rebuildSurfaces3D() { /* placeholder bridge */ }
+./legacy/valoria_map_studio.html:1777:      { id: 'tunnel_arch', name: 'Terowongan Batu', cat: 'village', col: '#5a5e63', colType: 'aabb', colMode: 'walkable_deck', hw: 6.5, hd: 3.4, h: 0.35, colOY: 0, colStep: 0.6, colR ... [DIPOTONG, total 262 karakter]
+./legacy/valoria_map_studio.html:1792:      { id: 'bridge_wood', name: 'Jembatan Kayu', cat: 'village', col: '#7a5230', colType: 'aabb', colMode: 'walkable_deck', hw: 6.2, hd: 2.2, h: 0.38, colOY: 0.71, colStep: 0.9, col ... [DIPOTONG, total 264 karakter]
+./legacy/valoria_map_studio.html:2065:      bridge_wood: function (THREE, ctx, c1) {
+./legacy/valoria_map_studio.html:3335:      addEntity('bridge_wood', [24, -0.62, 0], { name: 'Jembatan Sungai Timur' });
+./legacy/valoria_map_studio.html:3436:          if (Math.hypot(e.pos[0] - pt.x, e.pos[2] - pt.z) < r + 4 && e.assetId !== 'bridge_wood' && e.assetId !== 'tunnel_arch') {
+./legacy/valoria_map_studio.html:4531:          localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg }));
+./legacy/valoria_map_studio.html:4805:      try { localStorage.setItem(CUSTOM_CODE_KEY, JSON.stringify({ assets: customCodeAssets, overrides: assetCodeOverrides, anim: assetAnimCfg })); return true; }
+./legacy/valoria_map_studio.html:5455:      else if (c && k === 's') { e.preventDefault(); localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeProject())); showToast('Tersimpan di browser!', 'ok'); }
+./legacy/valoria_map_studio.html:5523:        try { const saved = parseFloat(localStorage.getItem(key)); if (saved) apply(saved); } catch (e) {}
+./legacy/valoria_map_studio.html:5535:          if (drag.last !== null) { try { localStorage.setItem(key, drag.last); } catch (e) {} }
+./legacy/valoria_map_studio.html:5538:        h.ondblclick = () => { root.removeProperty(cssVar); try { localStorage.removeItem(key); } catch (e) {} };
+./legacy/valoria_map_studio.html:5563:        else if (a === 'save-local') { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeProject())); showToast('Proyek tersimpan di browser!', 'ok'); }
+./legacy/valoria_map_studio.html:5754:        else if (p === 'bridge') { en.colMode = 'walkable_deck'; en.colType = 'aabb'; en.colH = 0.38; en.colOY = 0.71; en.colStep = 0.9; en.colRamp = true; en.colRail = true; state.c ... [DIPOTONG, total 241 karakter]
+./legacy/valoria_map_studio.html:5834:      $('#btn-snap-all-ground').onclick = () => { state.entities.forEach((e) => { if (!e.locked && e.assetId !== 'bridge_wood' && e.assetId !== 'tunnel_arch' && e.assetId !== 'waterf ... [DIPOTONG, total 488 karakter]
+./legacy/valoria_map_studio.html:5969:        const s = localStorage.getItem(CUSTOM_CODE_KEY);
+./legacy/valoria_map_studio.html:5974:      try { state.lockRotY = localStorage.getItem('valoria_lock_rot_y') === '1'; } catch (e) {}
+./legacy/valoria_map_studio.html:5977:        try { localStorage.setItem('valoria_lock_rot_y', state.lockRotY ? '1' : '0'); } catch (e) {}

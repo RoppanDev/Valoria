@@ -41,7 +41,7 @@
           const label = !sel ? '' : sel.type === 'armor' ? 'Pasang' : sel.type === 'weapon' && sel.on ? 'Dipakai' : 'Pakai';
           const detail = sel ? `<h4>${sel.name}</h4><p>${sel.desc}</p><button class="shop-btn" data-act="use" ${sel.on ? 'disabled' : ''}>${label}</button>` : '<p class="inv-empty">Pilih item</p>';
           const slots = CONFIG.armorSlots.map((s) => `<button class="inv-slot" data-act="cycle" data-v="${s.id}"><span>${s.icon} ${s.label}</span><em>${CONFIG.armorPartNames[s.id][p.armor[s.id]]}</em></button>`).join('');
-          const quick = CONFIG.weapons.map((w) => `<button class="inv-q${p.equippedWeaponId === w.id ? ' eq' : ''}${p.ownedWeapons.has(w.id) ? '' : ' lock'}" data-act="qs" data-v="${w.slot}">${w.slot}</button>`).join('');
+          const quick = UI.hotbar(p).map((id, i) => { const url = id ? this._ikonSenjata(id) : ''; return `<button class="inv-q${id && p.equippedWeaponId === id ? ' eq' : ''}" data-act="qs" data-v="${i + 1}"${id ? ' draggable="true"' : ''} style="height:52px">${url ? `<img class="tas-3d" src="${url}" alt="">` : i + 1}</button>`; }).join('');
           const pc = (v) => Math.round(clamp(v === undefined ? 100 : v, 0, 100)) + '%';
           const slot = (act, v, ico, lab, val, sw) => `<button class="inv-ps" data-act="${act}" data-v="${v}"><i>${ico}</i>${lab}<b>${val}</b><s style="background:${sw || 'transparent'}"></s></button>`;
           const studioLoad = window.CharImport && window.CharImport.getLoadout ? window.CharImport.getLoadout(p) : {};

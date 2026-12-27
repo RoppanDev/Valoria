@@ -18,7 +18,9 @@
 
       const mainMode = ent.colMode || (def && def.colMode) || 'solid_walkable';
       const mainType = ent.colType || (def && def.colType) || (mainMode === 'none' ? 'none' : 'aabb');
-      if (mainMode !== 'none' && mainType !== 'none') {
+      // Aset berkode custom yang mendaftarkan lantainya sendiri tidak memakai kotak utama preset
+      const lantaiKode = !!(ent.customCode || assetCodeOverrides[ent.assetId]) && (ent.subColliders || []).some((c) => c.mode === 'walkable_deck');
+      if (!lantaiKode && mainMode !== 'none' && mainType !== 'none') {
         const ox = ent.colOX || 0, oy = ent.colOY || 0, oz = ent.colOZ || 0;
         const p = toWorld(ox, oz);
         out.push({
@@ -28,7 +30,11 @@
           hd: ((ent.colHD !== undefined ? ent.colHD : (def && def.hd) || 1) * sz),
           minY: ent.pos[1] + oy * sy,
           maxY: ent.pos[1] + oy * sy + Math.max(0.05, (ent.colH !== undefined ? ent.colH : (def && def.h) || 1.5) * sy),
-          step: ent.colStep ?? 0.35, ramp: !!ent.colRamp, rail: !!ent.colRail
+          sx, sy, sz,
+          step: ent.colStep !== undefined ? ent.colStep : (mainMode === 'walkable_deck' ? 0.5 : 0.45),
+          ramp: !!ent.colRamp && !!ent.colRampMesh && Number(ent.colRampLen) > 0,
+          rampMesh: !!ent.colRampMesh, rampLen: ent.colRampLen || 0, rampAxis: ent.colRampAxis || 'x',
+          arch: ent.colArch ? ent.colArch * sy : 0, rail: !!ent.colRail
         });
       }
       // Sub-colliders (dinding kiri/kanan pintu tembus, jendela, dinding gua, dll!)
@@ -36,12 +42,19 @@
         if (!sc.mode || sc.mode === 'none') return;
         const ox = sc.ox || 0, oy = sc.oy || 0, oz = sc.oz || 0;
         const p = toWorld(ox, oz);
+        const subRy = ry - (sc.ry || 0);
+        const sCos = Math.abs(Math.cos(sc.ry || 0)), sSin = Math.abs(Math.sin(sc.ry || 0));
+        const scSX = sx * sCos + sz * sSin, scSZ = sx * sSin + sz * sCos;
         out.push({
           id: ent.id, name: sc.label || `${ent.name} #${idx + 1}`, mode: sc.mode, type: sc.type || 'aabb',
-          isSub: true, subIdx: idx, x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry,
-          hw: (sc.hw || 0.5) * sx, hd: (sc.hd || 0.5) * sz,
+          isSub: true, subIdx: idx, x: p.x, z: p.z, ox: ox * sx, oz: oz * sz, ry: subRy,
+          hw: (sc.hw || 0.5) * scSX, hd: (sc.hd || 0.5) * scSZ,
           minY: ent.pos[1] + oy * sy, maxY: ent.pos[1] + oy * sy + Math.max(0.05, (sc.h || 2) * sy),
-          step: sc.step ?? 0, ramp: !!sc.ramp, rail: !!sc.rail, when: sc.when, ry: ry - (sc.ry || 0)
+          sx: scSX, sy, sz: scSZ,
+          step: sc.step !== undefined ? sc.step : (sc.mode === 'walkable_deck' ? 0.5 : sc.mode === 'solid_walkable' ? 0.45 : 0),
+          ramp: !!sc.ramp && !!sc.rampMesh && Number(sc.rampLen) > 0,
+          rampMesh: !!sc.rampMesh, rampLen: sc.rampLen || 0, rampAxis: sc.rampAxis || 'x',
+          arch: sc.arch ? sc.arch * sy : 0, rail: !!sc.rail, when: sc.when
         });
       });
       return out;
@@ -103,44 +116,99 @@
     }
 
     function walkCollide(cols, x, z, feetY, headY, playerRad, supportY, surfaceName, terrainAt) {
-        for (const c of cols) {
-          if (c.when === 'closed' && c.st && c.st.open) continue;
-          // auto step-up: undakan rendah dinaiki tanpa lompat
-          const step = c.mode === 'walkable_deck' ? Math.max(c.step || 0, 0.6) : c.mode === 'solid_walkable' ? Math.max(c.step || 0, 0.55) : 0;
-          // dinding hanya memblokir bila tingginya mengenai badan pemain
-          const hitsBody = feetY < c.maxY - 0.05 && headY > c.minY + 0.02;
-          const dx = x - c.x, dz = z - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry);
-          let lx = dx * co - dz * si, lz = dx * si + dz * co;
-          if (c.type === 'circle') {
-            const dist = Math.hypot(lx, lz);
-            if (c.mode !== 'solid_wall' && dist <= c.hw + playerRad * 0.6 && feetY + step >= c.maxY - 0.08) {
-              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
-            } else if ((c.mode === 'solid_wall' ? hitsBody : (feetY < c.maxY - step && headY > c.minY)) && dist < c.hw + playerRad) {
-              const p = (c.hw + playerRad) / (dist || 0.001); lx *= p; lz *= p;
-              const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
-            }
-          } else {
-            const insideXZ = Math.abs(lx) <= c.hw + playerRad * 0.45 && Math.abs(lz) <= c.hd + playerRad * 0.45;
-            const insideRamp = c.ramp && Math.abs(lz) <= c.hd + 0.25 && Math.abs(lx) > c.hw + playerRad * 0.45 && Math.abs(lx) <= c.hw + 2.35;
-            if (c.mode !== 'solid_wall' && insideXZ && feetY + step >= c.maxY - 0.08) {
-              if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
-              if (c.rail) {
-                const lim = Math.max(0.2, c.hd - playerRad - 0.12);
-                if (Math.abs(lz) > lim && feetY < c.maxY + 0.85) { lz = Math.sign(lz) * lim; const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw); }
-              }
-            } else if (c.mode !== 'solid_wall' && insideRamp) {
-              const t = 1 - (Math.abs(lx) - (c.hw + playerRad * 0.45)) / (2.35 - playerRad * 0.45);
-              const ry = terrainAt(x, z) + (c.maxY - terrainAt(x, z)) * Math.max(0, Math.min(1, t));
-              if (ry > supportY) { supportY = ry; surfaceName = c.name + ' (Tanjakan)'; }
-            } else if (c.mode === 'solid_wall' ? hitsBody : (c.mode !== 'walkable_deck' && feetY < c.maxY - step && headY > c.minY)) {
-              const ox = (c.hw + playerRad) - Math.abs(lx), oz = (c.hd + playerRad) - Math.abs(lz);
-              if (ox > 0 && oz > 0) {
-                if (ox < oz) lx = Math.sign(lx || 1) * (c.hw + playerRad); else lz = Math.sign(lz || 1) * (c.hd + playerRad);
-                const cw = Math.cos(c.ry), sw = Math.sin(c.ry); x = c.x + (lx * cw - lz * sw); z = c.z + (lx * sw + lz * cw);
-              }
+      const list = cols.filter((c) => !(c.when === 'closed' && c.st && c.st.open));
+      const toLocal = (c, wx, wz) => {
+        const dx = wx - c.x, dz = wz - c.z, co = Math.cos(-c.ry), si = Math.sin(-c.ry);
+        return { lx: dx * co - dz * si, lz: dx * si + dz * co };
+      };
+      const toWorld = (c, lx, lz) => {
+        const cw = Math.cos(c.ry), sw = Math.sin(c.ry);
+        return { x: c.x + (lx * cw - lz * sw), z: c.z + (lx * sw + lz * cw) };
+      };
+      const getStep = (c) => {
+        if (c.step !== undefined && c.step !== null && Number.isFinite(c.step)) return Math.max(0, c.step);
+        return c.mode === 'walkable_deck' ? 0.5 : c.mode === 'solid_walkable' ? 0.45 : 0;
+      };
+      const deckTopAt = (c, lx, lz) => {
+        if (!c.arch) return c.maxY;
+        const along = c.rampAxis === 'z' ? (c.hd ? lz / c.hd : 0) : (c.hw ? lx / c.hw : 0);
+        const u = Math.max(-1, Math.min(1, along));
+        return c.maxY + c.arch * (1 - u * u);
+      };
+
+      // PASS 1: Cari pijakan tertinggi dari walkable_deck, solid_walkable, & ramp (tanpa ketarik dari bawah jembatan)
+      const rails = [];
+      for (const c of list) {
+        if (c.mode === 'solid_wall') continue;
+        const step = getStep(c);
+        const { lx, lz } = toLocal(c, x, z);
+        if (c.type === 'circle') {
+          const dist = Math.hypot(lx, lz);
+          if (dist <= c.hw + playerRad * 0.25 && feetY + step >= c.maxY - 0.08) {
+            if (c.maxY > supportY) { supportY = c.maxY; surfaceName = c.name; }
+          }
+        } else {
+          const isZ = c.rampAxis === 'z';
+          const a = isZ ? lz : lx, b = isZ ? lx : lz;
+          const ha = isZ ? c.hd : c.hw, hb = isZ ? c.hw : c.hd;
+          const pad = playerRad * 0.25;
+          const insideXZ = Math.abs(a) <= ha + pad && Math.abs(b) <= hb + pad;
+          const rLen = (c.rampLen && c.rampLen > 0) ? c.rampLen : 2.35 * ((isZ ? c.sz : c.sx) || 1);
+          const insideRamp = c.ramp === true && c.rampMesh === true && c.rampLen > 0 &&
+            Math.abs(b) <= hb + 0.15 && Math.abs(a) > ha + pad && Math.abs(a) <= ha + rLen;
+          const topY = deckTopAt(c, lx, lz);
+          if (insideXZ && feetY + step >= topY - 0.08) {
+            if (topY > supportY) { supportY = topY; surfaceName = c.name; }
+            if (c.rail) rails.push({ c, isZ, hb, topY });
+          } else if (insideRamp) {
+            const t = 1 - (Math.abs(a) - (ha + pad)) / Math.max(0.1, rLen - pad);
+            const baseY = terrainAt(x, z);
+            const ry = baseY + (c.maxY - baseY) * Math.max(0, Math.min(1, t));
+            if (feetY + step >= ry - 0.18 && ry > supportY) {
+              supportY = ry; surfaceName = c.name + ' (Tanjakan)';
+              if (c.rail) rails.push({ c, isZ, hb, topY: ry });
             }
           }
         }
+      }
+
+      // PASS 2: Blokir solid_wall & sisi solid_walkable dengan tinggi efektif sesudah naik undakan kecil
+      const effFeetY = supportY > feetY ? Math.min(supportY, feetY + 0.55) : feetY;
+      for (const c of list) {
+        if (c.mode === 'walkable_deck') continue;
+        const step = getStep(c);
+        const hitsBody = c.mode === 'solid_wall'
+          ? (effFeetY < c.maxY - 0.05 && headY > c.minY + 0.02)
+          : (effFeetY < c.maxY - step && headY > c.minY);
+        if (!hitsBody) continue;
+        const { lx, lz } = toLocal(c, x, z);
+        if (c.type === 'circle') {
+          const dist = Math.hypot(lx, lz);
+          if (dist < c.hw + playerRad) {
+            const p = (c.hw + playerRad) / (dist || 0.001);
+            const w = toWorld(c, lx * p, lz * p); x = w.x; z = w.z;
+          }
+        } else {
+          const ox = (c.hw + playerRad) - Math.abs(lx), oz = (c.hd + playerRad) - Math.abs(lz);
+          if (ox > 0 && oz > 0) {
+            let nlx = lx, nlz = lz;
+            if (ox < oz) nlx = Math.sign(lx || 1) * (c.hw + playerRad); else nlz = Math.sign(lz || 1) * (c.hd + playerRad);
+            const w = toWorld(c, nlx, nlz); x = w.x; z = w.z;
+          }
+        }
+      }
+
+      // PASS 3: Pagar pengaman (c.rail) untuk deck maupun tanjakan
+      for (const r of rails) {
+        if (effFeetY < r.topY - 0.25 || effFeetY > r.topY + 0.9) continue;
+        const { lx, lz } = toLocal(r.c, x, z);
+        const lim = Math.max(0.2, r.hb - playerRad - 0.12);
+        if (r.isZ) {
+          if (Math.abs(lx) > lim) { const w = toWorld(r.c, Math.sign(lx) * lim, lz); x = w.x; z = w.z; }
+        } else {
+          if (Math.abs(lz) > lim) { const w = toWorld(r.c, lx, Math.sign(lz) * lim); x = w.x; z = w.z; }
+        }
+      }
       return { x, z, supportY, surfaceName };
     }
 

@@ -1,0 +1,1256 @@
+===== FILE: apps/game/parts/018b_game_input.txt =====
+        _bindEvents() {
+          window.addEventListener('resize', () => this.world.resize());
+          document.getElementById('btn-start').addEventListener('click', () => this.startGame());
+          document.getElementById('btn-close-shop').addEventListener('click', () => this.closeShop());
+          document.getElementById('btn-close-shop-top').addEventListener('click', () => this.closeShop());
+          document.getElementById('btn-help').addEventListener('click', () => this.openHelp());
+          document.getElementById('btn-inventory').addEventListener('click', () => { if (this.state === 'playing') this.openInventory(); });
+          document.getElementById('inventory-screen').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-act]'); if (!b) return;
+            const a = b.dataset.act, v = b.dataset.v, p = this.player;
+            if (a === 'close') { this.closeInventory(); return; }
+            if (a === 'tab') this.invFilter = v;
+            else if (a === 'sel') this.invSel = v;
+            else if (a === 'use') {
+              const it = this._invItems().find((i) => i.id === this.invSel); if (!it) return;
+              if (it.type === 'weapon') p.equipWeapon(it.id); else if (it.type === 'armor') p.equipArmor(it.id); else this.useItem(it.id);
+            } else if (a === 'cycle') { this.wdOpen = true; this.wdTab = v; }
+            else if (a === 'wd') this.wdOpen = !this.wdOpen;
+            else if (a === 'wdtab') this.wdTab = v;
+            else if (a === 'wdset') { p.studioParts={}; p.equipArmor(v); }
+            else if (a === 'wdpiece') { if(window.CharImport&&window.CharImport.setPart)window.CharImport.setPart(p,b.dataset.s,v); else p.equipArmorPiece(b.dataset.s,v); }
+            else if (a === 'cyclew') { const ow = CONFIG.weapons.filter((w) => p.ownedWeapons.has(w.id)); p.equipWeapon(ow[(ow.findIndex((w) => w.id === p.equippedWeaponId) + 1) % ow.length].id); }
+            else if (a === 'qs') this._selectWeaponSlot(Number(v));
+            this._renderInventory(); this._saveProgress();
+          });
+          document.getElementById('btn-close-help').addEventListener('click', () => this.closeHelp());
+          document.getElementById('btn-respawn').addEventListener('click', () => this.respawnPlayer());
+          document.getElementById('btn-f3').addEventListener('click', () => this.toggleDebug());
+
+          const audioBtn = document.getElementById('btn-audio');
+          audioBtn.addEventListener('click', () => {
+            SoundEngine.unlock(); SoundEngine.muted = !SoundEngine.muted;
+            audioBtn.textContent = SoundEngine.muted ? 'MUTE' : 'AUDIO';
+            UI.showToast(SoundEngine.muted ? 'Audio disenyapkan' : 'Audio diaktifkan');
+          });
+
+
+          // Settings menu: replaces the visible utility buttons; keyboard shortcuts remain active.
+          const settingsOverlay = document.getElementById('settings-overlay');
+          const openSettings = () => {
+            if (document.pointerLockElement === this.canvas) document.exitPointerLock();
+            if (this.state === 'playing') this.state = 'settings';
+            settingsOverlay.classList.add('open');
+          };
+          const closeSettings = () => {
+            settingsOverlay.classList.remove('open');
+            if (this.state === 'settings') this.state = 'playing';
+            document.body.classList.remove('ui-layout-edit');
+            const lm = document.getElementById('setting-layout-mode'); if (lm) lm.checked = false;
+          };
+          this.openSettings = openSettings;
+          let wasLocked = false;
+          document.addEventListener('pointerlockchange', () => {
+            const now = document.pointerLockElement === this.canvas;
+            if (wasLocked && !now && this.state === 'playing') openSettings();
+            wasLocked = now;
+          });
+          window.addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat && this.state === 'playing' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) openSettings(); });
+          if (!MOBILE) { const st = document.createElement('style'); st.textContent = '#touch-controls,#ci-tas,#ci-set{display:none!important}'; document.head.appendChild(st); }
+          document.getElementById('settings-close').addEventListener('click', closeSettings);
+          document.getElementById('settings-resume').addEventListener('click', closeSettings);
+          document.querySelectorAll('.settings-tabs button').forEach((b) => b.addEventListener('click', () => {
+            document.querySelectorAll('.settings-tabs button').forEach(x => x.classList.toggle('selected', x === b));
+            document.querySelectorAll('.settings-panel').forEach(x => x.hidden = x.dataset.panel !== b.dataset.tab);
+          }));
+          document.getElementById('setting-audio-toggle').addEventListener('change', e => {
+            SoundEngine.unlock(); SoundEngine.muted = !e.target.checked;
+          });
+          document.getElementById('setting-volume').addEventListener('input', e => {
+            SoundEngine.masterVolume = Number(e.target.value) / 100;
+          });
+          document.getElementById('setting-quality').addEventListener('change', e => {
+            const ratio = e.target.value === 'low' ? 0.8 : e.target.value === 'high' ? Math.min(window.devicePixelRatio || 1, 2) : Math.min(window.devicePixelRatio || 1, 1.35);
+            if (this.renderer) this.renderer.setPixelRatio(ratio);
+            if (this.renderer && this.camera) { this.renderer.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false); this.camera.aspect = this.canvas.clientWidth / Math.max(1,this.canvas.clientHeight); this.camera.updateProjectionMatrix(); }
+          });
+          document.getElementById('setting-shadows').addEventListener('change', e => { if (this.renderer) this.renderer.shadowMap.enabled = e.target.checked; });
+          document.getElementById('setting-effects').addEventListener('change', e => { document.body.classList.toggle('reduced-effects', !e.target.checked); });
+          document.getElementById('setting-sensitivity').addEventListener('input', e => { this.cameraSensitivity = Number(e.target.value) / 100; });
+          document.getElementById('setting-invert').addEventListener('change', e => { this.invertCameraY = e.target.checked; });
+          document.getElementById('settings-reset').addEventListener('click', () => {
+            document.getElementById('setting-volume').value = 70; SoundEngine.masterVolume = .7;
+            document.getElementById('setting-audio-toggle').checked = true; SoundEngine.muted = false;
+            document.getElementById('setting-quality').value = 'medium';
+            document.getElementById('setting-shadows').checked = true; if (this.renderer) this.renderer.shadowMap.enabled = true;
+            document.getElementById('setting-effects').checked = true; document.body.classList.remove('reduced-effects');
+            document.getElementById('setting-sensitivity').value = 100; this.cameraSensitivity = 1;
+            document.getElementById('setting-invert').checked = false; this.invertCameraY = false;
+          });
+          const layoutNodes = ['minimap-wrap','vitals','compass-wrap','weapon-bar','money-hud'].map(id => document.getElementById(id)).filter(Boolean);
+          document.getElementById('setting-layout-mode').addEventListener('change', e => {
+            document.body.classList.toggle('ui-layout-edit', e.target.checked);
+            if (e.target.checked) UI.showToast('Geser elemen HUD untuk mengatur posisi');
+          });
+          layoutNodes.forEach(node => {
+            node.addEventListener('pointerdown', e => {
+              if (!document.body.classList.contains('ui-layout-edit') || e.target.closest('button')) return;
+              const rect = node.getBoundingClientRect(); node.setPointerCapture(e.pointerId);
+              node._dragOffset = {x:e.clientX-rect.left,y:e.clientY-rect.top};
+              node.style.position='fixed'; node.style.left=rect.left+'px'; node.style.top=rect.top+'px'; node.style.right='auto'; node.style.bottom='auto'; e.preventDefault();
+            });
+            node.addEventListener('pointermove', e => {
+              if (!node.hasPointerCapture(e.pointerId) || !node._dragOffset) return;
+              const x=Math.max(0,Math.min(innerWidth-node.offsetWidth,e.clientX-node._dragOffset.x));
+              const y=Math.max(0,Math.min(innerHeight-node.offsetHeight,e.clientY-node._dragOffset.y));
+              node.style.left=x+'px'; node.style.top=y+'px';
+            });
+            node.addEventListener('pointerup', e => { if(node.hasPointerCapture(e.pointerId)) node.releasePointerCapture(e.pointerId); node._dragOffset=null; });
+          });
+          document.getElementById('layout-reset').addEventListener('click', () => {
+            layoutNodes.forEach(n => { n.style.position='';n.style.left='';n.style.top='';n.style.right='';n.style.bottom=''; });
+          });
+          window.addEventListener('keydown', (e) => {
+            const code = e.code;
+            if (code === 'F3') { e.preventDefault(); this.toggleDebug(); return; }
+            if (code === 'Slash' || code === 'Question') { if (this.state === 'playing') { e.preventDefault(); this.openHelp(); return; } }
+            if ((code === 'KeyI' || code === 'Tab') && (this.state === 'playing' || this.state === 'inventory')) { e.preventDefault(); if (this.state === 'inventory') this.closeInventory(); else this.openInventory(); return; }
+            if (code === 'KeyC' && this.state === 'playing') { e.preventDefault(); this.openInventory(true); return; }
+            if (code === 'Escape') {
+              e.preventDefault();
+              if (this.state === 'settings') closeSettings();
+              else if (this.state === 'shop') this.closeShop();
+              else if (this.state === 'help') this.closeHelp();
+              else if (this.state === 'inventory') this.closeInventory();
+              else if (this.state === 'playing') openSettings();
+              return;
+            }
+            if (code === 'KeyE') {
+              if (this.state === 'shop') this.closeShop();
+              else if (this.state === 'playing') {
+                if (!this._toggleNearbyHouse() && this.activeShop) this.openShop();
+              }
+              return;
+            }
+            if (this.state !== 'playing') return;
+            if (code === 'Space') { e.preventDefault(); SoundEngine.unlock(); this.player.triggerJump(); }
+            if (code === 'KeyF') { SoundEngine.unlock(); this._performAttack(); }
+            if (code === 'KeyQ') { SoundEngine.unlock(); this.input.block = true; }
+            if (code === 'Digit1') this._selectWeaponSlot(1);
+            if (code === 'Digit2') this._selectWeaponSlot(2);
+            if (code === 'Digit3') this._selectWeaponSlot(3);
+            if (code === 'Digit4') this._selectWeaponSlot(4);
+            this.input.keys.add(code);
+          });
+
+          window.addEventListener('keyup', (e) => {
+            this.input.keys.delete(e.code);
+            if (e.code === 'KeyQ') this.input.block = false;
+          });
+
+          this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+          this.canvas.addEventListener('mousedown', (e) => {
+            if (this.state !== 'playing') return;
+            SoundEngine.unlock();
+            if (e.button === 2) { this.input.block = true; return; }
+            if (e.button !== 0) return;
+            if (document.pointerLockElement === this.canvas) { this._performAttack(); return; }
+            this.input.dragging = true; this.input.lastX = e.clientX; this.input.lastY = e.clientY; this.input.dragMoved = 0;
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (this.state !== 'playing') return;
+            const sens = 0.0046 * (this.cameraSensitivity || 1);
+            const invertY = this.invertCameraY ? -1 : 1;
+            if (document.pointerLockElement === this.canvas) {
+              this.player.camYaw -= e.movementX * sens;
+              this.player.camPitch = clamp(this.player.camPitch + e.movementY * sens * invertY, this.player.inWater ? -0.7 : 0.14, 1.05);
+            } else if (this.input.dragging) {
+              const dx = e.clientX - this.input.lastX, dy = e.clientY - this.input.lastY;
+              this.input.lastX = e.clientX; this.input.lastY = e.clientY;
+              this.input.dragMoved += Math.abs(dx) + Math.abs(dy);
+              this.player.camYaw -= dx * sens * 1.15;
+              this.player.camPitch = clamp(this.player.camPitch + dy * sens * invertY, this.player.inWater ? -0.7 : 0.14, 1.05);
+            }
+          });
+
+          window.addEventListener('mouseup', (e) => {
+            if (e.button === 2) { this.input.block = false; return; }
+            if (!this.input.dragging) return;
+            this.input.dragging = false;
+            if (this.state === 'playing' && this.input.dragMoved < 6) this._performAttack();
+          });
+
+          this.canvas.addEventListener('dblclick', () => {
+            if (this.state === 'playing' && this.canvas.requestPointerLock) {
+              try { this.canvas.requestPointerLock(); } catch (err) {}
+            }
+          });
+
+          document.addEventListener('pointerlockchange', () => {
+            const locked = document.pointerLockElement === this.canvas;
+            this.canvas.classList.toggle('pointer-locked', locked);
+            document.getElementById('crosshair').classList.toggle('visible', locked && this.state === 'playing');
+          });
+
+          this.canvas.addEventListener('wheel', (e) => {
+            if (this.state !== 'playing') return;
+            this.player.camTargetDistance = clamp(this.player.camTargetDistance + e.deltaY * 0.006, 4.8, 15.5);
+          }, { passive: true });
+
+          this._bindTouchControls();
+        }
+
+        _bindTouchControls() {
+          const joyZone = document.getElementById('joystick-zone');
+          const joyKnob = document.getElementById('joystick-knob');
+          joyZone.addEventListener('touchstart', (e) => {
+            e.preventDefault(); SoundEngine.unlock();
+            const t = e.changedTouches[0];
+            this.touchState.joyId = t.identifier;
+            const rect = joyZone.getBoundingClientRect();
+            this.touchState.joyStartX = rect.left + rect.width * 0.5;
+            this.touchState.joyStartY = rect.top + rect.height * 0.5;
+          }, { passive: false });
+          joyZone.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+              if (t.identifier !== this.touchState.joyId) continue;
+              const maxR = 36;
+              let dx = t.clientX - this.touchState.joyStartX, dy = t.clientY - this.touchState.joyStartY;
+              const len = Math.hypot(dx, dy);
+              if (len > maxR) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
+              joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+              this.touchState.joyX = dx / maxR; this.touchState.joyY = dy / maxR;
+            }
+          }, { passive: false });
+          const endJoy = (e) => {
+            for (const t of e.changedTouches) {
+              if (t.identifier !== this.touchState.joyId) continue;
+              this.touchState.joyId = null; this.touchState.joyX = 0; this.touchState.joyY = 0;
+              joyKnob.style.transform = 'translate(0px, 0px)';
+            }
+          };
+          joyZone.addEventListener('touchend', endJoy);
+          joyZone.addEventListener('touchcancel', endJoy);
+
+          this.canvas.addEventListener('touchstart', (e) => {
+            if (this.state !== 'playing' || this.touchState.camId !== null) return;
+            const t = e.changedTouches[0];
+            this.touchState.camId = t.identifier; this.touchState.camLastX = t.clientX; this.touchState.camLastY = t.clientY;
+          }, { passive: true });
+          this.canvas.addEventListener('touchmove', (e) => {
+            if (this.state !== 'playing') return;
+            for (const t of e.changedTouches) {
+              if (t.identifier !== this.touchState.camId) continue;
+              const dx = t.clientX - this.touchState.camLastX, dy = t.clientY - this.touchState.camLastY;
+              this.touchState.camLastX = t.clientX; this.touchState.camLastY = t.clientY;
+              const sens = this.cameraSensitivity || 1;
+              const invertY = this.invertCameraY ? -1 : 1;
+              this.player.camYaw -= dx * 0.0068 * sens;
+              this.player.camPitch = clamp(this.player.camPitch + dy * 0.0055 * sens * invertY, this.player.inWater ? -0.7 : 0.14, 1.05);
+            }
+          }, { passive: true });
+          const endCam = (e) => { for (const t of e.changedTouches) if (t.identifier === this.touchState.camId) this.touchState.camId = null; };
+          this.canvas.addEventListener('touchend', endCam);
+          this.canvas.addEventListener('touchcancel', endCam);
+
+          document.getElementById('btn-touch-attack').addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this._performAttack(); }, { passive: false });
+          document.getElementById('btn-touch-jump').addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this.player.triggerJump(); }, { passive: false });
+          const btnTouchBlock = document.getElementById('btn-touch-block');
+          const stopTouchBlock = () => { this.input.block = false; };
+          btnTouchBlock.addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this.input.block = true; }, { passive: false });
+          btnTouchBlock.addEventListener('touchend', stopTouchBlock);
+          btnTouchBlock.addEventListener('touchcancel', stopTouchBlock);
+          document.getElementById('btn-touch-sprint').addEventListener('touchstart', (e) => { e.preventDefault(); SoundEngine.unlock(); this.player.sprintToggle = !this.player.sprintToggle; }, { passive: false });
+          document.getElementById('btn-touch-shop').addEventListener('click', () => { if (this.activeShop) this.openShop(); });
+        }
+
+
+===== FILE: apps/game/parts/021_const_charimport.txt =====
+      const CharImport = (() => {
+        const KEY='valoria_import_v2';
+        const PROJECT_KEY='valoria_project_char';
+        const MANIFEST_URL='./content/manifest.json';
+        const CHAR_DIR_URL='./content/characters/';
+        const ID_RE=/^[a-z0-9_-]{1,40}$/;
+        const DEFAULT_BASE=()=>({armor:{helm:'none',chest:'none',legs:'none',boots:'none',cape:'none'},studioParts:{},weapon:'wooden_sword',shield:0});
+        const STYLE={helm:{knight:'iron_helm',ranger:'leather_cap',paladin:'champion_helm',rogue:'leather_cap',viking:'iron_helm',mage:'leather_cap'},
+          tier:{knight:'iron',ranger:'scout',paladin:'champion',rogue:'scout',viking:'warrior',mage:'scout'}};
+        const WEAPON={wooden_sword:'wooden',iron_dagger:'iron',knight_sword:'excalibur',war_axe:'heavy'};
+        let data=null,BP=null,build=null,base=null,cur=null,projectChars=[],activeProjectId=null;
+        /* Menyesuaikan kode VFX dari studio (lantai datar) dengan medan game saat karakter dimuat. */
+        function followTerrain(node){
+          if(typeof node==='string'){
+            const ground='(window.__valoriaGround?window.__valoriaGround(tmpModelPos.x,tmpModelPos.z):tmpModelPos.y)';
+            return node
+              .replace(/if \(pos\.y < 0\.45\) pos\.y = 0\.45;(?:\s|\\+[rnt])*model\.getWorldPosition\(tmpModelPos\);/g,
+                'model.getWorldPosition(tmpModelPos); if (pos.y < '+ground+' + 0.45) pos.y = '+ground+' + 0.45;')
+              .replace(/\(tmpModelPos\.y > 0\.7 \? tmpModelPos\.y : 0\.0\)/g, ground)
+              .replace(/if \(impactPosScratch\.y < 0\.55\) impactPosScratch\.y = 0\.55;/g,
+                'model.getWorldPosition(modelPosScratch); if (impactPosScratch.y < modelPosScratch.y + 0.55) impactPosScratch.y = modelPosScratch.y + 0.55;');
+          }
+          if(Array.isArray(node))return node.map(followTerrain);
+          if(node&&typeof node==='object')return Object.fromEntries(Object.entries(node).map(([k,v])=>[k,followTerrain(v)]));
+          return node;
+        }
+        function compile(d){
+          if(!d||d.valoria!==1||!d.core||!d.build||!d.anims)throw new Error('Ini bukan kode karakter dari studio');
+          d.core=followTerrain(d.core); const bp=new Function(d.core+'\nreturn BP;')(),fn=new Function('return ('+d.build+')')();
+          Object.keys(d.anims).forEach(n=>bp.compiledAnims()[n]=new Function('p','model','animTime','elapsed','state','ctx',d.anims[n]));
+          if(d.studio)d.studio=followTerrain(d.studio);
+          fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
+        }
+        const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});
+        function loadoutFor(p){
+          const l=Object.assign({},data.loadout),a=p.armor||{},b=base.armor||{};
+          const set=(slot,pairs)=>{if(a[slot]===b[slot])return;pairs.forEach(([k,v])=>{if(v)l[k]=v;});};
+          const t=s=>STYLE.tier[a[s]];
+          set('helm',[['head',a.helm==='none'?'none':STYLE.helm[a.helm]]]);
+          if(t('chest'))set('chest',[['torso',t('chest')==='scout'?'scout_vest':t('chest')==='warrior'?'warrior_cuirass':t('chest')+'_plate'],['shoulders',t('chest')+'_pads'],['arms',t('chest')==='iron'||t('chest')==='champion'?t('chest')+'_gauntlets':t('chest')+'_bracers']]);
+          if(t('legs'))set('legs',[['legs',t('legs')+(t('legs')==='scout'||t('legs')==='warrior'?'_pants':'_greaves')]]);
+          if(t('boots'))set('boots',[['boots',t('boots')+(t('boots')==='scout'||t('boots')==='warrior'?'_boots':'_sabatons')]]);
+          set('cape',[['cape',a.cape==='none'?'none':t('cape')&&t('cape')+'_cloak']]);
+          if(p.equippedWeaponId!==base.weapon)l.weapon=WEAPON[p.equippedWeaponId]||l.weapon;
+          if(p.shieldPurchases!==base.shield&&l.shield==='none')l.shield='knight_heater';
+          Object.assign(l,p.studioParts||{});
+          return l;
+        }
+        function getLoadout(p){return data?loadoutFor(p):{};}
+        function getCatalog(){return data&&BP?BP.BLUEPRINT_CATALOG:null;}
+        function setPart(p,slot,id){
+          const cat=getCatalog();
+          if(!cat||!cat[slot]||!cat[slot][id])return false;
+          p.studioParts=p.studioParts||{};
+          p.studioParts[slot]=id;
+          try{localStorage.setItem(KEY,JSON.stringify({d:data,base}));}catch(e){}
+          return true;
+        }
+        function getDefense(p){
+          if(!data||!BP||!p)return 0;
+          const lo=loadoutFor(p),cat=BP.BLUEPRINT_CATALOG;
+          return ['head','torso','shoulders','arms','legs','boots'].reduce((sum,slot)=>{
+            const item=cat[slot]&&cat[slot][lo[slot]];
+            return sum+(item&&Number.isFinite(item.defense)?item.defense:0);
+          },0);
+        }
+        function make(p,rig){
+          const m=build(BP,loadoutFor(p),data.body,data.transforms);
+          const pp=m.userData.parts,skip=new Set([pp.weaponMesh,pp.shieldMesh]);Object.values(m.userData.editMeta).forEach(x=>x&&skip.add(x.node));
+          mergeStatic(m,skip);
+          m.scale.multiplyScalar(rig.__h/1.75);
+          return m;
+        }
+        function measure(rig){ if(!rig.__h){const b=new THREE.Box3().setFromObject(rig.headGroup||rig.bodyPivot);rig.__h=Number.isFinite(b.max.y)&&b.max.y>1&&b.max.y<3?b.max.y:1.75;} }
+        function pose(m,anim,t,el,st){
+          const p=m.userData.parts,meta=m.userData.editMeta;
+          Object.values(meta).forEach(x=>{if(x&&x.mode==='additive'){x.node.position.fromArray(x.basePos);x.node.scale.fromArray(x.baseScale);}});
+          p.capeLowerPivot&&(p.capeLowerPivot.rotation.x=0.04);
+          BP.updateCharacterAnimation(m,anim,t,el,st);
+          m.rotation.y=0; if(anim==='jump')m.position.y=0;
+          const L=(data.body||{}).legLength||1;
+          if(p.torso.position.y<0.89&&anim!=='idle')p.legR.position.y=p.legL.position.y=p.torso.position.y*L;
+          p.torso.position.y+=(L-1)*0.89;
+          const cl=p.capePivot&&p.capePivot.getObjectByName('capeCloth');
+          if(cl)cl.userData.flex(el,p.capeLowerPivot.rotation.x,data.cloth||{});
+          const hs=p.head.getObjectByName('hairSway');
+          if(hs)hs.rotation.x=Math.sin(el*2.6)*0.045+(anim==='run'?0.45:anim==='walk'?0.15:0);
+          const D=Math.PI/180;
+          Object.keys(meta).forEach(id=>{const x=meta[id],f=(data.transforms||{})[id];if(!x||!f)return;const n=x.node,abs=x.mode!=='additive';
+            ['x','y','z'].forEach((ax,i)=>{const sc=f.scale[i]===undefined?1:f.scale[i];
+              n.position[ax]=(abs?x.basePos[i]:n.position[ax])+(f.pos[i]||0);n.rotation[ax]=(abs?x.baseRot[i]:n.rotation[ax])+(f.rot[i]||0)*D;n.scale[ax]=abs?x.baseScale[i]*sc:sc;});});
+        }
+        /* ---- Berenang: klip Studio bernama float / swim / swim_fast / sink dipakai bila ada ---- */
+        const RENANG={float:0,swim:1.15,swim_fast:1.35,sink:-0.35};
+        function gayaRenang(m,anim,t){
+          const p=m.userData.parts,set=(n,x,y,z)=>{if(p[n])p[n].rotation.set(x,y,z);},s=Math.sin;
+          if(anim==='sink'){
+            const a=t*1.6;
+            set('armR',-2.3+s(a)*0.15,0,-0.55); set('armL',-2.3-s(a)*0.15,0,0.55);
+            set('forearmR',-0.35,0,0); set('forearmL',-0.35,0,0);
+            set('legR',-0.3+s(a)*0.1,0,-0.1); set('legL',0.15-s(a)*0.1,0,0.1);
+          }else if(anim==='float'){
+            const a=t*2.6;
+            set('armR',-0.35+s(a)*0.25,0,-1.15-Math.cos(a)*0.25); set('armL',-0.35+s(a)*0.25,0,1.15+Math.cos(a)*0.25);
+            set('forearmR',-0.7,0,0); set('forearmL',-0.7,0,0);
+            set('legR',s(t*3.4)*0.4,0,-0.08); set('legL',-s(t*3.4)*0.4,0,0.08);
+          }else{
+            const cepat=anim==='swim_fast',a=t*(cepat?8:4.6),k=s(t*(cepat?14:8))*(cepat?0.5:0.3);
+            set('armR',-(a%(Math.PI*2)),0,-0.18); set('armL',-((a+Math.PI)%(Math.PI*2)),0,0.18);
+            set('forearmR',-0.35-Math.max(0,s(a))*0.6,0,0); set('forearmL',-0.35-Math.max(0,-s(a))*0.6,0,0);
+            set('legR',k,0,0); set('legL',-k,0,0);
+            set('torso',0,s(a)*0.18,0);
+          }
+        }
+        /* Kemiringan badan di air, berpusat di dada dan berubah bertahap. */
+        function miringkan(c,m,anim,dt,sendiri){
+          const air=anim in RENANG;
+          if(!air&&!c.tilt)return;
+          /* Menukik saat turun, mendongak saat naik. */
+          const target=!air?0:anim==='sink'?RENANG.sink:Math.max(0,Math.min(2.4,RENANG[anim]-(c.naik||0)*0.3));
+          c.tilt=(c.tilt||0)+(target-(c.tilt||0))*Math.min(1,dt*7);
+          if(!air&&c.tilt<0.01)c.tilt=0;
+          const dada=1.15*m.scale.y;
+          if(sendiri){
+            /* Klip sudah memiringkan badan sendiri: ikuti klip, game hanya menggeser porosnya ke dada. */
+            const x=m.rotation.x-(c.naik||0)*0.3;
+            c.tilt=x; m.rotation.x=x; m.position.z-=dada*Math.sin(x); m.position.y+=dada*(1-Math.cos(x))+0.12;
+            return;
+          }
+          m.rotation.x=c.tilt; m.position.z=-dada*Math.sin(c.tilt);
+          m.position.y=dada*(1-Math.cos(c.tilt))+(c.tilt?0.12*Math.min(1,c.tilt):0);
+          if(c.tilt&&m.userData.parts.head)m.userData.parts.head.rotation.x-=c.tilt*0.7;
+        }
+        function remove(){ if(!cur)return; cur.model.parent&&cur.model.parent.remove(cur.model); cur.rig.bodyPivot.visible=true; (cur.model.userData.onDispose||[]).forEach(f=>{try{f();}catch(e){console.warn(e);}}); BP&&BP.clearEffects(); BP&&BP.updateTrail(cur.model,false,1e9,cur.model,0); cur=null; }
+        function near(game,p){
+          const holder=Object.values(game).find(v=>v&&Array.isArray(v.enemies));
+          return !!holder&&holder.enemies.some(e=>{if(!(e.hp>0))return false;const dx=e.x-p.position.x,dz=e.z-p.position.z,d=Math.hypot(dx,dz)||1;
+            return d<=(p.equippedWeapon.range||2.4)+0.4&&(dx*Math.sin(p.facingYaw)+dz*Math.cos(p.facingYaw))/d>0.3;});
+        }
+        function frame(game,p,dt,moving,el){
+          if(!data)return;
+          const sig=JSON.stringify(snapshot(p));
+          if(!cur||cur.sig!==sig){const old=cur;remove();measure(p.rig);const m=make(p,p.rig);p.rig.root.add(m);
+            cur={model:m,rig:p.rig,sig,anim:'idle',t:0,hp:p.hp,hit:0,swing:0,combo:0,state:old?old.state:{}};}
+          const c=cur,st=c.state,m=c.model; p.rig.bodyPivot.visible=false; if(p.rig.slashArc)p.rig.slashArc.visible=false;
+          if(p.hp<c.hp&&!p.isBlocking)c.hit=0.5; c.hp=p.hp; c.hit=Math.max(0,c.hit-dt);
+          const anim=p.hp<=0?'death':p.swingAnimTimer>0?'attack':p.isBlocking?'block':c.hit>0?'hit':p.inWater?(moving||(p.underwater&&p.velocityY>0.8)?(p.isSprinting?'swim_fast':'swim'):p.sinking?'sink':'float'):!p.isGrounded?'jump':moving?(p.isSprinting?'run':'walk'):'idle';
+          const fresh=anim!==c.anim||(anim==='attack'&&p.swingAnimTimer>c.swing);
+          if(fresh){c.t=0;if(anim==='attack')c.combo++;st.slashFired=st.parryShown=st.deathDust=st.jumpTakeoff=st.jumpLand=false;c.anim=anim;}else c.t+=dt;
+          c.swing=p.swingAnimTimer;
+          const wp=BP.BLUEPRINT_CATALOG.weapons[m.userData.loadout.weapon]||{},dur=(wp.cycle||1)*1.25;
+          let t=c.t,u=0;
+          if(anim==='attack'){u=Math.min(0.999,1-p.swingAnimTimer/p.swingDuration);t=(c.combo%3+u)*dur;}
+          else if(anim==='jump')t=p.velocityY>0?0.42:0.66;
+          else if(anim==='hit')t=0.5-c.hit;
+          st.scene=p.rig.root;
+          st.kontak=anim==='attack'?near(game,p):anim==='block'&&(p.blockImpactTimer>0||p.parryPulseTimer>0);
+          if(anim==='block'&&!st.kontak)st.parryShown=false;
+          const klip=!(anim in RENANG)||((data.studio&&data.studio.clips)||[]).some(k=>k.id===anim);
+          if(anim in RENANG){m.rotation.set(0,0,0);m.position.set(0,0,0);}
+          pose(m,klip?anim:'idle',t,el,st);
+          if(!klip)gayaRenang(m,anim,t);
+          c.naik=p.inWater&&Math.abs(p.velocityY)>0.8?p.velocityY:0;
+          miringkan(c,m,anim,dt,klip&&anim in RENANG&&/model\.rotation\.(x\s*=|set)/.test((data.anims||{})[anim]||''));
+          BP.updateTrail(m,anim==='attack'&&u>0.3&&u<0.72,el,game.scene||p.scene,wp.slashColor||0xffffff);
+          /* Jalankan hook per frame milik karakter dan senjata (VFX, kain, rambut). */
+          const ud=m.userData;ud.animName=anim;ud.clock=(ud.clock||0)+dt;
+          const hookFrame={time:ud.clock,dt,anim,cloth:data.cloth||{},reset:fresh&&anim==='death'};
+          (ud.onUpdate||[]).forEach(fn=>{try{fn(hookFrame);}catch(e){if(!fn.failed){fn.failed=true;console.warn('Hook karakter gagal:',e);}}});
+          BP.updateEffects(dt);
+        }
+        function preview(){
+          const pv=window.valoriaGame._pv,p=window.valoriaGame.player;if(!pv)return;
+          if(pv.imp){pv.rig.root.remove(pv.imp);pv.imp=null;} pv.rig.bodyPivot.visible=!data;
+          if(data){measure(pv.rig);pv.imp=make(p,pv.rig);pose(pv.imp,'idle',0,0,{});pv.rig.root.add(pv.imp);}
+        }
+        /** Memperbarui daftar pilihan dan indikator status karakter dari folder content/. */
+        function syncProjectUI(statusText){
+          const sel=document.getElementById('ci-proj-select');
+          if(sel){
+            sel.innerHTML='';
+            if(!projectChars.length){
+              const opt=document.createElement('option');
+              opt.value='';
+              opt.textContent='Belum ada karakter di content/';
+              sel.appendChild(opt);
+              sel.disabled=true;
+            }else{
+              sel.disabled=false;
+              projectChars.forEach(id=>{
+                const opt=document.createElement('option');
+                opt.value=id;
+                opt.textContent=id;
+                if(id===activeProjectId)opt.selected=true;
+                sel.appendChild(opt);
+              });
+            }
+          }
+          const info=document.getElementById('ci-proj-status');
+          if(info&&typeof statusText==='string')info.textContent=statusText;
+        }
+        /** Mengambil daftar ID karakter yang tersedia dari content/manifest.json. */
+        async function fetchManifest(){
+          const res=await fetch(MANIFEST_URL,{cache:'no-store'});
+          if(!res.ok)throw new Error('Manifest tidak ditemukan ('+res.status+')');
+          const json=await res.json();
+          const list=Array.isArray(json&&json.characters)?json.characters.filter(x=>typeof x==='string'&&ID_RE.test(x)):[];
+          projectChars=list;
+          return list;
+        }
+        /** Memuat satu karakter dari content/characters/<id>.character.json lalu menerapkannya ke permainan. */
+        async function loadProjectCharacter(id,rememberSelection){
+          const cleanId=String(id||'').trim().toLowerCase();
+          if(!ID_RE.test(cleanId))throw new Error('Nama karakter proyek tidak valid');
+          const res=await fetch(CHAR_DIR_URL+encodeURIComponent(cleanId)+'.character.json',{cache:'no-store'});
+          if(!res.ok)throw new Error('Berkas karakter tidak ditemukan ('+res.status+')');
+          const d=await res.json();
+          const c=compile(d);
+          remove();
+          data=d;
+          BP=c.bp;
+          build=c.fn;
+          if(!base)base=DEFAULT_BASE();
+          activeProjectId=cleanId;
+          if(rememberSelection){
+            const g=window.valoriaGame,p=g&&g.player;
+            if(p){p.studioParts={};if(g._saveProgress)g._saveProgress();}
+            try{localStorage.setItem(PROJECT_KEY,cleanId);}catch(e){}
+          }
+          syncProjectUI('Aktif dari proyek: '+cleanId);
+          try{preview();}catch(e){console.error(e);}
+          return cleanId;
+        }
+        /** Melakukan sinkronisasi otomatis karakter utama dari folder content/ saat permainan dimulai. */
+        async function initProjectSync(){
+          try{
+            const list=await fetchManifest();
+            if(!list.length){
+              syncProjectUI('Belum ada karakter di content/characters/. Menggunakan cadangan lokal.');
+              return;
+            }
+            let savedId=null;
+            try{savedId=localStorage.getItem(PROJECT_KEY);}catch(e){}
+            const target=(savedId&&list.includes(savedId))?savedId:(list.includes('hero')?'hero':list[0]);
+            await loadProjectCharacter(target,false);
+          }catch(e){
+            syncProjectUI('Mode lokal (content/ belum terbaca).');
+            console.info('Karakter proyek tidak dimuat otomatis:',e.message||e);
+          }
+        }
+        function apply(text){ const d=JSON.parse(text),c=compile(d),g=window.valoriaGame,p=g.player; p.studioParts={}; remove(); data=d;BP=c.bp;build=c.fn; base=snapshot(p); activeProjectId=null; syncProjectUI('Aktif dari import manual.'); try{localStorage.setItem(KEY,JSON.stringify({d,base}));if(g._saveProgress)g._saveProgress();return true;}catch(e){return false;} }
+        function reset(){ remove(); data=null; activeProjectId=null; const g=window.valoriaGame,p=g&&g.player;if(p){p.studioParts={};if(g._saveProgress)g._saveProgress();} try{localStorage.removeItem(KEY);localStorage.removeItem(PROJECT_KEY);}catch(e){} syncProjectUI('Menggunakan karakter bawaan game.'); preview(); }
+        function optimize(game){
+          const w=game.world,skip=new Set();
+          const keep=o=>{if(o&&o.isObject3D)o.traverse(c=>skip.add(c));};
+          [w.castleFlags,w.animatedObjects].forEach(a=>(a||[]).forEach(keep));
+          (w.smokePuffs||[]).forEach(x=>keep(x.mesh));
+          (w.shopNPCs||[]).forEach(e=>Object.values(e.rig||{}).forEach(o=>{if(o&&o.isMesh)skip.add(o);}));
+          const lights=[];w.scene.traverse(o=>{if(o.isPointLight)lights.push(o);});
+          w.scene.updateMatrixWorld(true);
+          const spots=lights.map(l=>({l,at:l.getWorldPosition(new THREE.Vector3())}));lights.forEach(l=>l.visible=false);
+          const lamp=new THREE.PointLight(0xffc878,0,14,2);w.scene.add(lamp);
+          setInterval(()=>{const pos=game.player.position;let best=null,d=Infinity;spots.forEach(x=>{const q=x.at.distanceToSquared(pos);if(q<d){d=q;best=x;}});
+            if(!best)return;lamp.position.copy(best.at);lamp.color.copy(best.l.color);lamp.distance=best.l.distance;lamp.intensity=d<196?best.l.intensity:0;},400);
+          mergeStatic(w.scene,skip);
+          game.renderer=w.renderer;
+          const q=document.getElementById('setting-quality'),sh=document.getElementById('setting-shadows');w.renderer.shadowMap.type=THREE.PCFShadowMap;w.renderer.shadowMap.autoUpdate=false;w.renderer.shadowMap.needsUpdate=true;
+          let fr=0,every=3;const draw=w.renderer.render.bind(w.renderer);w.renderer.render=(sc,cam)=>{if(fr++%every===0)w.renderer.shadowMap.needsUpdate=true;draw(sc,cam);};
+          if(sh)sh.addEventListener('change',e=>{w.renderer.shadowMap.enabled=e.target.checked;w.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});});
+          if(q)q.addEventListener('change',()=>{ratio=null;});
+          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'+
+            '#vitals{zoom:.68}#minimap-wrap{zoom:.6}#money-hud{zoom:.7}#compass-wrap{zoom:.6;opacity:.75}#weapon-bar{zoom:.62}'+
+            '#touch-buttons{zoom:.76;opacity:.78}#joystick-zone{opacity:.6}#interact-prompt{zoom:.75}#chunk-map-wrap{display:none!important}'+
+            '';document.head.appendChild(css);
+          const hud=document.createElement('div');hud.id='ci-fps';hud.className='setting-hint';
+          let ratio=Math.min(window.devicePixelRatio||1,1.25),n=0,last=performance.now();
+          const tick=now=>{n++;if(now-last>=2000){const fps=n*1000/(now-last);n=0;last=now;hud.textContent=Math.round(fps)+' FPS';
+              if(ratio!==null&&game.state==='playing'){every=fps<28?6:3;const next=fps<28?Math.max(1,ratio-0.1):fps>48?Math.min(window.devicePixelRatio||1,1.5,ratio+0.1):ratio;if(next!==ratio){ratio=next;w.renderer.setPixelRatio(ratio);}}}
+            requestAnimationFrame(tick);};requestAnimationFrame(tick);
+          let k=0;const upd=UI.updateHUD.bind(UI);UI.updateHUD=(...a)=>{if(k++%4===0)upd(...a);};
+        }
+        function init(){
+          if(MOBILE){try{optimize(window.valoriaGame);}catch(e){console.error(e);}}
+          const game=window.valoriaGame,p=game.player,orig=p._animateRig.bind(p);
+          p._animateRig=(dt,moving,el)=>{orig(dt,moving,el);try{frame(game,p,dt,moving,el);}catch(e){console.error(e);remove();data=null;}};
+          const sync=game._syncPreview.bind(game); game._syncPreview=()=>{sync();try{preview();}catch(e){console.error(e);}};
+          try{
+            const sv=JSON.parse(localStorage.getItem(KEY));
+            if(sv){const c=compile(sv.d);data=sv.d;BP=c.bp;build=c.fn;base=sv.base;}
+            else {
+              const d=DEFAULT_STUDIO_CHARACTER,c=compile(d);
+              data=d;BP=c.bp;build=c.fn;
+              base=DEFAULT_BASE();
+              try{localStorage.setItem(KEY,JSON.stringify({d,base}));}catch(saveErr){}
+            }
+          }catch(e){console.warn('Karakter Studio default gagal dimuat:',e);}
+          const box=document.createElement('div');
+          box.innerHTML='<button id="ci-open" style="position:fixed;left:8px;top:45%;z-index:9999;padding:8px 10px;border-radius:10px;border:1px solid #c9a44a;background:#1b2233;color:#ffe4a8;font-size:12px">Karakter</button>'+
+          '<div id="ci-panel" style="display:none;position:fixed;inset:12px;margin:auto;max-width:420px;height:fit-content;max-height:85vh;overflow-y:auto;z-index:10000;background:#121826;color:#eee;border:1px solid #c9a44a;border-radius:14px;padding:12px;font:13px sans-serif">'+
+          '<b>Import Karakter</b>'+
+          '<div style="margin:8px 0;padding:8px;border:1px solid #2b3854;border-radius:8px;background:#0d1320">'+
+          '<div style="font-size:12px;margin-bottom:6px;color:#ffe4a8"><b>Karakter Proyek (content/)</b></div>'+
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+          '<select id="ci-proj-select" style="flex:1;min-width:120px;background:#0b0f19;color:#eee;border:1px solid #475569;border-radius:6px;padding:4px 6px"><option value="">Memuat daftar...</option></select>'+
+          '<button id="ci-proj-load" type="button">Muat</button> '+
+          '<button id="ci-proj-refresh" type="button">Muat Ulang</button>'+
+          '</div>'+
+          '<div id="ci-proj-status" style="margin-top:5px;font-size:11px;color:#9fb0c9">Memeriksa content/manifest.json...</div>'+
+          '</div>'+
+          '<p style="margin:6px 0">Pilih file karakter_valoria.json atau tempel kodenya. Pakai kode dari studio sendiri saja.</p><input type="file" id="ci-file" accept=".json,.txt"><textarea id="ci-text" style="width:100%;box-sizing:border-box;height:110px;margin:8px 0;background:#0b0f19;color:#9fe" placeholder="Tempel kode di sini"></textarea>'+
+          '<button id="ci-ok">Pasang</button> <button id="ci-reset">Karakter Asli</button> <button id="ci-close">Tutup</button><div id="ci-msg" style="margin-top:6px"></div></div>';
+          document.body.appendChild(box);
+          ['keydown','keyup','pointerdown','mousedown','touchstart','click'].forEach(ev=>box.addEventListener(ev,e=>e.stopPropagation()));
+          const $=id=>document.getElementById(id),msg=t=>$('ci-msg').textContent=t;
+          const run=text=>{try{const saved=apply(text);msg(saved?'Karakter terpasang.':'Terpasang, tapi tidak bisa disimpan.');$('ci-text').value='';}catch(e){msg('Gagal: '+e.message);}};
+          $('ci-open').onclick=()=>$('ci-panel').style.display='block';
+          $('ci-close').onclick=()=>$('ci-panel').style.display='none';
+          $('ci-ok').onclick=()=>run($('ci-text').value);
+          $('ci-file').onchange=e=>{const f=e.target.files[0];if(f){const r=new FileReader();r.onload=()=>run(r.result);r.readAsText(f);}e.target.value='';};
+          $('ci-reset').onclick=()=>{reset();msg('Kembali ke karakter asli.');};
+          $('ci-proj-load').onclick=async()=>{
+            const id=$('ci-proj-select').value;
+            if(!id){msg('Belum ada karakter di content/characters/.');return;}
+            try{await loadProjectCharacter(id,true);msg('Karakter proyek "'+id+'" terpasang.');}catch(e){msg('Gagal: '+e.message);}
+          };
+          $('ci-proj-refresh').onclick=async()=>{
+            try{
+              const list=await fetchManifest();
+              syncProjectUI(activeProjectId?'Aktif dari proyek: '+activeProjectId:(list.length?'Daftar diperbarui.':'Belum ada karakter di content/characters/.'));
+              msg('Daftar proyek diperbarui ('+list.length+' karakter).');
+            }catch(e){
+              syncProjectUI('Mode lokal (content/ belum terbaca).');
+              msg('Gagal memuat daftar: '+e.message);
+            }
+          };
+          window.CharImport={apply,reset,state:()=>cur,getDefense,getLoadout,getCatalog,setPart,loadProject:(id)=>loadProjectCharacter(id,true),reloadProject:initProjectSync,getProjectList:()=>projectChars.slice()};
+          const panel=document.querySelector('.settings-panel[data-panel="config"]');
+          const row=(label,el)=>{const l=document.createElement('label');l.className='setting-row';const t=document.createElement('span');t.textContent=label;l.append(t,el);panel.prepend(l);};
+          const chr=$('ci-open');chr.removeAttribute('style');chr.type='button';chr.className='settings-action';chr.textContent='Karakter Studio';panel.prepend(chr);
+          if(MOBILE){
+            const map=document.createElement('input');map.type='checkbox';map.id='ci-map';
+            try{map.checked=localStorage.getItem('valoria_map_hp')!=='0';}catch(e){map.checked=true;}
+            const setMap=()=>{const el=$('minimap-wrap');if(el)el.style.setProperty('display',map.checked?'':'none',map.checked?'':'important');};
+            map.onchange=()=>{try{localStorage.setItem('valoria_map_hp',map.checked?'1':'0');}catch(e){}setMap();};
+            row('Tampilkan map',map);setMap();
+            const fps=$('ci-fps');if(fps)panel.appendChild(fps);
+            const bar=document.createElement('div');bar.style.cssText='position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 72px);z-index:40;display:flex;gap:6px';
+            const make=(id,text,fn)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=text;
+              b.style.cssText='min-width:38px;height:34px;padding:0 9px;border-radius:9px;border:1px solid rgba(201,164,74,.7);background:rgba(16,20,30,.7);color:#ffe4a8;font-size:12px;touch-action:manipulation';
+              b.onclick=fn;bar.appendChild(b);};
+            make('ci-tas','🎒 Tas',()=>{if(game.state==='playing')game.openInventory();});
+            make('ci-set','⚙',()=>{if(game.state==='playing')game.openSettings();});
+            bar.querySelectorAll('button').forEach(b=>b.addEventListener('touchend',e=>{e.preventDefault();b.onclick();},{passive:false}));
+            document.body.appendChild(bar);
+            setInterval(()=>{bar.style.display=game.state==='playing'?'flex':'none';},300);
+          }
+          initProjectSync();
+        }
+        return {init};
+      })();
+      window.addEventListener('DOMContentLoaded', () => setTimeout(CharImport.init, 0));
+
+===== FILE: apps/game/parts/024b_hidupkan_map.txt =====
+<script>
+/* Menghidupkan map: animasi, pintu, vegetasi padat, dan berenang. */
+(() => {
+  const R = 0.45;
+  let loopId = 0, map = null;
+
+  /** Helper pembuat model, setara dengan yang dipakai HTML export Map Studio. */
+  function bangunAlat(resep) {
+    const csg = new Function('return (' + resep.csg + ')')()();
+    const nameParts = new Function('return (' + resep.nameParts + ')')();
+    const driver = new Function('nameParts', 'return (' + resep.driver + ')')(nameParts);
+    const cache = new Map();
+    const getMat = (hex, o = {}) => {
+      const key = hex + JSON.stringify(o);
+      if (cache.has(key)) return cache.get(key);
+      const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: o.rough ?? 0.85, metalness: o.metal ?? 0.05,
+        flatShading: !!o.flat, transparent: (o.op ?? 1) < 1, opacity: o.op ?? 1, side: o.double ? THREE.DoubleSide : THREE.FrontSide });
+      if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.emInt ?? 0.6; }
+      cache.set(key, m);
+      return m;
+    };
+    const addPart = (p, g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, cast = true) => {
+      const mesh = new THREE.Mesh(g, m);
+      mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.castShadow = cast; mesh.receiveShadow = true;
+      p.add(mesh);
+      return mesh;
+    };
+    const createGableRoof = (w, h, d, m) => {
+      const s = new THREE.Shape();
+      s.moveTo(-w / 2, 0); s.lineTo(0, h); s.lineTo(w / 2, 0); s.closePath();
+      const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false });
+      g.translate(0, 0, -d / 2);
+      const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true;
+      return mesh;
+    };
+    /* Sebagian builder memanggil helper ini sebagai nama global studio. */
+    const nama = ['THREE', 'getMat', 'addPart', 'createGableRoof', 'ValoriaCSG'];
+    const nilai = [THREE, getMat, addPart, createGableRoof, csg];
+    return { csg, nameParts, driver, getMat, addPart, createGableRoof, nama, nilai };
+  }
+
+  function buatObjek(alat, data, ent, cfg) {
+    const pabrik = data.kode
+      ? new Function('THREE', 'ctx', 'c1', 'c2', alat.nameParts(data.kode))
+      : new Function(...alat.nama, 'return (' + data.pabrik + ')')(...alat.nilai);
+    const buat = () => {
+      const daftar = [];
+      const c1 = ent.tint || '#c9beaa';
+      const ctx = { addCollider: () => {}, getMat: alat.getMat, addPart: alat.addPart, createGableRoof: alat.createGableRoof,
+        cutOpening: alat.csg.cutOpening, subtract: alat.csg.subtract, union: alat.csg.union, makeCutter: alat.csg.makeCutterMesh,
+        onAnim: (f) => daftar.push(f), tint: c1, c1, meta: ent.meta || {} };
+      const raw = pabrik(THREE, ctx, c1, '#5a5650');
+      const group = raw && raw.group ? raw.group : raw;
+      const animate = (raw && raw.animate) || (daftar.length ? (dt, t, st) => daftar.forEach((f) => f(dt, t, st)) : null);
+      return { group, animate };
+    };
+    const hasil = buat();
+    let fn = hasil.animate;
+    if (fn && cfg && Object.keys(cfg).length) { const d = alat.driver(buat, hasil.group, cfg); if (d.parts.length) fn = d; }
+    hasil.group.position.set(...ent.pos); hasil.group.rotation.set(...ent.rot); hasil.group.scale.set(...ent.scale);
+    hasil.group.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+    return { group: hasil.group, fn };
+  }
+
+  const prompt = document.createElement('div');
+  prompt.style.cssText = 'position:fixed;left:50%;bottom:140px;transform:translateX(-50%);z-index:50;display:none;background:#000b;color:#fde68a;padding:6px 14px;border-radius:8px;font:13px system-ui';
+  document.body.appendChild(prompt);
+  let target = null;
+
+  window.addEventListener('keydown', (e) => {
+    const g = window.valoriaGame;
+    if (e.code !== 'KeyE' || e.repeat || !target || !g || g.state !== 'playing') return;
+    target.open = !target.open;
+    e.stopImmediatePropagation();
+  }, true);
+
+  window.VALORIA_HIDUPKAN = function (d) {
+    const B = d.baked || {};
+    if (!B.resep) { console.warn('Map belum membawa resep animasi: Kirim ke Game ulang dari Studio.'); return; }
+    const g = window.valoriaGame, W = g.world, pl = g.player;
+    if (map) map.objek.forEach((o) => W.scene.remove(o));
+    map = { objek: [] };
+    const alat = bangunAlat(B.resep), status = window.VALORIA_PINTU || {};
+    const hidup = [], titik = [];
+    B.resep.animasi.forEach((data) => {
+      const ent = d.entities.find((e) => e.id === data.id);
+      if (!ent) return;
+      try {
+        const o = buatObjek(alat, data, ent, (d.assetAnimCfg || {})[ent.assetId]);
+        W.scene.add(o.group); map.objek.push(o.group);
+        if (!o.fn) return;
+        const st = status[ent.id] || { open: false };
+        st.open = !!(ent.animState && ent.animState.open);
+        hidup.push({ fn: o.fn, st, group: o.group });
+        const pintu = (B.collider || []).filter((c) => c.id === ent.id && c.when === 'closed');
+        if (pintu.length) pintu.forEach((c) => titik.push({ st, x: c.x, y: (c.minY + c.maxY) / 2, z: c.z, jarak: 2.6 }));
+        else titik.push({ st, x: ent.pos[0], y: ent.pos[1] + 1, z: ent.pos[2], jarak: 2.5 + Math.max(ent.scale[0], ent.scale[2]) });
+      } catch (err) { console.warn('Objek animasi gagal (' + ent.assetId + '):', err.message); }
+    });
+
+    /* Vegetasi padat: pemain didorong keluar, dan batang besar menghalangi monster. */
+    const kotak = new Map(), SEL = 8;
+    (B.pohon || []).forEach((p) => {
+      const k = Math.floor(p.x / SEL) + ',' + Math.floor(p.z / SEL);
+      if (!kotak.has(k)) kotak.set(k, []);
+      kotak.get(k).push(p);
+      if (p.r >= 0.35) W.obstacles.push({ x: p.x, z: p.z, r: p.r });
+    });
+    const dinding = pl._resolveObstacles.bind(pl);
+    pl._resolveObstacles = (x, z) => {
+      const hasil = dinding(x, z), cx = Math.floor(hasil.x / SEL), cz = Math.floor(hasil.z / SEL);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        (kotak.get((cx + a) + ',' + (cz + b)) || []).forEach((p) => {
+          const min = p.r + R, dx = hasil.x - p.x, dz = hasil.z - p.z, j = Math.hypot(dx, dz);
+          if (j < min && j > 0.001) { hasil.x = p.x + dx / j * min; hasil.z = p.z + dz / j * min; }
+        });
+      }
+      return hasil;
+    };
+
+    /* Air dan berenang. */
+    const air = B.air || { sel: {}, seg: 1 }, dunia = d.world;
+    const dasar = dunia.waterEnabled ? dunia.waterLevel : -1e9;
+    const permukaan = (x, z) => {
+      const ix = Math.floor((x / dunia.width + 0.5) * air.seg), iz = Math.floor((z / dunia.depth + 0.5) * air.seg);
+      const c = ix >= 0 && iz >= 0 && ix < air.seg && iz < air.seg ? air.sel[iz * air.seg + ix] : undefined;
+      return Math.max(dasar, c === undefined ? -1e9 : c);
+    };
+    if (dunia.waterEnabled) {
+      const laut = new THREE.Mesh(new THREE.PlaneGeometry(dunia.width + 20, dunia.depth + 20),
+        new THREE.MeshStandardMaterial({ color: new THREE.Color(dunia.waterColor || '#2b7cb3'), transparent: true, opacity: 0.78 }));
+      laut.rotation.x = -Math.PI / 2; laut.position.y = dunia.waterLevel;
+      W.scene.add(laut); map.objek.push(laut);
+    }
+    const renang = new Function('return (' + B.resep.renang + ')')();
+    const percik = new Function('return (' + B.resep.percik + ')')();
+    const fx = {};
+    /* Berenang: dilepas = tenggelam, Space = naik lalu mengambang, WASD mengikuti arah pandangan. */
+    const JEDA_APUNG = 2.3; // detik bertahan di permukaan setelah tombol dilepas
+    const selam = (p, vy, level, ground, naik, gerak, arah, loncat, dt, sisa) => {
+      const dalam = level - p.y, keAtas = Math.max(-2.6, Math.min(2.8, (dalam - 1.3) * 3));
+      /* Cadangan apung hanya terisi di permukaan; di dalam air langsung tenggelam. */
+      if (dalam > 1.5) sisa = 0;
+      else if (naik || gerak) sisa = JEDA_APUNG;
+      else sisa = Math.max(0, sisa - dt);
+      let target = sisa > 0 ? keAtas : -0.4;
+      if (naik) target = keAtas;
+      else if (gerak) target = dalam < 1.3 ? keAtas : arah;
+      if (gerak && !naik && dalam <= 1.3 && arah < 0) target = arah;
+      vy += (target - vy) * Math.min(1, dt * 5);
+      if (loncat && dalam < 1.5) vy = 6;
+      let y = p.y + vy * dt, onGround = false;
+      if (y <= ground) { y = ground; vy = 0; onGround = true; }
+      return { y, velY: vy, onGround, sisa };
+    };
+    let spasiLalu = false, sisaApung = 0;
+    const asliUpdate = pl.update;
+    pl.update = function (dt, input) {
+      const x0 = pl.position.x, y0 = pl.position.y, z0 = pl.position.z, v0 = pl.velocityY;
+      asliUpdate.apply(this, arguments);
+      const level = permukaan(pl.position.x, pl.position.z);
+      pl.inWater = level - y0 > 1;
+      if (pl.inWater) {
+        pl.position.x = x0 + (pl.position.x - x0) * 0.55;
+        pl.position.z = z0 + (pl.position.z - z0) * 0.55;
+        const lompat = !!(input && input.keys && input.keys.has('Space'));
+        const maju = input ? -(Number(input.moveZ) || 0) : 0;
+        const gerakAir = !!input && Math.hypot(Number(input.moveX) || 0, maju) > 0.04;
+        /* Kamera agak menunduk dianggap lurus, supaya tidak tercelup tanpa sengaja. */
+        const lihat = pl.camPitch - 0.36, miring = Math.sign(lihat) * Math.max(0, Math.abs(lihat) - 0.2);
+        const arah = -Math.sin(miring) * maju * (pl.isSprinting ? 5.5 : 3.8);
+        /* Space ditekan baru sambil bergerak di permukaan = loncat keluar air. */
+        const loncat = lompat && !spasiLalu && gerakAir;
+        const v = selam({ x: pl.position.x, y: y0, z: pl.position.z }, v0, level, window.VALORIA_MAP.height(pl.position.x, pl.position.z), lompat, gerakAir, arah, loncat, dt, sisaApung);
+        sisaApung = v.sisa;
+        pl.underwater = level - v.y > 1.6;
+        pl.sinking = !gerakAir && !lompat && !sisaApung && (!v.onGround || level - v.y > 1.5);
+        spasiLalu = lompat;
+        pl.position.y = v.y; pl.velocityY = v.velY; pl.isGrounded = v.onGround;
+        pl._updateRigTransform();
+      }
+      if (!pl.inWater && pl.camPitch < 0.14) pl.camPitch = 0.14;
+      const gerak = Math.hypot(pl.position.x - x0, pl.position.z - z0) > 0.005;
+      percik(fx, W.scene, pl.position, level, pl.velocityY, gerak, dt);
+    };
+
+    cancelAnimationFrame(loopId);
+    let lalu = performance.now(), waktu = 0;
+    const putar = (now) => {
+      loopId = requestAnimationFrame(putar);
+      const dt = Math.min(0.05, Math.max(0, (now - lalu) / 1000));
+      lalu = now;
+      if (g.state !== 'playing') { prompt.style.display = 'none'; return; }
+      waktu += dt;
+      const p = pl.position, hadapX = Math.sin(pl.facingYaw || 0), hadapZ = Math.cos(pl.facingYaw || 0);
+      hidup.forEach((h) => {
+        if (Math.hypot(h.group.position.x - p.x, h.group.position.z - p.z) > 90) return;
+        try { h.fn(dt, waktu, h.st); } catch (err) { if (!h.gagal) { h.gagal = true; console.warn('Animasi gagal:', err.message); } }
+      });
+      target = null;
+      let terbaik = -Infinity;
+      titik.forEach((t) => {
+        const dx = t.x - p.x, dz = t.z - p.z, j = Math.hypot(dx, dz);
+        if (j > t.jarak || Math.abs(t.y - (p.y + 1)) > 2.5) return;
+        const arah = j < 0.3 ? 1 : (dx * hadapX + dz * hadapZ) / j;
+        const nilai = arah * 2 - j / t.jarak;
+        if (arah > 0.3 && nilai > terbaik) { terbaik = nilai; target = t.st; }
+      });
+      prompt.style.display = target ? 'block' : 'none';
+      if (target) prompt.textContent = '[E] ' + (target.open ? 'Tutup' : 'Buka');
+    };
+    loopId = requestAnimationFrame(putar);
+  };
+})();
+</script>
+
+===== FILE: apps/studio-character/parts/018_13_save_load_export_json.txt =====
+    // =========================================================================
+    // 13. SAVE / LOAD / EXPORT JSON (KOMPATIBEL PENUH valoria:1) & HTML VIEWER
+    // =========================================================================
+    function buildExportPayload() {
+      // Pastikan seluruh tekstur ter-inline & field legacy tetap utuh
+      const cleanStudio = JSON.parse(JSON.stringify(d.studio));
+      Object.entries(cleanStudio.tex || {}).forEach(([sk, cfg]) => {
+        if (cfg && Array.isArray(cfg.layers) && cfg.layers.length) {
+          const first = cfg.layers[0];
+          const lib = first.texId ? cleanStudio.texLibrary[first.texId] : null;
+          cfg.url = lib ? lib.url : first.url;
+          cfg.repeat = first.repeatX || 1;
+        }
+      });
+      return {
+        ...d,
+        studio: cleanStudio,
+        core: d.core + '\n/*studio*/\n(' + studioExt.toString() + ')(BP,' + JSON.stringify(cleanStudio) + ');'
+      };
+    }
+
+    function downloadBlob(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    function exportJSON() {
+      try {
+        const payload = buildExportPayload();
+        downloadBlob(new Blob([JSON.stringify(payload)], { type: 'application/json' }), 'valoria_character.json');
+        markDirty(false);
+        toast('Export valoria_character.json berhasil!', 'ok');
+      } catch (e) {
+        toast('Gagal export JSON: ' + e.message, 'err');
+      }
+    }
+
+    function exportStandaloneHTML() {
+      try {
+        const payload = JSON.stringify(buildExportPayload()).replace(/<\//g, '<\\/');
+        const viewerHtml = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Valoria Character Preview</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
+<style>html,body{margin:0;height:100%;background:#0a1322;color:#e2e8f0;font-family:system-ui;overflow:hidden}#bar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:rgba(15,23,42,.82);padding:6px 10px;border-radius:14px;border:1px solid rgba(148,163,184,.25);backdrop-filter:blur(8px)}button{background:#1e293b;color:#e2e8f0;border:1px solid rgba(148,163,184,.25);border-radius:8px;padding:5px 10px;cursor:pointer;font-size:11px}button.on{background:#0ea5e9;color:#fff;border-color:#7dd3fc}</style></head>
+<body><div id="bar"></div><script id="data" type="application/json">${payload}<\/script><script>
+const d=JSON.parse(document.getElementById('data').textContent);
+const BP=new Function(d.core+'\\nreturn BP;')();
+const build=new Function('return '+d.build)();
+Object.entries(d.anims||{}).forEach(([k,s])=>{BP.compiledAnims()[k]=new Function('p','model','animTime','elapsed','state','ctx',s)});
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x0a1322);
+const cam=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.05,60);
+sc.add(new THREE.HemisphereLight(0xdbeafe,0x1e293b,1));
+const sun=new THREE.DirectionalLight(0xfff4e0,1);sun.position.set(2.5,4.5,3);sc.add(sun);
+sc.add(new THREE.GridHelper(8,16,0x2a4564,0x172436));
+const m=build(BP,d.loadout,d.body,d.transforms);sc.add(m);
+let cur='idle',t=0,el=0,a=0.4,b=0.18,dist=3.6,drag=null;const st={scene:sc};
+const bar=document.getElementById('bar');
+m.userData.attach(d);window.rigApi=m.userData.rigApi;cur=d.anim.activeClip;
+m.userData.onPlay=n=>[...bar.children].forEach(x=>x.className=x.textContent===n.toUpperCase()?'on':'');
+BP.ANIM_NAMES.forEach(n=>{const bt=document.createElement('button');bt.textContent=n.toUpperCase();bt.className=n===cur?'on':'';bt.onclick=()=>m.userData.rigApi.playClip(n);bar.append(bt)});
+r.domElement.onpointerdown=e=>drag=[e.clientX,e.clientY];onpointerup=()=>drag=null;
+onpointermove=e=>{if(!drag)return;a-=(e.clientX-drag[0])*.009;b=Math.max(-.2,Math.min(1.2,b+(e.clientY-drag[1])*.008));drag=[e.clientX,e.clientY]};
+addEventListener('wheel',e=>{dist=Math.max(1.5,Math.min(8,dist+e.deltaY*.003))},{passive:true});
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setSize(innerWidth,innerHeight)});
+let last=performance.now();function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;t+=dt;el+=dt;
+m.userData.rigApi.update(dt);BP.updateEffects(dt);cam.position.set(Math.sin(a)*Math.cos(b)*dist,.95+Math.sin(b)*dist,Math.cos(a)*Math.cos(b)*dist);cam.lookAt(0,.95,0);r.render(sc,cam);}
+window.onload=()=>requestAnimationFrame(loop);
+<\/script></body></html>`;
+        downloadBlob(new Blob([viewerHtml], { type: 'text/html' }), 'valoria_character_preview.html');
+        toast('Export HTML standalone berhasil!', 'ok');
+      } catch (e) {
+        toast('Gagal export HTML: ' + e.message, 'err');
+      }
+    }
+
+    // Penanda isi #pkg: simpanan hanya dipulihkan untuk file HTML yang sama
+    function pkgSig() {
+      const t = $('#pkg').textContent;
+      let h = 0;
+      for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+      return `${t.length}:${h}`;
+    }
+
+    const PROJ_NAME_KEY = 'valoria_char_proj_name';
+
+    function writeBrowser() {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify({ sig: pkgSig(), data: d })); return true; }
+      catch (e) { console.warn('Simpanan browser penuh:', e); return false; }
+    }
+
+    // Ctrl+S / tombol simpan browser juga menulis ke file proyek
+    function saveLocal() {
+      if (window.saveToProject) return window.saveToProject();
+      d.savedAt = Date.now();
+      if (writeBrowser()) { markDirty(false); toast('Tersimpan di penyimpanan browser', 'ok', 1600); }
+      else toast('Memori browser penuh. Gunakan tombol Export .json!', 'warn', 3500);
+    }
+
+    function projName() {
+      try { return localStorage.getItem(PROJ_NAME_KEY) || 'hero'; } catch (e) { return 'hero'; }
+    }
+
+    // Seberapa lengkap sebuah simpanan (dipakai bila keduanya belum bertanggal)
+    const isiSimpanan = x => ((x.studio && x.studio.items) || []).length +
+      Object.values(x.loadout || {}).filter(v => typeof v === 'string' && !['none', 'bare', 'unarmed'].includes(v)).length;
+
+    // Memilih simpanan terbaru: file proyek di content/characters/ atau simpanan browser
+    async function loadSaved() {
+      let browser = null, proyek = null;
+      try {
+        const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (s && s.sig === pkgSig()) browser = s.data;
+      } catch (e) { console.warn('Simpanan lokal diabaikan:', e); }
+      try {
+        const res = await fetch('/content/characters/' + projName() + '.character.json', { cache: 'no-store' });
+        if (res.ok) proyek = await res.json();
+      } catch (e) { console.warn('File proyek tidak terbaca:', e); }
+      const beda = proyek && browser ? (proyek.savedAt || 0) - (browser.savedAt || 0) || isiSimpanan(proyek) - isiSimpanan(browser) : 0;
+      const urut = proyek && browser ? (beda >= 0 ? [proyek, browser] : [browser, proyek]) : [proyek || browser];
+      for (const data of urut.filter(Boolean)) {
+        try {
+          bp = compilePackage(data);
+          build = new Function('return ' + data.build)();
+          d = data;
+          return data === proyek ? 'file proyek' : 'simpanan browser';
+        } catch (e) { console.warn('Simpanan rusak diabaikan:', e); }
+      }
+      return null;
+    }
+
+    async function loadJsonFile(file) {
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const nextBp = compilePackage(parsed);
+        d = parsed;
+        bp = nextBp;
+        build = new Function('return ' + d.build)();
+       
+        blobIds.clear(); blobList.length = 0; thumbQueue.length = 0; lastThumb.clear();
+        hist = [snapshot()];
+        redoStack = [];
+        refreshAll();
+        markDirty(false);
+        toast(`File "${file.name}" dimuat!`, 'ok');
+      } catch (err) {
+        toast('File JSON tidak valid: ' + err.message, 'err', 3500);
+      }
+    }
+
+
+===== FILE: apps/studio-character/parts/020_15_animation_loop_dimulai_setelah.txt =====
+    // =========================================================================
+    // 15. ANIMATION LOOP (Dimulai setelah window.onload)
+    // =========================================================================
+    let lastNow = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0.016;
+      lastNow = now;
+      const spd = d.anim.speed;
+      elapsed += dt * spd;
+      if (playing && !isGizmoDrag) {
+        animT += dt * spd;
+        const c = clipCfg(anim), len = c ? c.dur : 4;
+        if (!d.anim.loop && animT >= len) { animT = len; playing = false; syncPlayBtn(); }
+        const mod = !d.anim.loop || (c && !c.loop) ? Math.min(animT, len) : animT % len;
+        $('#time-slider').value = mod;
+        $('#time-label').textContent = `t ${mod.toFixed(2)}s`;
+      }
+
+      if (model) {
+        pose(model, anim, animT);
+        if (!isGizmoDrag) model.userData.update(animT, dt, anim, d.cloth, d.rig);
+        // Efek ayunan pedang & hit dummy
+        const p = model.userData.parts;
+        const wpDef = bp.BLUEPRINT_CATALOG.weapons[d.loadout.weapon] || {};
+        const cc = clipCfg(anim), atk = bp.isAttack(anim);
+        const dur = cc ? cc.dur : (wpDef.cycle || 0.8) * 1.25;
+        const u = !atk ? 0 : (cc && !cc.loop ? Math.min(animT / dur, 0.999) : (animT % dur) / dur);
+        const swinging = atk && u > 0.34 && u < 0.72;
+        if (bp.updateTrail && p && p.weaponMesh) {
+          bp.updateTrail(model, swinging, elapsed, scene, wpDef.slashColor || 0x38bdf8);
+        }
+        if (foe.visible && simState.kontak && swinging && u > 0.48 && u < 0.56) {
+          foeShake = 1;
+        }
+      }
+
+      drawHelpers();
+      if (rightTab === 'Rig' && rigUI.sync) rigUI.sync();
+      if (bp && bp.updateEffects) bp.updateEffects(dt);
+      if (foe.visible) {
+        foeShake = Math.max(0, foeShake - dt * 5);
+        foe.position.x = Math.sin(elapsed * 55) * foeShake * 0.09;
+      }
+
+      cam.position.set(
+        Math.sin(orbit.a) * Math.cos(orbit.b) * orbit.r,
+        orbit.ty + Math.sin(orbit.b) * orbit.r,
+        Math.cos(orbit.a) * Math.cos(orbit.b) * orbit.r
+      );
+      cam.lookAt(0, orbit.ty, 0);
+      renderer.render(scene, cam);
+    }
+
+    // =========================================================================
+    // 16. INISIALISASI STUDIO SAAT WINDOW LOAD
+    // =========================================================================
+    window.onload = async function () {
+      let restored = null;
+      try {
+        restored = await loadSaved();
+        if (!restored) {
+          d = JSON.parse($('#pkg').textContent);
+          bp = compilePackage(d);
+          build = new Function('return ' + d.build)();
+        }
+      } catch (err) {
+        console.error(err);
+        toast('Gagal inisialisasi paket karakter: ' + err.message, 'err', 5000);
+        return;
+      }
+
+      // Di layar kecil (tablet/mobile) sembunyikan side drawer di awal agar viewport lega
+      if (window.innerWidth <= 960) {
+        document.body.classList.add('no-left', 'no-right');
+        $('#rail-toggle-left').classList.remove('active');
+        $('#rail-toggle-right').classList.remove('active');
+      }
+
+      // Timeline animasi tertutup saat awal dibuka (Ctrl+J untuk menampilkan)
+      document.body.classList.add('no-bottom');
+      $('#rail-toggle-bottom').classList.remove('active');
+
+      applyViewportTheme('blueprint');
+      setupEvents();
+      resizeViewport();
+      refreshAll();
+      syncPlayBtn();
+      hist = [snapshot()];
+      markDirty(false);
+      const nama = document.getElementById('proj-name');
+      if (nama) nama.value = projName();
+      if (restored) toast('Karakter dimuat dari ' + restored, 'ok', 3500);
+      window.addEventListener('beforeunload', e => { if (isDirty) { e.preventDefault(); e.returnValue = ''; } });
+      requestAnimationFrame(animate);
+    };
+  </script>
+  <!-- SIMPAN KE PROYEK (mulai) -->
+  <style>
+    #proj-save-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      margin-left: 2px;
+      padding: 2px;
+      flex-shrink: 0;
+      background: var(--bg-app);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      transition: border-color .15s;
+    }
+    #proj-save-group:focus-within {
+      border-color: #2b7fa8;
+    }
+    #proj-name {
+      width: 88px;
+      min-width: 0;
+      height: 22px;
+      padding: 0 6px;
+      border: 0;
+      outline: none;
+      background: transparent;
+      color: var(--text-main);
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    #proj-name::placeholder {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    #top-header #proj-save {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: #14384a;
+      border: 1px solid #2b7fa8;
+      color: #7dd3fc;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background .15s, color .15s, border-color .15s;
+    }
+    #top-header #proj-save:hover:not(:disabled) {
+      background: #1a4a62;
+      color: #fff;
+    }
+    #top-header #proj-save:disabled {
+      opacity: .65;
+      cursor: wait;
+    }
+    #top-header #proj-save.saved {
+      background: #0f9d6c;
+      border-color: #0f9d6c;
+      color: #fff;
+    }
+    @media (max-width: 1180px) {
+      #proj-name { width: 68px; }
+    }
+  </style>
+  <script>
+    (() => {
+      const header = document.getElementById('top-header');
+      if (!header) return;
+
+      const wrap = document.createElement('div');
+      wrap.id = 'proj-save-group';
+      wrap.innerHTML =
+        '<input id="proj-name" value="hero" maxlength="40" placeholder="nama_karakter" aria-label="Nama berkas karakter proyek" title="Nama berkas di content/characters/">' +
+        '<button id="proj-save" type="button" title="Simpan langsung ke content/characters/ (Server Lokal)">' +
+        '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+        '<path d="M12 13v8M8 17l4-4 4 4" />' +
+        '<path d="M20 16.5A4.5 4.5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.3" />' +
+        '</svg>' +
+        '<span>Simpan Proyek</span>' +
+        '</button>';
+
+      const localSaveBtn = document.getElementById('btn-save-local');
+      if (localSaveBtn && localSaveBtn.parentElement) {
+        localSaveBtn.parentElement.insertAdjacentElement('afterend', wrap);
+      } else {
+        header.appendChild(wrap);
+      }
+
+      const nameInput = document.getElementById('proj-name');
+      const saveBtn = document.getElementById('proj-save');
+      const defaultBtnHtml = saveBtn.innerHTML;
+      let resetTimer = null;
+
+      /** Menjalankan penyimpanan karakter aktif ke server proyek lokal. */
+      const saveToProject = async () => {
+        const id = nameInput.value.trim().toLowerCase();
+        if (!/^[a-z0-9_-]{1,40}$/.test(id)) {
+          toast('Nama hanya boleh huruf kecil a-z, 0-9, - dan _', 'err', 3500);
+          nameInput.focus();
+          return;
+        }
+        nameInput.value = id;
+        saveBtn.disabled = true;
+        saveBtn.classList.remove('saved');
+        saveBtn.textContent = 'Menyimpan...';
+        if (resetTimer) clearTimeout(resetTimer);
+        try {
+          d.savedAt = Date.now();
+          writeBrowser();
+          try { localStorage.setItem(PROJ_NAME_KEY, id); } catch (e) {}
+          const res = await fetch('/api/save/characters/' + encodeURIComponent(id), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(buildExportPayload())
+          });
+          const msg = await res.text();
+          if (!res.ok) throw new Error(msg || String(res.status));
+          markDirty(false);
+          saveBtn.classList.add('saved');
+          saveBtn.textContent = '✓ Tersimpan';
+          toast('Tersimpan: ' + msg, 'ok');
+          resetTimer = setTimeout(() => {
+            saveBtn.classList.remove('saved');
+            saveBtn.innerHTML = defaultBtnHtml;
+          }, 1600);
+        } catch (e) {
+          saveBtn.innerHTML = defaultBtnHtml;
+          toast('Gagal simpan: ' + e.message, 'err', 4000);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      };
+
+      ['keydown', 'keyup', 'keypress'].forEach((ev) => {
+        nameInput.addEventListener(ev, (e) => {
+          e.stopPropagation();
+          if (ev === 'keydown' && e.key === 'Enter') {
+            e.preventDefault();
+            saveToProject();
+          }
+        });
+      });
+      saveBtn.onclick = saveToProject;
+      window.saveToProject = saveToProject;
+    })();
+  </script>
+  <!-- SIMPAN KE PROYEK (selesai) -->
+</body>
+
+</html>
+

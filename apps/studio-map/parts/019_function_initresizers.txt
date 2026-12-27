@@ -217,6 +217,12 @@
       };
       $('#p-subcol-del').onclick = () => {
         const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (!en || state.colEdit.subIdx < 0) return;
+        const deleted = en.subColliders[state.colEdit.subIdx];
+        const generatedLabel = generatedStairColliderLabel(deleted);
+        if (generatedLabel) {
+          en.stairColliderTombstones = en.stairColliderTombstones || [];
+          if (!en.stairColliderTombstones.includes(generatedLabel)) en.stairColliderTombstones.push(generatedLabel);
+        }
         en.subColliders.splice(state.colEdit.subIdx, 1); state.colEdit.subIdx = -1;
         updateColliderHelper(en); refreshInspectorUI(); refreshOutliner();
       };
@@ -224,6 +230,7 @@
         const en = state.entities.find((e) => e.id === state.selectedIds[0]); if (!en) return;
         const tgt = getActiveColliderTarget(en);
         if (tgt.isSub) {
+          markSubColliderManual(tgt.obj);
           Object.assign(tgt.obj, { mode: $('#p-col-mode').value, type: $('#p-col-type').value, h: +$('#p-col-h').value || 1, ox: +$('#p-col-ox').value || 0, oy: +$('#p-col-oy').value || 0, oz: +$('#p-col-oz').value || 0, hw: +$('#p-col-hw').value || 0.5, hd: +$('#p-col-hd').value || 0.5, step: +$('#p-col-step').value || 0, ramp: $('#p-col-ramp').checked, rail: $('#p-col-rail').checked });
         } else {
           Object.assign(en, { colMode: $('#p-col-mode').value, colType: $('#p-col-type').value, colH: +$('#p-col-h').value || 1, colOX: +$('#p-col-ox').value || 0, colOY: +$('#p-col-oy').value || 0, colOZ: +$('#p-col-oz').value || 0, colHW: +$('#p-col-hw').value || 0.5, colHD: +$('#p-col-hd').value || 0.5, colStep: +$('#p-col-step').value || 0, colRamp: $('#p-col-ramp').checked, colRail: $('#p-col-rail').checked });
@@ -254,9 +261,16 @@
         en.name = $('#p-name').value;
         en.pos = [+$('#p-px').value, +$('#p-py').value, +$('#p-pz').value];
         en.rot = [(+$('#p-rx').value) * Math.PI / 180, (+$('#p-ry').value) * Math.PI / 180, (+$('#p-rz').value) * Math.PI / 180];
+        const oldScale = [...en.scale];
         en.scale = [Math.max(0.1, +$('#p-sx').value), Math.max(0.1, +$('#p-sy').value), Math.max(0.1, +$('#p-sz').value)];
-        const m = entityMeshMap.get(en.id); if (m) { m.position.set(...en.pos); m.rotation.set(...en.rot); m.scale.set(...en.scale); }
-        updateColliderHelper(en); refreshSelectionVisuals(); refreshOutliner();
+        const scaleChanged = oldScale.some((value, i) => Math.abs(value - en.scale[i]) > 1e-6);
+        if (scaleChanged && isScaleAwareStairAsset(en)) rebuildScaleAwareEntity(en);
+        else {
+          const m = entityMeshMap.get(en.id); if (m) { m.position.set(...en.pos); m.rotation.set(...en.rot); m.scale.set(...en.scale); }
+          updateColliderHelper(en);
+        }
+        refreshSelectionVisuals(); refreshOutliner();
+        if (scaleChanged && isScaleAwareStairAsset(en)) pushHistory();
       };
       ['p-name', 'p-px', 'p-py', 'p-pz', 'p-rx', 'p-ry', 'p-rz', 'p-sx', 'p-sy', 'p-sz'].forEach((id) => document.getElementById(id).onchange = applyTransform);
       $('#p-tint').onchange = (e) => { const en = state.entities.find((x) => x.id === state.selectedIds[0]); if (en) { en.tint = e.target.value; mountEntityMesh(en); } };
@@ -456,7 +470,19 @@
       } catch (e) {}
       setTimeout(muatPustaka, 0);
 
-      applySkyPreset('day'); syncWorldUI(); renderBiomeSwatches(); populateDesaValoria(); renderAssetLibrary();
+      applySkyPreset('day'); syncWorldUI(); renderBiomeSwatches(); populateDesaValoria();
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const project = JSON.parse(saved);
+          if (!project || !project.world || !Array.isArray(project.entities)) throw new Error('Format proyek browser tidak valid.');
+          loadProjectData(project);
+        }
+      } catch (e) {
+        console.error('[Map Studio] Gagal memuat proyek tersimpan:', e);
+        showToast('Proyek tersimpan tidak dapat dimuat: ' + e.message, 'err');
+      }
+      renderAssetLibrary();
       try { state.lockRotY = localStorage.getItem('valoria_lock_rot_y') === '1'; } catch (e) {}
       $('#btn-lock-y').onclick = () => {
         state.lockRotY = !state.lockRotY; updateGizmoShape();

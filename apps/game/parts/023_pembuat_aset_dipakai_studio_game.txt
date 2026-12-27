@@ -63,28 +63,40 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(Decor.init,0));
     const rect=(a,b,d,e,col)=>{path([[a,b],[d,b],[d,e],[a,e]]);ctx.closePath();ctx.fillStyle=col;ctx.fill();};
     const dot=(x,z,r,col,edge)=>{const q=T(x,z);if(!seen(q))return;ctx.beginPath();ctx.arc(q[0],q[1],r,0,6.3);ctx.fillStyle=col;ctx.fill();if(edge){ctx.lineWidth=1.5;ctx.strokeStyle='#000';ctx.stroke();}};
     const mark=(x,z,text,size)=>{const q=T(x,z);if(!seen(q))return;ctx.font=size+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText(text,q[0],q[1]);ctx.fillStyle='#fff';ctx.fill&&ctx.fillText(text,q[0],q[1]);};
-    ctx.fillStyle='#26332a';ctx.fillRect(0,0,W,W);rect(-B,-B,B,B,'#5f8a4e');
-    rect(-57,-57,57,-50,'#367d9b');rect(-57,-50,-50,50,'#367d9b');rect(50,-50,57,50,'#367d9b');rect(-57,50,-4,57,'#367d9b');rect(4,50,57,57,'#367d9b');
-    path([[-48,-48],[48,-48],[48,48],[4,48]]);ctx.lineWidth=2*k;ctx.strokeStyle='#c9c2b4';ctx.stroke();path([[-4,48],[-48,48],[-48,-48]]);ctx.stroke();
-    rect(-13,-11,13,11,'#8e8981');rect(-8,-6,8,6,'#b9b3a8');rect(-4,48,4,59,'#b7a78b');
-    [[[0,64],[0,48],[0,35],[0,27]],[[-25,25],[25,25]],[[-23,-23],[23,-23]],[[-23,-23],[-23,25]],[[23,-23],[23,25]]].forEach((pts,i)=>{path(pts);ctx.lineWidth=(i===0?5.2:3.2)*k;ctx.strokeStyle='#c9b48c';ctx.stroke();});
-    dot(0,27,8.5*k,'#d8d2c6');MAP_CONFIG.village.houses.forEach(h=>rect(h.x-3.8,h.z-3.3,h.x+3.8,h.z+3.3,'#8a5a44'));
-    (w.obstacles||[]).forEach(o=>{const sx=o.maxX-o.minX,sz=o.maxZ-o.minZ;if(!Number.isFinite(sx))return;if(sx<2&&sz<2)dot((o.minX+o.maxX)/2,(o.minZ+o.maxZ)/2,Math.max(1.6,sx*k*0.7),'#2f5a2c');else rect(o.minX,o.minZ,o.maxX,o.maxZ,'#8a6a52');});
+    const MD=window.VALORIA_MAP_DATA;
     const small=full?1:1.3;
-    CONFIG.shops.forEach(sh=>{rect(sh.x-3,sh.z-2.6,sh.x+3,sh.z+2.6,'#e8be5a');mark(sh.x,sh.z,full?'🏪 '+sh.npcName:'🏪',12*small);});
+    if(MD&&MD.bakeCanvas&&MD.ready){
+      ctx.fillStyle='#1c2620';ctx.fillRect(0,0,W,W);
+      ctx.save();ctx.translate(c,c);ctx.rotate(yaw);ctx.scale(k,k);ctx.translate(-cx,-cz);
+      ctx.drawImage(MD.bakeCanvas,-MD.width*0.5,-MD.depth*0.5,MD.width,MD.depth);
+      (MD.entities||[]).forEach(e=>{if(e.hidden||e.assetId!=='safe_zone')return;const r=(e.meta&&e.meta.radius)||Math.max((e.scale&&e.scale[0])||1,(e.scale&&e.scale[2])||1)*4||12;ctx.beginPath();ctx.arc(e.pos[0],e.pos[2],r,0,Math.PI*2);ctx.fillStyle='rgba(52,211,153,0.12)';ctx.fill();ctx.lineWidth=1.5/Math.max(k,0.1);ctx.setLineDash([4/Math.max(k,0.1),3/Math.max(k,0.1)]);ctx.strokeStyle='#34d399';ctx.stroke();ctx.setLineDash([]);});
+      ctx.restore();
+      const npcs=window.VALORIA_NPC_ENT||[];
+      npcs.forEach(({e})=>{const sh=CONFIG.shops.find(s=>'npc_'+s.id===e.assetId);const ic=sh?'🏪':'🛡️';const nm=sh?sh.npcName:(e.name||'Penjaga');dot(e.pos[0],e.pos[2],(full?7:5)*small,sh?'#e8be5a':'#60a5fa',true);mark(e.pos[0],e.pos[2],full?ic+' '+nm:ic,11*small);});
+    }else{
+      ctx.fillStyle='#26332a';ctx.fillRect(0,0,W,W);rect(-B,-B,B,B,'#5f8a4e');
+      rect(-57,-57,57,-50,'#367d9b');rect(-57,-50,-50,50,'#367d9b');rect(50,-50,57,50,'#367d9b');rect(-57,50,-4,57,'#367d9b');rect(4,50,57,57,'#367d9b');
+      path([[-48,-48],[48,-48],[48,48],[4,48]]);ctx.lineWidth=2*k;ctx.strokeStyle='#c9c2b4';ctx.stroke();path([[-4,48],[-48,48],[-48,-48]]);ctx.stroke();
+      rect(-13,-11,13,11,'#8e8981');rect(-8,-6,8,6,'#b9b3a8');rect(-4,48,4,59,'#b7a78b');
+      [[[0,64],[0,48],[0,35],[0,27]],[[-25,25],[25,25]],[[-23,-23],[23,-23]],[[-23,-23],[-23,25]],[[23,-23],[23,25]]].forEach((pts,i)=>{path(pts);ctx.lineWidth=(i===0?5.2:3.2)*k;ctx.strokeStyle='#c9b48c';ctx.stroke();});
+      dot(0,27,8.5*k,'#d8d2c6');MAP_CONFIG.village.houses.forEach(h=>rect(h.x-3.8,h.z-3.3,h.x+3.8,h.z+3.3,'#8a5a44'));
+      (w.obstacles||[]).forEach(o=>{const sx=o.maxX-o.minX,sz=o.maxZ-o.minZ;if(!Number.isFinite(sx))return;if(sx<2&&sz<2)dot((o.minX+o.maxX)/2,(o.minZ+o.maxZ)/2,Math.max(1.6,sx*k*0.7),'#2f5a2c');else rect(o.minX,o.minZ,o.maxX,o.maxZ,'#8a6a52');});
+      CONFIG.shops.forEach(sh=>{rect(sh.x-3,sh.z-2.6,sh.x+3,sh.z+2.6,'#e8be5a');mark(sh.x,sh.z,full?'🏪 '+sh.npcName:'🏪',12*small);});
+    }
     const FA=window.Farm,DE=window.Decor,stall=FA&&FA.stall();if(stall)mark(stall.position.x,stall.position.z,full?'🌱 Toko Tani':'🌱',12*small);
     (FA?FA.plots():[]).forEach(o=>rect(o.d.x-0.9,o.d.z-0.9,o.d.x+0.9,o.d.z+0.9,o.d.crop?(o.d.g>=1?'#ffd34d':'#7fd35a'):'#6b4327'));
     (DE&&DE.list?DE.list():[]).forEach(d=>mark(d.x,d.z,ICON[d.a.type]||'◆',11));
     ((game.enemyMgr||{}).enemies||[]).forEach(e=>{if(e.alive===false)return;if(/golem/i.test(JSON.stringify([e.type,e.name,e.def&&e.def.id,e.def&&e.def.name])))mark(e.x,e.z,'🗿',18*small);else dot(e.x,e.z,4*small,'#e8453a',true);});
     const q=T(p.position.x,p.position.z);ctx.save();ctx.translate(q[0],q[1]);ctx.rotate(Math.PI-p.facingYaw+yaw);ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,8);ctx.lineTo(0,3);ctx.lineTo(-7,8);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='#000';ctx.stroke();ctx.restore();
+    if(!full){const nx=c+sn*(c-11),ny=c-cs*(c-11);ctx.font='bold 10px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeStyle='#000';ctx.strokeText('N',nx,ny);ctx.fillStyle='#ffe4a8';ctx.fillText('N',nx,ny);}
   }
-  function paint(){if(over.style.display==='none')return;const B=CONFIG.world.playBoundary,W=big.width;draw(big.getContext('2d'),W,0,0,W/(B*2+6),0,true);}
+  function paint(){if(over.style.display==='none')return;const MD=window.VALORIA_MAP_DATA,B=CONFIG.world.playBoundary,W=big.width,span=MD?Math.max(MD.width,MD.depth)+4:(B*2+6);draw(big.getContext('2d'),W,0,0,W/span,0,true);}
   const toggle=()=>{if(over.style.display==='none'){if(game.state!=='playing')return;over.style.display='flex';if(document.pointerLockElement){game.state='farmshop';document.exitPointerLock();}game.state='farmshop';game.input.keys.clear();paint();}else{over.style.display='none';game.state='playing';}};
   function init(){
     game=window.valoriaGame;
     UI.drawMinimap=(player)=>{const cv=document.getElementById('minimap');if(!cv)return;draw(cv.getContext('2d'),cv.width,player.position.x,player.position.z,cv.width/96,player.camYaw,false);};
     over=document.createElement('div');over.id='world-map';over.style.cssText='display:none;position:fixed;inset:0;z-index:10002;background:rgba(5,8,12,.82);flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;font:12px sans-serif';
-    over.innerHTML='<canvas width="720" height="720" style="width:min(94vw,78vh);height:min(94vw,78vh);border:2px solid #c9a44a;border-radius:12px"></canvas><div>🏪 Toko · 🌱 Tani · 🗿 Golem · 🔴 Musuh · ▲ Kamu</div><button type="button" style="padding:8px 16px;border-radius:9px;border:1px solid #c9a44a;background:#1b2233;color:#ffe4a8">✕ Tutup Peta</button>';
+    over.innerHTML='<canvas width="720" height="720" style="width:min(94vw,78vh);height:min(94vw,78vh);border:2px solid #c9a44a;border-radius:12px"></canvas><div>🏪 Toko · 🛡️ NPC · 🌱 Tani · 🗿 Golem · 🔴 Musuh · ▲ Kamu</div><button type="button" style="padding:8px 16px;border-radius:9px;border:1px solid #c9a44a;background:#1b2233;color:#ffe4a8">✕ Tutup Peta</button>';
     document.body.appendChild(over);big=over.querySelector('canvas');over.querySelector('button').onclick=toggle;
     const wrap=document.getElementById('minimap-wrap');wrap.style.pointerEvents='auto';wrap.style.cursor='pointer';wrap.addEventListener('click',toggle);
     const st=document.createElement('style');st.textContent='#minimap-wrap{width:170px!important}'+(MOBILE?'#minimap-wrap{width:108px!important;zoom:1!important}':'');document.head.appendChild(st);
@@ -175,6 +187,8 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
 
       window.addEventListener('DOMContentLoaded', () => {
         window.valoriaGame = new ValoriaGame();
+        if (typeof CONFIG !== 'undefined') window.CONFIG = CONFIG;
+        if (typeof LowPolyFactory !== 'undefined') window.LowPolyFactory = LowPolyFactory;
 
         LowPolyFactory.loadIcyWeapons('./free_low-poly_icy_weapons_pack.glb')
           .then(() => {

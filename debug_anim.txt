@@ -1,0 +1,122 @@
+=== content/characters/hero.character.json | idle (1497 chars) ===
+const { isTwoHand } = ctx;
+const b = Math.sin(elapsed * 2.1);
+const s = Math.sin(elapsed * 1.05);
+model.position.set(0, 0, 0);
+model.rotation.x = 0;
+model.rotation.z = 0;
+p.torso.position.y = 0.89 + b * 0.012;
+p.torso.rotation.set(0.02 + b * 0.014, s * 0.032, 0);
+p.head.rotation.set(-0.02 - b * 0.012, -s * 0.048, 0);
+if (isTwoHand) {
+    p.armR.rotation.set(-0.42 + b * 0.024, -0.22, -0.18);
+    p.forearmR.rotation.set(-0.72 + b * 0.016, 0, 0);
+    p.armL.rotation.set(-0.48 + b * 0.020, 0.38, 0.16);
+    p.forearmL.rotation.set(-0.82 + b * 0.014, 0, 0);
+    if (p.weaponPivot) p.weaponPivot.rotation.set(1.08, 0, 0.25);
+} else {
+    p.armR.rotation.set(-0.14 + b * 0.024, -0.08, -0.16);
+    p.forearmR.rotation.set(-0.38 + b * 0.018, 0, 0);
+    p.armL.rotation.set(-0.10 - b * 0.020, 0.10, 0.18);
+    p.forearmL.rotation.set(-0.30 - b * 0.015, 0, 0);
+}
+p.legR.rotation.set(0.03, 0, -0.04);
+p.legL.rotation.set(-0.03, 0, 0.04);
+p.shinR.rotation.set(0, 0, 0);
+p.shinL.rotation.set(0, 0, 0);
+if (p.capePivot) p.capePivot.rotation.x = 0.09 + Math.sin(elapsed * 2.2) * 0.045;
+if (p.capeLowerPivot) p.capeLowerPivot.rotation.x = 0.05 + Math.sin(elapsed * 2.2 - 0.8) * 0.065;
+if (model && model.userData) {
+    model.userData._chMp01AnimState = {
+        wristR: [0.06 + b * 0.04, -0.05, -0.04],
+        wristL: [0.05 - b * 0.04, 0.05, 0.04],
+        curlR: isTwoHand ? 0.78 : (0.34 + 0.06 * Math.sin(elapsed * 1.6)),
+        curlL: isTwoHand ? 0.78 : (0.30 + 0.06 * Math.cos(elapsed * 1.6))
+    };
+}
+
+=== content/characters/hero.character.json | sink (3900 chars) ===
+// --- Tuning Parameter Sink (Lentur, Smooth & Weightless di Bawah Air) ---
+// 1 siklus penuh tiap 2.0 detik (sesuai default Durasi klip 2s di Studio, Loop tetap ON).
+// Jika ingin tenggelam terasa lebih lambat/melayang, set Durasi klip ke 3s lalu ganti jadi:
+// const sinkFreq = (Math.PI * 2) / 3;
+const sinkFreq = Math.PI;
+const baseBob = -0.08;      // Sedikit lebih rendah dari float (-0.02); jatuh terus-menerus diatur fisika air game
+const sinkTilt = -0.34;     // Condong ke belakang ~19.5° (ubah ke 0 jika game sudah otomatis memiringkan badan)
+
+const t = animTime * sinkFreq;
+
+// Fase asimetris lembut kiri-kanan (seluruh kelipatan bulat 1*t dan 2*t -> loop 100% mulus)
+const armPhaseR = t - 0.25;
+const armPhaseL = t + 0.65; // Terpisah ~0.90 rad agar tidak gerak simetris seperti patung
+const legPhaseR = t - 0.35;
+const legPhaseL = t + 0.85; // Terpisah ~1.20 rad untuk ayunan kaki organik
+
+// Root: lintasan drift melingkar lembut (offset fase x-y) + ayunan badan halus
+model.position.x = 0.042 * Math.sin(t - 0.20);
+model.position.z = 0;
+model.position.y = baseBob + 0.042 * Math.sin(t - 1.15);
+model.rotation.x = sinkTilt + 0.055 * Math.sin(t);
+model.rotation.z = 0.050 * Math.sin(t - 0.30);
+
+// Torso: melengkung & berputar lembut menyusul gerak root (+0.45 rad lag)
+p.torso.position.y = 0.89;
+p.torso.rotation.set(
+    -0.06 + 0.055 * Math.sin(t - 0.45),
+    0.095 * Math.sin(t - 0.55),
+    0.065 * Math.sin(t - 0.70)
+);
+
+// Kepala: menengadah pasif ke arah permukaan & tertinggal paling akhir dari torso (+0.50 rad lag)
+p.head.rotation.set(
+    -0.18 + 0.075 * Math.sin(t - 0.95),
+    -0.085 * Math.sin(t - 1.05),
+    0.075 * Math.sin(t - 1.15)
+);
+
+// Lengan: lemas terangkat oleh water drag + riak halus 2*t + siku follow-through fisik
+// Saat lengan turun -> air menahan lengan bawah menekuk ke atas; saat terangkat -> siku melurus lembut
+const armXR = -1.70 - 0.24 * Math.sin(armPhaseR) - 0.03 * Math.sin(2 * armPhaseR);
+const spreadR = 0.74 + 0.22 * Math.cos(armPhaseR - 0.30);
+const forearmXR = -0.48 + 0.26 * Math.cos(armPhaseR - 0.45) + 0.035 * Math.cos(2 * armPhaseR - 0.80);
+
+const armXL = -1.66 - 0.24 * Math.sin(armPhaseL) - 0.03 * Math.sin(2 * armPhaseL);
+const spreadL = 0.74 + 0.22 * Math.cos(armPhaseL - 0.30);
+const forearmXL = -0.48 + 0.26 * Math.cos(armPhaseL - 0.45) + 0.035 * Math.cos(2 * armPhaseL - 0.80);
+
+p.armR.rotation.set(armXR, -0.11 * Math.sin(armPhaseR - 0.20), -spreadR);
+p.forearmR.rotation.set(forearmXR, 0, 0);
+p.armL.rotation.set(armXL, 0.11 * Math.sin(armPhaseL - 0.20), spreadL);
+p.forearmL.rotation.set(forearmXL, 0, 0);
+
+// Kaki: berat menggantung dengan lutut ikut bereaksi terhadap arah ayunan paha (damped follow-through)
+p.legR.rotation.set(
+    -0.08 + 0.19 * Math.sin(legPhaseR),
+    0,
+    -(0.11 + 0.05 * Math.cos(legPhaseR - 0.35))
+);
+p.legL.rotation.set(
+    -0.06 + 0.19 * Math.sin(legPhaseL),
+    0,
+    0.11 + 0.05 * Math.cos(legPhaseL - 0.35)
+);
+p.shinR.rotation.set(0.46 - 0.22 * Math.cos(legPhaseR - 0.45), 0, 0);
+p.shinL.rotation.set(0.46 - 0.22 * Math.cos(legPhaseL - 0.45), 0, 0);
+
+// Jubah: gelombang S-curve lembut (lapis atas lag 0.75 rad, lapis bawah lag 1.55 rad + riak ringan 2*t)
+if (p.capePivot) {
+    p.capePivot.rotation.x = 1.32 + 0.16 * Math.sin(t - 0.75) + 0.03 * Math.sin(2 * t - 1.20);
+}
+if (p.capeLowerPivot) {
+    p.capeLowerPivot.rotation.x = 0.36 + 0.22 * Math.sin(t - 1.55) + 0.05 * Math.sin(2 * t - 2.10);
+}
+
+// Pergelangan tangan & jari: paling rileks & tertinggal paling belakang mengikuti aliran lengan bawah
+if (model && model.userData) {
+    model.userData._chMp01AnimState = {
+        wristR: [-0.22 * Math.sin(armPhaseR - 0.90), 0, -0.08 - 0.07 * Math.cos(armPhaseR - 0.65)],
+        wristL: [-0.22 * Math.sin(armPhaseL - 0.90), 0, 0.08 + 0.07 * Math.cos(armPhaseL - 0.65)],
+        curlR: 0.19 + 0.08 * Math.sin(armPhaseR - 0.85),
+        curlL: 0.19 + 0.08 * Math.sin(armPhaseL - 0.85)
+    };
+}
