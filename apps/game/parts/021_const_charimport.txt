@@ -66,7 +66,14 @@
         }
         function make(p,rig){
           const m=build(BP,loadoutFor(p),data.body,data.transforms);
-          const pp=m.userData.parts,skip=new Set([pp.weaponMesh,pp.shieldMesh]);Object.values(m.userData.editMeta).forEach(x=>x&&skip.add(x.node));
+          const pp=m.userData.parts,shield=pp.shieldPivot,shieldMeta=m.userData.editMeta.shield;
+          if(shield&&shieldMeta){
+            shieldMeta.node=shield;
+            shieldMeta.basePos=shield.position.toArray();
+            shieldMeta.baseRot=[shield.rotation.x,shield.rotation.y,shield.rotation.z];
+            shieldMeta.baseScale=shield.scale.toArray();
+          }
+          const skip=new Set([pp.weaponMesh,pp.shieldMesh]);Object.values(m.userData.editMeta).forEach(x=>x&&skip.add(x.node));
           mergeStatic(m,skip);
           m.scale.multiplyScalar(rig.__h/1.75);
           return m;
@@ -303,10 +310,7 @@
           let fr=0,every=3;const draw=w.renderer.render.bind(w.renderer);w.renderer.render=(sc,cam)=>{if(fr++%every===0)w.renderer.shadowMap.needsUpdate=true;draw(sc,cam);};
           if(sh)sh.addEventListener('change',e=>{w.renderer.shadowMap.enabled=e.target.checked;w.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});});
           if(q)q.addEventListener('change',()=>{ratio=null;});
-          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}'+
-            '#vitals{zoom:.68}#minimap-wrap{zoom:.6}#money-hud{zoom:.7}#compass-wrap{zoom:.6;opacity:.75}#weapon-bar{zoom:.62}'+
-            '#touch-buttons{zoom:.76;opacity:.78}#joystick-zone{opacity:.6}#interact-prompt{zoom:.75}#chunk-map-wrap{display:none!important}'+
-            '';document.head.appendChild(css);
+          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}#chunk-map-wrap{display:none!important}';document.head.appendChild(css);
           const hud=document.createElement('div');hud.id='ci-fps';hud.className='setting-hint';
           let ratio=Math.min(window.devicePixelRatio||1,1.25),n=0,last=performance.now();
           const tick=now=>{n++;if(now-last>=2000){const fps=n*1000/(now-last);n=0;last=now;hud.textContent=Math.round(fps)+' FPS';
@@ -379,15 +383,7 @@
             map.onchange=()=>{try{localStorage.setItem('valoria_map_hp',map.checked?'1':'0');}catch(e){}setMap();};
             row('Tampilkan map',map);setMap();
             const fps=$('ci-fps');if(fps)panel.appendChild(fps);
-            const bar=document.createElement('div');bar.style.cssText='position:fixed;right:8px;top:calc(env(safe-area-inset-top,0px) + 72px);z-index:40;display:flex;gap:6px';
-            const make=(id,text,fn)=>{const b=document.createElement('button');b.id=id;b.type='button';b.textContent=text;
-              b.style.cssText='min-width:38px;height:34px;padding:0 9px;border-radius:9px;border:1px solid rgba(201,164,74,.7);background:rgba(16,20,30,.7);color:#ffe4a8;font-size:12px;touch-action:manipulation';
-              b.onclick=fn;bar.appendChild(b);};
-            make('ci-tas','🎒 Tas',()=>{if(game.state==='playing')game.openInventory();});
-            make('ci-set','⚙',()=>{if(game.state==='playing')game.openSettings();});
-            bar.querySelectorAll('button').forEach(b=>b.addEventListener('touchend',e=>{e.preventDefault();b.onclick();},{passive:false}));
-            document.body.appendChild(bar);
-            setInterval(()=>{bar.style.display=game.state==='playing'?'flex':'none';},300);
+            // Tombol Tas dan Pengaturan kini terpusat di #hud-actions agar tidak ganda.
           }
           initProjectSync();
         }

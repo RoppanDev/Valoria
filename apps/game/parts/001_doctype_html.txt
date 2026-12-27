@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Valoria Low-Poly — 3D Medieval Open World</title>
   <!-- Font bergaya medieval modern & antarmuka numerik tajam -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -416,7 +416,7 @@
     }
 
     /* Kanan atas: Tombol utility & F3 Debug */
-    #hud-actions { display:none !important;
+    #hud-actions {
       position: absolute;
       top: 14px;
       right: 14px;
@@ -1166,7 +1166,7 @@
         gap: 6px;
       }
       #compass-wrap {
-        display: none;
+        display: flex;
       }
       .shop-body {
         grid-template-columns: 1fr;
@@ -1191,7 +1191,7 @@
         width: 224px;
         top: 54px;
       }
-      #hud-actions { display:none !important;
+      #hud-actions {
         gap: 5px;
       }
       .icon-btn {

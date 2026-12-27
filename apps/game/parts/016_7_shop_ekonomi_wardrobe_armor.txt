@@ -11,9 +11,60 @@
 
         showToast(msg, type = 'info') {
           const box = document.getElementById('toast-container');
+          if (!box) return;
+          while (box.children.length >= 3) box.firstElementChild.remove();
           const el = document.createElement('div');
-          el.className = `toast ${type}`; el.textContent = msg; box.appendChild(el);
+          el.className = `toast ${type}`;
+          el.textContent = msg;
+          box.appendChild(el);
           setTimeout(() => el.remove(), 2450);
+        },
+
+        pushLoot(name, qty = 1, opts = {}) {
+          const feed = document.getElementById('loot-feed');
+          if (!feed) {
+            const sign = qty > 0 ? `+${qty}` : `${qty}`;
+            this.showToast(`${name} ${sign}`, qty < 0 ? 'info' : 'success');
+            return;
+          }
+          const maxItems = window.innerWidth <= 900 ? 4 : 5;
+          while (feed.children.length >= maxItems) {
+            const oldest = feed.firstElementChild;
+            if (!oldest) break;
+            oldest.remove();
+          }
+          const kind = opts.kind || (qty < 0 ? 'use' : 'gold');
+          const el = document.createElement('div');
+          el.className = `loot-item loot-${kind}`;
+
+          const ico = document.createElement('span');
+          ico.className = 'loot-ico';
+          ico.textContent = opts.icon || (kind === 'gold' ? '🪙' : kind === 'crop' ? '🌾' : kind === 'buy' ? '🛍' : kind === 'forge' ? '🔨' : '✦');
+
+          const meta = document.createElement('div');
+          meta.className = 'loot-meta';
+          const title = document.createElement('span');
+          title.className = 'loot-name';
+          title.textContent = String(name || 'Item');
+          meta.appendChild(title);
+          if (opts.note) {
+            const note = document.createElement('span');
+            note.className = 'loot-note';
+            note.textContent = String(opts.note);
+            meta.appendChild(note);
+          }
+
+          const badge = document.createElement('span');
+          badge.className = 'loot-qty';
+          const num = Number(qty);
+          if (opts.qtyText) badge.textContent = String(opts.qtyText);
+          else if (kind === 'gold' || kind === 'spend') badge.textContent = `${num > 0 ? '+' : ''}${num} G`;
+          else badge.textContent = `${num > 0 ? '+' : ''}${num}`;
+
+          el.append(ico, meta, badge);
+          feed.appendChild(el);
+          setTimeout(() => el.classList.add('is-leaving'), 3200);
+          setTimeout(() => el.remove(), 3600);
         },
 
         spawnFloatingText(text, worldPos, camera, cls = 'dmg') {
@@ -95,7 +146,7 @@
             const forgeCost = 40 * (level + 1);
             const forge = document.createElement('div'); forge.className = 'shop-item';
             forge.innerHTML = `<div class="shop-item-info"><span class="shop-item-name">Tempa ${weapon.name} · +${level}/5</span><span class="shop-item-desc">Tambah +4 DMG permanen setiap tingkat. Biaya tempa: ${forgeCost} Gold.</span></div><button class="shop-btn" ${level >= 5 || player.gold < forgeCost ? 'disabled' : ''}>${level >= 5 ? 'Maks +5' : `Tempa +${level + 1}`}</button>`;
-            forge.querySelector('button').addEventListener('click', () => { if (level >= 5 || player.gold < forgeCost) return; player.gold -= forgeCost; player.weaponLevels[weapon.id] = level + 1; SoundEngine.buy(); UI.showToast(`${weapon.name} berhasil ditempa +${level + 1}!`, 'success'); if (window.__valoriaGame) window.__valoriaGame._saveProgress(); UI.renderShop(player, onBuyOrEquipWeapon, onBuyResource, activeShop); UI.updateHUD(player, window.__valoriaGame?.enemyMgr); });
+            forge.querySelector('button').addEventListener('click', () => { if (level >= 5 || player.gold < forgeCost) return; player.gold -= forgeCost; player.weaponLevels[weapon.id] = level + 1; SoundEngine.buy(); UI.pushLoot(`${weapon.name} +${level + 1}`, 1, { kind: 'forge', icon: '🔨', note: `Tempa · -${forgeCost} G` }); if (window.__valoriaGame) window.__valoriaGame._saveProgress(); UI.renderShop(player, onBuyOrEquipWeapon, onBuyResource, activeShop); UI.updateHUD(player, window.__valoriaGame?.enemyMgr); });
             wList.appendChild(forge);
           }
 

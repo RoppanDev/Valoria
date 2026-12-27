@@ -25,10 +25,13 @@
         useItem(id) {
           const p = this.player, r = CONFIG.resources.find((x) => x.id === id);
           if (!r || !(p.inv[id] > 0)) return;
-          if (id === 'red_potion') { if (p.hp >= p.maxHp) { UI.showToast('HP sudah penuh', 'error'); return; } p.hp = Math.min(p.maxHp, p.hp + r.healAmount); SoundEngine.heal(); }
-          else if (id === 'bread' || id === 'water') { const k = id === 'bread' ? 'hunger' : 'thirst'; if ((p[k] === undefined ? 100 : p[k]) >= 99) { UI.showToast('Sudah kenyang', 'error'); return; } p[k] = Math.min(100, (p[k] === undefined ? 100 : p[k]) + r.restore); SoundEngine.heal(); }
-          else if (id === 'whetstone') { p.whetstoneTimer = r.duration; SoundEngine.buy(); }
+          let note = 'Digunakan';
+          if (id === 'red_potion') { if (p.hp >= p.maxHp) { UI.showToast('HP sudah penuh', 'error'); return; } p.hp = Math.min(p.maxHp, p.hp + r.healAmount); note = `+${r.healAmount} HP`; SoundEngine.heal(); }
+          else if (id === 'bread' || id === 'water') { const k = id === 'bread' ? 'hunger' : 'thirst'; if ((p[k] === undefined ? 100 : p[k]) >= 99) { UI.showToast('Sudah kenyang', 'error'); return; } p[k] = Math.min(100, (p[k] === undefined ? 100 : p[k]) + r.restore); note = `+${r.restore}% ${id === 'bread' ? 'Lapar' : 'Haus'}`; SoundEngine.heal(); }
+          else if (id === 'whetstone') { p.whetstoneTimer = r.duration; note = `+20% DMG (${r.duration}d)`; SoundEngine.buy(); }
           p.inv[id]--;
+          const useIcon = { red_potion: '🧪', bread: '🍞', water: '💧', whetstone: '✨' }[id] || '✦';
+          UI.pushLoot(r.name, -1, { kind: 'use', icon: useIcon, note });
         }
 
         _renderInventory() {
@@ -68,8 +71,8 @@
           const red = Math.round(Math.min(0.88, CONFIG.player.blockDamageReduction + p.shieldPurchases * CONFIG.player.blockShieldBonusPerTier) * 100);
           const hv = p.hunger === undefined ? 100 : p.hunger, tv = p.thirst === undefined ? 100 : p.thirst;
           set('inv-sum', `<div class="sn"><h4>Valoria Survivor</h4><small>${cw.name} · ${(p.studioParts&&Object.keys(p.studioParts).length)?'Studio Kustom':(aset?aset.name:'Equipment kustom')} · ${armorDef} DEF</small></div>` +
-            `<div class="sbx">${bar('HP', p.hp / p.maxHp * 100, Math.ceil(p.hp) + ' / ' + p.maxHp, 'linear-gradient(90deg,#b52a3e,#ff4d6a)')}${bar('Stamina', p.stamina, Math.round(p.stamina) + '%', 'linear-gradient(90deg,#c9a233,#f6d65a)')}${bar('Lapar', hv, Math.round(hv) + '%', 'linear-gradient(90deg,#c9701c,#f2a14a)')}${bar('Haus', tv, Math.round(tv) + '%', 'linear-gradient(90deg,#2a8fc4,#5cc8f2)')}</div>` +
-            `<div class="scg"><div class="sc"><small>Gold</small><b style="color:#ff4d6a">${p.gold} G</b></div><div class="sc"><small>Monster gugur</small><b>${p.kills}</b></div><div class="sc"><small>DMG efektif</small><b style="color:#5be37d">${p.getEffectiveDamage()}</b></div><div class="sc"><small>Pertahanan</small><b>${armorDef} DEF · ${armorMitigation}%</b></div><div class="sc"><small>Reduksi tangkis</small><b>${red}%</b></div></div>` +
+            `<div class="sbx">${bar('HP', p.hp / p.maxHp * 100, Math.ceil(p.hp) + ' / ' + p.maxHp, 'linear-gradient(90deg,#9d2424,#d94a38)')}${bar('Stamina', p.stamina, Math.round(p.stamina) + '%', 'linear-gradient(90deg,#c9a233,#f6d65a)')}${bar('Lapar', hv, Math.round(hv) + '%', 'linear-gradient(90deg,#c9701c,#f2a14a)')}${bar('Haus', tv, Math.round(tv) + '%', 'linear-gradient(90deg,#2a8fc4,#5cc8f2)')}</div>` +
+            `<div class="scg"><div class="sc"><small>Gold</small><b style="color:#f5d88b">${p.gold} G</b></div><div class="sc"><small>Monster gugur</small><b>${p.kills}</b></div><div class="sc"><small>DMG efektif</small><b style="color:#5be37d">${p.getEffectiveDamage()}</b></div><div class="sc"><small>Pertahanan</small><b>${armorDef} DEF · ${armorMitigation}%</b></div><div class="sc"><small>Reduksi tangkis</small><b>${red}%</b></div></div>` +
             `<div class="sbf"><small>BUFF AKTIF</small>${p.whetstoneTimer > 0 ? '+20% DMG · ' + Math.ceil(p.whetstoneTimer) + ' dtk' : 'Tidak ada buff aktif.'}</div>`);
           const wdo = !!this.wdOpen;
           document.getElementById('inv-lv').style.display = wdo ? 'none' : '';

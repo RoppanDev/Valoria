@@ -34,48 +34,82 @@
     </div>
   </section>
 
-  <!-- Antarmuka HUD Saat Bermain -->
+  <!-- Antarmuka HUD Saat Bermain (MMORPG Layout) -->
   <div id="hud">
-    <!-- Radial Survival HUD: status berjajar horizontal di atas minimap -->
-    <div id="gta-hud">
-      <div id="vitals">
-        <div class="vital" title="Darah">
-          <div class="vital-ring"><div id="hp-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hp" aria-hidden="true"></i></div>
-          <span id="hp-text">100 / 100</span>
+    <!-- Kiri Atas: Unit Frame Karakter + Bar Vital + Buff Aktif -->
+    <div id="gta-hud" class="mmorpg-unit-frame">
+      <div class="uf-top">
+        <div class="uf-avatar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#f5d88b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/>
+            <path d="M9 11l2 2 4-4"/>
+          </svg>
         </div>
-        <div class="vital" title="Stamina">
-          <div class="vital-ring"><div id="stamina-fill" class="bar-fill" style="--progress:100"></div><i id="ico-st" aria-hidden="true"></i></div>
-          <span id="stamina-text">100%</span>
-        </div>
-        <div class="vital" title="Lapar">
-          <div class="vital-ring"><div id="hunger-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hu" aria-hidden="true"></i></div>
-          <span id="hunger-text">100%</span>
-        </div>
-        <div class="vital" title="Haus">
-          <div class="vital-ring"><div id="thirst-fill" class="bar-fill" style="--progress:100"></div><i id="ico-th" aria-hidden="true"></i></div>
-          <span id="thirst-text">100%</span>
+        <div class="uf-info">
+          <div class="uf-name-row">
+            <span class="uf-name">VALORIA SURVIVOR</span>
+            <span class="uf-lvl">ADV</span>
+          </div>
+          <div id="vitals" class="uf-bars">
+            <div class="vital vital-hp" title="Darah">
+              <div class="vital-ring"><div id="hp-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hp" aria-hidden="true"></i></div>
+              <span class="uf-lbl">HP</span>
+              <span id="hp-text" class="uf-val">100 / 100</span>
+            </div>
+            <div class="vital vital-st" title="Stamina">
+              <div class="vital-ring"><div id="stamina-fill" class="bar-fill" style="--progress:100"></div><i id="ico-st" aria-hidden="true"></i></div>
+              <span class="uf-lbl">ST</span>
+              <span id="stamina-text" class="uf-val">100%</span>
+            </div>
+            <div class="vital vital-hu" title="Lapar">
+              <div class="vital-ring"><div id="hunger-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hu" aria-hidden="true"></i></div>
+              <span class="uf-lbl">LP</span>
+              <span id="hunger-text" class="uf-val">100%</span>
+            </div>
+            <div class="vital vital-th" title="Haus">
+              <div class="vital-ring"><div id="thirst-fill" class="bar-fill" style="--progress:100"></div><i id="ico-th" aria-hidden="true"></i></div>
+              <span class="uf-lbl">HS</span>
+              <span id="thirst-text" class="uf-val">100%</span>
+            </div>
+          </div>
         </div>
       </div>
+      <div id="buff-container"></div>
+    </div>
+
+    <!-- Kanan Atas: Menu Cepat + Gold + Minimap Bulat + Koordinat -->
+    <div id="hud-right-cluster">
+      <div id="hud-actions" aria-label="Menu cepat">
+        <button id="btn-inventory" class="icon-btn" type="button" title="Tas (I)" aria-label="Tas">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+          <span class="hud-btn-label">TAS</span>
+        </button>
+        <button id="btn-settings" class="icon-btn" type="button" title="Pengaturan (P / Esc)" aria-label="Pengaturan">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="hud-btn-label">ATUR</span>
+        </button>
+        <button id="btn-audio" class="icon-btn" type="button" title="Suara Aktif/Senyap" aria-label="Suara" aria-pressed="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span class="hud-btn-label">AUDIO</span>
+        </button>
+        <button id="btn-f3" class="icon-btn" type="button" title="Toggle Debug Culling (F3)" aria-label="Debug F3">F3</button>
+        <button id="btn-help" class="icon-btn" type="button" title="Panduan Kontrol" aria-label="Panduan Kontrol">?</button>
+      </div>
+      <div id="money-hud"><span id="hud-gold">60</span><small>G</small></div>
       <div id="minimap-wrap">
         <canvas id="minimap" width="360" height="360"></canvas>
         <div id="minimap-zone">Desa Valoria</div>
       </div>
-      <div id="buff-container"></div>
+      <div id="minimap-coords">X: 0, Z: 0</div>
     </div>
-    <div id="money-hud"><span id="hud-gold">60</span><small>G</small></div>
 
     <!-- Kompas navigasi tengah atas -->
     <div id="compass-wrap" aria-label="Kompas arah">
       <div id="compass-strip"></div>
     </div>
 
-    <!-- Tombol kanan atas -->
-    <div id="hud-actions">
-      <button id="btn-inventory" class="icon-btn" title="Tas (I)">TAS [I]</button>
-      <button id="btn-audio" class="icon-btn" title="Suara Aktif/Senyap">AUDIO</button>
-      <button id="btn-f3" class="icon-btn" title="Toggle Debug Culling (F3)">F3</button>
-      <button id="btn-help" class="icon-btn" title="Panduan Kontrol">?</button>
-    </div>
+    <!-- Feed log loot, panen, transaksi toko, dan penggunaan item (Kiri Tengah) -->
+    <div id="loot-feed" aria-live="polite" aria-label="Log perolehan dan penggunaan item"></div>
 
     <!-- Overlay Debug Culling F3 -->
     <aside id="debug-panel" class="med-panel">
@@ -101,9 +135,8 @@
         <span class="debug-label">Monster Hidup</span>
         <span id="dbg-enemies" class="debug-val">0</span>
       </div>
-  
-  
-    <div id="chunk-map-wrap">
+
+      <div id="chunk-map-wrap">
         <canvas id="chunk-minimap" width="128" height="128"></canvas>
         <div class="chunk-legend">
           <span><i class="leg-dot" style="background:#46c968;"></i>Frustum</span>

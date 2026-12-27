@@ -3310,7 +3310,16 @@ return {
     const slotIds = slot => { syncCustom(); return Array.isArray(SLOTS[slot]) ? SLOTS[slot] : Object.keys(bp.BLUEPRINT_CATALOG[SLOTS[slot]]); };
 
     function makeModel(lo) {
-      return build(bp, lo, d.body, d.transforms);
+      const m = build(bp, lo, d.body, d.transforms);
+      const shield = m.userData.parts.shieldPivot;
+      const shieldMeta = m.userData.editMeta.shield;
+      if (shield && shieldMeta) {
+        shieldMeta.node = shield;
+        shieldMeta.basePos = shield.position.toArray();
+        shieldMeta.baseRot = [shield.rotation.x, shield.rotation.y, shield.rotation.z];
+        shieldMeta.baseScale = shield.scale.toArray();
+      }
+      return m;
     }
 
     function pose(m, a, time) {
@@ -5847,12 +5856,12 @@ window.onload=()=>requestAnimationFrame(loop);
       // Orbit mouse & touch
       const cv = renderer.domElement;
       cv.addEventListener('pointerdown', (e) => {
-        if (isGizmoDrag) return;
+        if (isGizmoDrag || gz.dragging || gz.axis !== null) return;
         dragState = [e.clientX, e.clientY];
         cv.setPointerCapture(e.pointerId);
       });
       cv.addEventListener('pointermove', (e) => {
-        if (!dragState || isGizmoDrag) return;
+        if (!dragState || isGizmoDrag || gz.dragging) return;
         orbit.a -= (e.clientX - dragState[0]) * 0.0085;
         orbit.b = Math.max(-0.22, Math.min(1.28, orbit.b + (e.clientY - dragState[1]) * 0.0075));
         dragState = [e.clientX, e.clientY];
@@ -5868,7 +5877,9 @@ window.onload=()=>requestAnimationFrame(loop);
       // Alat Pilih (Q): klik bagian tubuh / aset langsung terpilih
       const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
       let clickStart = null;
-      cv.addEventListener('pointerdown', (e) => { clickStart = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; });
+      cv.addEventListener('pointerdown', (e) => {
+        clickStart = e.isPrimary && e.button === 0 && !gz.dragging && gz.axis === null ? [e.clientX, e.clientY] : null;
+      });
       cv.addEventListener('pointerup', (e) => {
         const from = clickStart; clickStart = null;
         if (!from || activeTool !== 'select' || !model) return;

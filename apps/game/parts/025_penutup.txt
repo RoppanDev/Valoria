@@ -1,2 +1,280 @@
+<script id="valoria-hud-v4-js">
+(function () {
+  'use strict';
+  if (window.__valoriaHudV4Init) return;
+  window.__valoriaHudV4Init = true;
+
+  var KEY_SHOW_TOUCH = 'valoria_v4_show_touch';
+  var KEY_FORCE_MOBILE = 'valoria_v4_force_mobile';
+
+  function readFlag(key) {
+    try { return localStorage.getItem(key) === '1'; } catch (_) { return false; }
+  }
+  function saveFlag(key, val) {
+    try { localStorage.setItem(key, val ? '1' : '0'); } catch (_) {}
+  }
+
+  function labelForButton(btn) {
+    const raw = (
+      (btn.id || '') + ' ' +
+      (btn.getAttribute('title') || '') + ' ' +
+      (btn.getAttribute('aria-label') || '') + ' ' +
+      (btn.textContent || '')
+    ).toLowerCase();
+    if (/wardrobe|karakter|armor|equip|char|profil/.test(raw)) return 'Karakter';
+    if (/inv|tas|bag|backpack|ransel/.test(raw)) return 'Tas';
+    if (/skill|kemampuan|jurus/.test(raw)) return 'Skill';
+    if (/shop|toko|pedagang/.test(raw)) return 'Toko';
+    if (/setting|pengaturan|gear|opsi/.test(raw)) return 'Menu';
+    if (/audio|sound|suara|mute|musik|volume/.test(raw)) return 'Suara';
+    if (/f3|debug|render|culling/.test(raw)) return 'Debug';
+    if (/help|bantuan|kontrol|\?/.test(raw)) return 'Info';
+    if (/notif|bell|alert|pesan|event|hadiah/.test(raw)) return 'Notif';
+    if (/layout|tata|hud/.test(raw)) return 'Layout';
+    if (/home|rumah|desa/.test(raw)) return 'Desa';
+    if (/map|peta/.test(raw)) return 'Peta';
+    return '';
+  }
+
+  function enhanceAvatarAndBadge() {
+    const av = document.querySelector('#gta-hud .uf-avatar');
+    if (av && !av.dataset.v4Avatar) {
+      av.dataset.v4Avatar = '1';
+      av.innerHTML =
+        '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+          '<defs>' +
+            '<linearGradient id="v4Steel" x1="0" y1="0" x2="1" y2="1">' +
+              '<stop offset="0%" stop-color="#e3eaf2"/>' +
+              '<stop offset="52%" stop-color="#8b96a3"/>' +
+              '<stop offset="100%" stop-color="#48515c"/>' +
+            '</linearGradient>' +
+            '<linearGradient id="v4Gold" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="#ffe7a3"/>' +
+              '<stop offset="100%" stop-color="#a8731e"/>' +
+            '</linearGradient>' +
+            '<linearGradient id="v4Plume" x1="0" y1="0" x2="1" y2="1">' +
+              '<stop offset="0%" stop-color="#ef5a4d"/>' +
+              '<stop offset="100%" stop-color="#8f1e18"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<path d="M30 18 C22 7, 10 10, 10 23 C15 19, 21 18, 26 23 Z" fill="url(#v4Plume)"/>' +
+          '<path d="M30 16 C28 9, 22 6, 16 10 C22 10, 26 14, 28 19 Z" fill="#ff8473" opacity="0.65"/>' +
+          '<rect x="27" y="14" width="7" height="5" rx="1.5" fill="url(#v4Gold)"/>' +
+          '<path d="M12 58 C15 47, 23 43, 32 43 C41 43, 49 47, 52 58 Z" fill="#5e6874"/>' +
+          '<path d="M17 48 Q32 54 47 48" fill="none" stroke="url(#v4Gold)" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<path d="M19 30 C19 18, 45 18, 45 30 L47 42 L32 50 L17 42 Z" fill="url(#v4Steel)" stroke="#1d140a" stroke-width="1.6"/>' +
+          '<path d="M32 19 C41 19, 45 24, 45 30 L47 42 L32 50 Z" fill="rgba(16,22,30,0.34)"/>' +
+          '<path d="M19 29 Q32 33 45 29" fill="none" stroke="url(#v4Gold)" stroke-width="2.6"/>' +
+          '<path d="M32 19 L32 48" fill="none" stroke="url(#v4Gold)" stroke-width="2.1"/>' +
+          '<path d="M21 31 L43 31 L42 35 L34 35 L34 45 L30 45 L30 35 L22 35 Z" fill="#17110d"/>' +
+          '<rect x="24" y="32.2" width="4.4" height="1.6" rx="0.8" fill="#ffe18c" opacity="0.9"/>' +
+          '<rect x="35.6" y="32.2" width="4.4" height="1.6" rx="0.8" fill="#ffe18c" opacity="0.9"/>' +
+          '<path d="M23 26 C24 22, 28 21, 30 21" fill="none" stroke="rgba(255,255,255,0.62)" stroke-width="1.8" stroke-linecap="round"/>' +
+        '</svg>';
+    }
+
+    const ufTop = document.querySelector('#gta-hud .uf-top');
+    if (ufTop) {
+      ufTop.querySelectorAll('span, small, b').forEach(function (el) {
+        if (el.id || el.classList.contains('uf-name') || el.classList.contains('uf-lbl') || el.classList.contains('uf-val')) return;
+        if ((el.textContent || '').trim().toUpperCase() === 'ADV') {
+          el.classList.add('v4-uf-badge');
+        }
+      });
+    }
+  }
+
+  function enhanceActionLabels() {
+    document.querySelectorAll('#hud-actions button').forEach(function (btn) {
+      const lbl = labelForButton(btn);
+      if (lbl) btn.dataset.hudLbl = lbl;
+    });
+  }
+
+  function enhanceJoystick() {
+    const jz = document.getElementById('joystick-zone');
+    if (!jz || jz.querySelector('.v4-joy-reticle')) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120');
+    svg.setAttribute('class', 'v4-joy-reticle');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML =
+      '<circle cx="60" cy="60" r="56" fill="none" stroke="rgba(245,216,139,0.28)" stroke-width="1.2"/>' +
+      '<circle cx="60" cy="60" r="49" fill="none" stroke="rgba(245,216,139,0.18)" stroke-width="1" stroke-dasharray="6 5"/>' +
+      '<polygon points="60,2 55,10 65,10" fill="rgba(245,216,139,0.82)"/>' +
+      '<polygon points="60,118 55,110 65,110" fill="rgba(245,216,139,0.82)"/>' +
+      '<polygon points="2,60 10,55 10,65" fill="rgba(245,216,139,0.82)"/>' +
+      '<polygon points="118,60 110,55 110,65" fill="rgba(245,216,139,0.82)"/>';
+    jz.insertBefore(svg, jz.firstChild);
+  }
+
+  function enhanceQuestStrip() {
+    const compass = document.getElementById('compass-wrap');
+    if (!compass || document.getElementById('v4-quest-strip')) return;
+
+    const strip = document.createElement('div');
+    strip.id = 'v4-quest-strip';
+    strip.setAttribute('aria-live', 'polite');
+    strip.innerHTML =
+      '<div class="v4-q-icon" aria-hidden="true">&#10022;</div>' +
+      '<div class="v4-q-body">' +
+        '<div class="v4-q-title"><em>[DESA]</em><span id="v4-q-zone">Desa Valoria</span></div>' +
+        '<div class="v4-q-sub" id="v4-q-dist">Pusat desa</div>' +
+      '</div>';
+    compass.insertAdjacentElement('afterend', strip);
+
+    const zSrc = document.getElementById('minimap-zone');
+    const cSrc = document.getElementById('minimap-coords');
+    const zOut = document.getElementById('v4-q-zone');
+    const dOut = document.getElementById('v4-q-dist');
+    let lastZ = '';
+    let lastC = '';
+
+    function sync() {
+      const zTxt = (zSrc && zSrc.textContent.trim()) || 'Desa Valoria';
+      const cTxt = (cSrc && cSrc.textContent.trim()) || 'X: 0, Z: 0';
+      if (zTxt === lastZ && cTxt === lastC) return;
+      lastZ = zTxt;
+      lastC = cTxt;
+      zOut.textContent = zTxt;
+      const m = cTxt.match(/X:\s*(-?\d+)\s*,\s*Z:\s*(-?\d+)/i);
+      if (m) {
+        const x = Number(m[1]);
+        const z = Number(m[2]);
+        const dist = Math.round(Math.hypot(x, z));
+        if (dist <= 14) {
+          dOut.textContent = 'Pusat wilayah · X: ' + x + ', Z: ' + z;
+        } else {
+          const nsDir = z < -10 ? 'U' : z > 10 ? 'S' : '';
+          const ewDir = x < -10 ? 'B' : x > 10 ? 'T' : '';
+          const dir = (nsDir || ewDir) ? (' ke ' + (nsDir + ewDir)) : '';
+          dOut.textContent = dist + 'm dari titik awal (0, 0)' + (dir ? ' · asal' + dir : '');
+        }
+      } else {
+        dOut.textContent = cTxt;
+      }
+    }
+
+    sync();
+    const obs = new MutationObserver(sync);
+    if (zSrc) obs.observe(zSrc, { childList: true, characterData: true, subtree: true });
+    if (cSrc) obs.observe(cSrc, { childList: true, characterData: true, subtree: true });
+  }
+
+  function enhanceMobilePreviewSettings() {
+    let showTouch = readFlag(KEY_SHOW_TOUCH);
+    let forceMobile = readFlag(KEY_FORCE_MOBILE);
+    if (forceMobile) showTouch = true;
+
+    function syncSwitchUI() {
+      const b1 = document.getElementById('v4-sw-touch');
+      const b2 = document.getElementById('v4-sw-mobile-scale');
+      if (b1) b1.setAttribute('aria-checked', showTouch ? 'true' : 'false');
+      if (b2) b2.setAttribute('aria-checked', forceMobile ? 'true' : 'false');
+    }
+
+    function applyState() {
+      if (forceMobile) showTouch = true;
+      document.body.classList.toggle('v4-show-touch', showTouch);
+      document.body.classList.toggle('v4-force-mobile', forceMobile);
+
+      const tc = document.getElementById('touch-controls');
+      if (tc) {
+        if (tc.dataset.v4OrigEnabled === undefined) {
+          tc.dataset.v4OrigEnabled = tc.classList.contains('enabled') ? '1' : '0';
+        }
+        const orig = tc.dataset.v4OrigEnabled === '1';
+        tc.classList.toggle('enabled', showTouch || orig);
+      }
+      saveFlag(KEY_SHOW_TOUCH, showTouch);
+      saveFlag(KEY_FORCE_MOBILE, forceMobile);
+      syncSwitchUI();
+      try { window.dispatchEvent(new Event('resize')); } catch (_) {}
+    }
+
+    function injectIntoSettings() {
+      if (document.getElementById('v4-mobile-preview-box')) {
+        syncSwitchUI();
+        return;
+      }
+      const settings = document.getElementById('settings-overlay');
+      if (!settings) return;
+
+      const box = document.createElement('div');
+      box.id = 'v4-mobile-preview-box';
+      box.innerHTML =
+        '<div class="v4-mp-head">Layout Mobile (Preview PC)</div>' +
+        '<div class="v4-mp-row">' +
+          '<div class="v4-mp-copy">' +
+            '<span class="v4-mp-title">Tampilkan Kontrol Mobile</span>' +
+            '<span class="v4-mp-desc">Munculkan joystick &amp; tombol radial Serang, Tangkis, Lompat, Lari di layar PC. Tombol Toko tampil saat dekat NPC.</span>' +
+          '</div>' +
+          '<button id="v4-sw-touch" class="v4-switch" type="button" role="switch" aria-checked="false" aria-label="Tampilkan Kontrol Mobile"></button>' +
+        '</div>' +
+        '<div class="v4-mp-row">' +
+          '<div class="v4-mp-copy">' +
+            '<span class="v4-mp-title">Skala Layout Mobile</span>' +
+            '<span class="v4-mp-desc">Terapkan ukuran &amp; posisi HUD versi HP landscape untuk cek tampilan tanpa pindah perangkat.</span>' +
+          '</div>' +
+          '<button id="v4-sw-mobile-scale" class="v4-switch" type="button" role="switch" aria-checked="false" aria-label="Skala Layout Mobile"></button>' +
+        '</div>';
+
+      const anchor = settings.querySelector('.layout-targets');
+      if (anchor && anchor.parentElement) {
+        anchor.parentElement.insertBefore(box, anchor);
+      } else {
+        const fallback = settings.querySelector('.med-panel, .settings-body, .settings-panel, > div');
+        if (fallback) fallback.appendChild(box);
+        else settings.appendChild(box);
+      }
+
+      document.getElementById('v4-sw-touch').addEventListener('click', function () {
+        showTouch = !showTouch;
+        if (!showTouch) forceMobile = false;
+        applyState();
+      });
+      document.getElementById('v4-sw-mobile-scale').addEventListener('click', function () {
+        forceMobile = !forceMobile;
+        if (forceMobile) showTouch = true;
+        applyState();
+      });
+
+      syncSwitchUI();
+    }
+
+    applyState();
+    injectIntoSettings();
+
+    const settingsEl = document.getElementById('settings-overlay');
+    if (settingsEl) {
+      const mo = new MutationObserver(function () {
+        if (!document.getElementById('v4-mobile-preview-box')) injectIntoSettings();
+      });
+      mo.observe(settingsEl, { childList: true, subtree: true });
+    }
+    document.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#hud-actions button')) {
+        setTimeout(injectIntoSettings, 60);
+      }
+    });
+  }
+
+  function init() {
+    enhanceAvatarAndBadge();
+    enhanceActionLabels();
+    enhanceJoystick();
+    enhanceQuestStrip();
+    enhanceMobilePreviewSettings();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+  } else {
+    init();
+  }
+})();
+</script>
+
 </body>
 </html>

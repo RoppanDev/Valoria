@@ -1,0 +1,1168 @@
+=== parts.json ===
+{
+  "output": "valoria_survivor.html",
+  "parts": [
+    "001_doctype_html.txt",
+    "002_hud_gaya_gta_5_minimap.txt",
+    "003_inventory_gaya_gta_referensi.txt",
+    "004_body.txt",
+    "005_DATA_jangan_dibuka.txt",
+    "006_section_id_settings_overlay_aria.txt",
+    "007_modul_audio_prosedural_ringan.txt",
+    "008_3_pabrik_geometri_prosedural_low.txt",
+    "009a_model_goblin.txt",
+    "009b_efek_animasi_goblin.txt",
+    "009c_golem.txt",
+    "009d_lowpoly_factory_senjata.txt",
+    "010_kit_tubuh_karakter_survivor_glb.txt",
+    "011a_armor_modular.txt",
+    "011b_mesh_monster.txt",
+    "011c_toko_dan_npc.txt",
+    "011d_bangunan_dan_dekorasi.txt",
+    "012_3b_pabrik_pohon_realistis_prosedural.txt",
+    "013_4_worldrenderer_scene_lighting_chunk.txt",
+    "014_5_playercontroller_gerak_armor_modular.txt",
+    "015_6_enemyai_spawner.txt",
+    "016_7_shop_ekonomi_wardrobe_armor.txt",
+    "017_tambahan_hud_gta_5_lapar.txt",
+    "018a_game_inti_simpan.txt",
+    "018b_game_input.txt",
+    "018c_game_rumah_menu.txt",
+    "018d_game_inventory_wardrobe.txt",
+    "018d2_inventory_3d.txt",
+    "018e_game_combat_loop.txt",
+    "019_import_karakter_dari_studio.txt",
+    "020_DATA_jangan_dibuka.txt",
+    "021_const_charimport.txt",
+    "022_sistem_pertanian.txt",
+    "023_pembuat_aset_dipakai_studio_game.txt",
+    "024_muat_map.txt",
+    "024b_hidupkan_map.txt",
+    "025_penutup.txt"
+  ]
+}
+
+
+=== DAFTAR FILE parts/ ===
+001_doctype_html.txt (1209 baris, 30582 B)
+002_hud_gaya_gta_5_minimap.txt (96 baris, 4541 B)
+003_inventory_gaya_gta_referensi.txt (2250 baris, 79214 B)
+004_body.txt (271 baris, 15640 B)
+005_DATA_jangan_dibuka.txt (1 baris, 932885 B)
+006_section_id_settings_overlay_aria.txt (729 baris, 38772 B)
+007_modul_audio_prosedural_ringan.txt (122 baris, 6968 B)
+008_3_pabrik_geometri_prosedural_low.txt (420 baris, 16253 B)
+009a_model_goblin.txt (336 baris, 13463 B)
+009b_efek_animasi_goblin.txt (307 baris, 12184 B)
+009c_golem.txt (48 baris, 4511 B)
+009d_lowpoly_factory_senjata.txt (359 baris, 16865 B)
+010_kit_tubuh_karakter_survivor_glb.txt (402 baris, 26144 B)
+011a_armor_modular.txt (366 baris, 27506 B)
+011b_mesh_monster.txt (89 baris, 4701 B)
+011c_toko_dan_npc.txt (427 baris, 21831 B)
+011d_bangunan_dan_dekorasi.txt (379 baris, 20089 B)
+012_3b_pabrik_pohon_realistis_prosedural.txt (464 baris, 28051 B)
+013_4_worldrenderer_scene_lighting_chunk.txt (671 baris, 37481 B)
+014_5_playercontroller_gerak_armor_modular.txt (457 baris, 23866 B)
+015_6_enemyai_spawner.txt (274 baris, 16627 B)
+016_7_shop_ekonomi_wardrobe_armor.txt (219 baris, 14379 B)
+017_tambahan_hud_gta_5_lapar.txt (275 baris, 12271 B)
+018a_game_inti_simpan.txt (62 baris, 4114 B)
+018b_game_input.txt (413 baris, 25004 B)
+018c_game_rumah_menu.txt (64 baris, 3021 B)
+018d2_inventory_3d.txt (1958 baris, 101060 B)
+018d_game_inventory_wardrobe.txt (160 baris, 13595 B)
+018e_game_combat_loop.txt (203 baris, 12166 B)
+019_import_karakter_dari_studio.txt (1 baris, 49 B)
+020_DATA_jangan_dibuka.txt (1 baris, 112306 B)
+021_const_charimport.txt (392 baris, 27885 B)
+022_sistem_pertanian.txt (202 baris, 22149 B)
+023_pembuat_aset_dipakai_studio_game.txt (209 baris, 21826 B)
+024_muat_map.txt (864 baris, 41139 B)
+024b_hidupkan_map.txt (284 baris, 14522 B)
+025_penutup.txt (2 baris, 15 B)
+
+=== GREP KEYWORD HUD/UI (maks 400 baris) ===
+001_doctype_html.txt:23:       --border-gold: rgba(208, 168, 86, 0.58);
+001_doctype_html.txt:24:       --border-gold-bright: #f0cf7b;
+001_doctype_html.txt:27:       --accent-gold: #e8be5a;
+001_doctype_html.txt:28:       --accent-gold-deep: #b88a2e;
+001_doctype_html.txt:33:       --buff-blue: #4697e8;
+001_doctype_html.txt:74:       touch-action: none;
+001_doctype_html.txt:85:     /* Vinyet kerusakan layar ketika pemain terkena serangan */
+001_doctype_html.txt:189:     .floating-text.buff-dmg { color: #ff9c47; font-size: 18px; }
+001_doctype_html.txt:191:     .floating-text.gold { color: #ffd952; font-size: 15px; }
+001_doctype_html.txt:205:       border: 1px solid var(--border-gold);
+001_doctype_html.txt:225:     /* Kiri atas: Status Pemain (HP, Stamina, Gold, Buff, Perisai) */
+001_doctype_html.txt:246:     .gold-badge {
+001_doctype_html.txt:341:     #buff-container {
+001_doctype_html.txt:347:     .buff-pill {
+001_doctype_html.txt:354:       color: #fff3d1;
+001_doctype_html.txt:360:     /* Tengah atas: Kompas arah Desa & Monster */
+001_doctype_html.txt:361:     #compass-wrap {
+001_doctype_html.txt:376:     #compass-strip {
+001_doctype_html.txt:385:     .compass-tick {
+001_doctype_html.txt:396:     .compass-tick.cardinal {
+001_doctype_html.txt:401:     .compass-tick.marker-village {
+001_doctype_html.txt:405:     .compass-tick.marker-enemy {
+001_doctype_html.txt:410:     #compass-zone {
+001_doctype_html.txt:418:     /* Kanan atas: Tombol utility & F3 Debug */
+001_doctype_html.txt:437:       border: 1px solid var(--border-gold);
+001_doctype_html.txt:450:       border-color: var(--border-gold-bright);
+001_doctype_html.txt:455:     /* Panel Debug Culling (F3) */
+001_doctype_html.txt:478:       color: var(--accent-gold);
+001_doctype_html.txt:505:     #chunk-minimap {
+001_doctype_html.txt:585:       color: var(--accent-gold);
+001_doctype_html.txt:656:     /* Notifikasi Toast */
+001_doctype_html.txt:657:     #toast-container {
+001_doctype_html.txt:671:     .toast {
+001_doctype_html.txt:677:       border: 1px solid var(--border-gold);
+001_doctype_html.txt:680:       animation: toastPop 2.4s ease forwards;
+001_doctype_html.txt:683:     .toast.success { border-color: rgba(88, 201, 115, 0.85); color: #bdf5c9; }
+001_doctype_html.txt:684:     .toast.error { border-color: rgba(232, 85, 69, 0.85); color: #ffc6c0; }
+001_doctype_html.txt:686:     @keyframes toastPop {
+001_doctype_html.txt:748:       color: #fff3d4;
+001_doctype_html.txt:892:       color: var(--accent-gold);
+001_doctype_html.txt:1014:     #touch-controls {
+001_doctype_html.txt:1021:     #touch-controls.enabled {
+001_doctype_html.txt:1025:     #joystick-zone {
+001_doctype_html.txt:1035:       touch-action: none;
+001_doctype_html.txt:1041:     #joystick-knob {
+001_doctype_html.txt:1046:       border: 2px solid #fff3d4;
+001_doctype_html.txt:1052:     #touch-buttons {
+001_doctype_html.txt:1061:     .touch-action-btn {
+001_doctype_html.txt:1077:       touch-action: none;
+001_doctype_html.txt:1082:     .touch-action-btn svg {
+001_doctype_html.txt:1086:     .touch-action-btn:active {
+001_doctype_html.txt:1091:     .touch-action-btn.attack {
+001_doctype_html.txt:1101:     .touch-action-btn.jump {
+001_doctype_html.txt:1111:     .touch-action-btn.block {
+001_doctype_html.txt:1121:     .touch-action-btn.block.active {
+001_doctype_html.txt:1129:     .touch-action-btn.sprint {
+001_doctype_html.txt:1139:     .touch-action-btn.sprint.active {
+001_doctype_html.txt:1146:     .touch-action-btn.shop {
+001_doctype_html.txt:1157:     .touch-action-btn.shop.visible {
+001_doctype_html.txt:1168:       #compass-wrap {
+001_doctype_html.txt:1205:     /* Hotbar minimal: ikon item saja, tanpa harga, damage, atau label slot. */
+002_hud_gaya_gta_5_minimap.txt:1:     /* ===== HUD GAYA GTA 5: minimap + bar status di bawahnya ===== */
+002_hud_gaya_gta_5_minimap.txt:3:     #minimap-wrap { position: relative; width: 100%; aspect-ratio: 1; border: 2px solid rgba(0,0,0,.75); border-radius: 10px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.5
+002_hud_gaya_gta_5_minimap.txt:4:     #minimap { width: 100%; height: 100%; display: block; }
+002_hud_gaya_gta_5_minimap.txt:5:     #minimap-wrap::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 18px rgba(0,0,0,.55); pointer-events: none; }
+002_hud_gaya_gta_5_minimap.txt:6:     #minimap-zone { position: absolute; left: 50%; top: 9px; bottom: auto; z-index: 2; transform: translate(-50%,-5px); padding: 5px 10px; border-radius: 6px; background: rgba(12,1
+002_hud_gaya_gta_5_minimap.txt:7:     #minimap-zone.show { opacity: 1; transform: translate(-50%,0); }
+002_hud_gaya_gta_5_minimap.txt:8:     /* Radial Survival HUD: empat ring status berjajar di atas minimap. */
+002_hud_gaya_gta_5_minimap.txt:9:     #vitals {
+002_hud_gaya_gta_5_minimap.txt:29:     .vital-ring {
+002_hud_gaya_gta_5_minimap.txt:42:     .vital-ring .bar-fill {
+002_hud_gaya_gta_5_minimap.txt:53:     .vital-ring i {
+002_hud_gaya_gta_5_minimap.txt:64:     .vital-ring i svg { width: 17px; height: 17px; display: block; }
+002_hud_gaya_gta_5_minimap.txt:72:     #vitals .bar-fill.low { animation: vitalBlink .7s steps(2) infinite; }
+002_hud_gaya_gta_5_minimap.txt:90:       .vital-ring { width: 35px; height: 35px; flex-basis: 35px; }
+002_hud_gaya_gta_5_minimap.txt:91:       .vital-ring i { width: 17px; height: 17px; }
+002_hud_gaya_gta_5_minimap.txt:92:       .vital-ring i svg { width: 15px; height: 15px; }
+003_inventory_gaya_gta_referensi.txt:32:     #inv-pv{position:relative;min-height:340px;background:transparent;border:0;cursor:grab;touch-action:none}
+003_inventory_gaya_gta_referensi.txt:51:     :root{--bg-panel:rgba(12,12,14,.84);--bg-card:rgba(255,255,255,.04);--border-gold:rgba(255,255,255,.13);--border-gold-bright:#ff4d6a;--text-parchment:#e9e9ec;--text-muted:#8b8b
+003_inventory_gaya_gta_referensi.txt:53:     .icon-btn,.shop-btn,.btn-primary,.gold-badge,.hud-chip{border-radius:0;text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-display);font-weight:700}
+003_inventory_gaya_gta_referensi.txt:61:     .gold-badge{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);color:#fff}
+003_inventory_gaya_gta_referensi.txt:64:     .toast{border-radius:0;background:rgba(12,12,14,.92);border:0;border-left:3px solid #ff4d6a;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700;box-sha
+003_inventory_gaya_gta_referensi.txt:65:     .toast.success{border-left-color:#5be37d;color:#e9e9ec}.toast.error{border-left-color:#ffb020;color:#e9e9ec}
+003_inventory_gaya_gta_referensi.txt:74:     #compass-strip{border-bottom-color:rgba(255,255,255,.2)}.compass-tick.cardinal{color:#fff}
+003_inventory_gaya_gta_referensi.txt:79:     #minimap-wrap{border-radius:0;border:1px solid rgba(255,255,255,.25);box-shadow:none;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+003_inventory_gaya_gta_referensi.txt:80:     #vitals{border-radius:0;background:rgba(12,12,14,.78);border-left:2px solid #ff4d6a}
+003_inventory_gaya_gta_referensi.txt:86:     .buff-pill{border-radius:0;background:rgba(255,77,106,.16);border:0;border-left:2px solid #ff4d6a;color:#fff;text-transform:uppercase;letter-spacing:.08em}
+003_inventory_gaya_gta_referensi.txt:101:     #vitals {
+003_inventory_gaya_gta_referensi.txt:108:     #vitals .vital-ring {
+003_inventory_gaya_gta_referensi.txt:113:     #vitals .vital-ring > .bar-fill {
+003_inventory_gaya_gta_referensi.txt:129:     #vitals .vital-ring i {
+003_inventory_gaya_gta_referensi.txt:138:     /* Gold counter: compact currency badge */
+003_inventory_gaya_gta_referensi.txt:143:       border-radius:12px; color:#fff3bd; font:800 17px var(--font-ui);
+003_inventory_gaya_gta_referensi.txt:153:     #money-hud::after { content:"GOLD TERKUMPUL"; position:absolute; left:0; right:0; top:5px;
+003_inventory_gaya_gta_referensi.txt:168:       --vs-gold-bright: #f5d88b;
+003_inventory_gaya_gta_referensi.txt:169:       --vs-gold-mid: #c8943d;
+003_inventory_gaya_gta_referensi.txt:170:       --vs-gold-deep: #6f4b1a;
+003_inventory_gaya_gta_referensi.txt:173:       --vs-text-main: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:378:       border-color: var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:386:       outline: 2px solid var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:450:       outline: 2px solid var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:456:       color: #fff3d1;
+003_inventory_gaya_gta_referensi.txt:581:       border-color: var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:585:       outline: 2px solid var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:729:       outline: 2px solid var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:757:       outline: 2px solid var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:810:       color: var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:855:       border-color: var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:999:       outline: 2px solid var(--vs-gold-bright);
+003_inventory_gaya_gta_referensi.txt:1009:     body.ui-layout-edit #minimap-wrap, body.ui-layout-edit #vitals, body.ui-layout-edit #compass-wrap,
+003_inventory_gaya_gta_referensi.txt:1010:     body.ui-layout-edit #weapon-bar, body.ui-layout-edit #money-hud { outline:2px dashed #f3c85e; outline-offset:5px; cursor:grab; touch-action:none; pointer-events:auto; }
+003_inventory_gaya_gta_referensi.txt:1011:     body.ui-layout-edit #minimap-wrap::after, body.ui-layout-edit #vitals::after, body.ui-layout-edit #compass-wrap::after,
+003_inventory_gaya_gta_referensi.txt:1061:       --border-gold: rgba(208, 168, 86, 0.56);
+003_inventory_gaya_gta_referensi.txt:1062:       --border-gold-bright: #f5d88b;
+003_inventory_gaya_gta_referensi.txt:1063:       --text-parchment: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:1065:       --accent-gold: #f5d88b;
+003_inventory_gaya_gta_referensi.txt:1066:       --accent-gold-deep: #8f621f;
+003_inventory_gaya_gta_referensi.txt:1071:       --buff-blue: #3ca3f7;
+003_inventory_gaya_gta_referensi.txt:1081:     /* Penyeragaman panel, tombol, modal, dan toast dari aksen #ff4d6a ke emas-perunggu */
+003_inventory_gaya_gta_referensi.txt:1090:     .icon-btn, .shop-btn, .btn-primary, .gold-badge, .hud-chip {
+003_inventory_gaya_gta_referensi.txt:1101:       color: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:1124:       background: linear-gradient(180deg, #f3d280, #b88229);
+003_inventory_gaya_gta_referensi.txt:1138:       background: linear-gradient(180deg, #3f3122, #261d14);
+003_inventory_gaya_gta_referensi.txt:1140:       color: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:1149:     .gold-badge {
+003_inventory_gaya_gta_referensi.txt:1156:       background: linear-gradient(180deg, #f3d280, #b88229);
+003_inventory_gaya_gta_referensi.txt:1160:       box-shadow: 0 2px 0 #5f3f13;
+003_inventory_gaya_gta_referensi.txt:1200:     .buff-pill {
+003_inventory_gaya_gta_referensi.txt:1261:     #compass-wrap {
+003_inventory_gaya_gta_referensi.txt:1276:     #compass-strip {
+003_inventory_gaya_gta_referensi.txt:1287:     #compass-wrap::after {
+003_inventory_gaya_gta_referensi.txt:1300:     .compass-tick {
+003_inventory_gaya_gta_referensi.txt:1307:     .compass-tick.cardinal {
+003_inventory_gaya_gta_referensi.txt:1311:     .compass-tick.marker-village {
+003_inventory_gaya_gta_referensi.txt:1314:     .compass-tick.marker-enemy {
+003_inventory_gaya_gta_referensi.txt:1318:     /* Kiri bawah (PC): Minimap berbingkai perunggu-emas + 4 ring vital */
+003_inventory_gaya_gta_referensi.txt:1332:     #minimap-wrap {
+003_inventory_gaya_gta_referensi.txt:1345:     #minimap-wrap::after {
+003_inventory_gaya_gta_referensi.txt:1354:     #minimap-zone {
+003_inventory_gaya_gta_referensi.txt:1366:     #vitals {
+003_inventory_gaya_gta_referensi.txt:1374:     #vitals .vital-ring {
+003_inventory_gaya_gta_referensi.txt:1382:       color: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:1386:     #buff-container {
+003_inventory_gaya_gta_referensi.txt:1393:     /* Kanan atas: Bar aksi tunggal (#hud-actions) + Gold badge di bawahnya */
+003_inventory_gaya_gta_referensi.txt:1448:       content: 'GOLD';
+003_inventory_gaya_gta_referensi.txt:1468:     /* Hotbar senjata bawah tengah */
+003_inventory_gaya_gta_referensi.txt:1509:     /* Toast sistem & error ramping tepat di bawah kompas */
+003_inventory_gaya_gta_referensi.txt:1510:     #toast-container {
+003_inventory_gaya_gta_referensi.txt:1517:     .toast {
+003_inventory_gaya_gta_referensi.txt:1523:       color: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:1532:     .toast.success { border-left-color: #58c973; color: #daf8e1; }
+003_inventory_gaya_gta_referensi.txt:1533:     .toast.error { border-left-color: #e85545; color: #ffd4cf; }
+003_inventory_gaya_gta_referensi.txt:1558:       color: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:1569:     .loot-item.loot-gold { border-right-color: #f5d88b; }
+003_inventory_gaya_gta_referensi.txt:1599:       color: #f3ebd9;
+003_inventory_gaya_gta_referensi.txt:1643:       color: #f3ebd9 !important;
+003_inventory_gaya_gta_referensi.txt:1650:       color: #f3ebd9 !important;
+003_inventory_gaya_gta_referensi.txt:1668:       color: #f3ebd9 !important;
+003_inventory_gaya_gta_referensi.txt:1675:     body.ui-layout-edit #minimap-wrap,
+003_inventory_gaya_gta_referensi.txt:1676:     body.ui-layout-edit #vitals,
+003_inventory_gaya_gta_referensi.txt:1677:     body.ui-layout-edit #compass-wrap,
+003_inventory_gaya_gta_referensi.txt:1685:       touch-action: none;
+003_inventory_gaya_gta_referensi.txt:1689:     body.ui-layout-edit #minimap-wrap::after,
+003_inventory_gaya_gta_referensi.txt:1690:     body.ui-layout-edit #vitals::after,
+003_inventory_gaya_gta_referensi.txt:1691:     body.ui-layout-edit #compass-wrap::after,
+003_inventory_gaya_gta_referensi.txt:1708:        TATA LETAK HUD MOBILE / LAYAR SENTUH — TANPA CHAT, JOYSTICK LEGA
+003_inventory_gaya_gta_referensi.txt:1711:       #compass-wrap {
+003_inventory_gaya_gta_referensi.txt:1716:       #compass-strip {
+003_inventory_gaya_gta_referensi.txt:1721:       .compass-tick { font-size: 9.5px; top: 2px; }
+003_inventory_gaya_gta_referensi.txt:1722:       .compass-tick.cardinal { font-size: 11px; }
+003_inventory_gaya_gta_referensi.txt:1732:       #minimap-wrap {
+003_inventory_gaya_gta_referensi.txt:1737:       #minimap-zone {
+003_inventory_gaya_gta_referensi.txt:1743:       #vitals {
+003_inventory_gaya_gta_referensi.txt:1749:       .vital-ring {
+003_inventory_gaya_gta_referensi.txt:1755:       .vital-ring i, .vital-ring i svg {
+003_inventory_gaya_gta_referensi.txt:1792:       #toast-container {
+003_inventory_gaya_gta_referensi.txt:1797:       .toast {
+003_inventory_gaya_gta_referensi.txt:1822:       #joystick-zone {
+003_inventory_gaya_gta_referensi.txt:1831:       #touch-buttons {
+003_inventory_gaya_gta_referensi.txt:1879:       #btn-f3 {
+003_inventory_gaya_gta_referensi.txt:1893:       #compass-strip {
+003_inventory_gaya_gta_referensi.txt:1913:       #compass-strip { width: 100px; }
+003_inventory_gaya_gta_referensi.txt:2000:     #vitals.uf-bars {
+003_inventory_gaya_gta_referensi.txt:2010:     #vitals.uf-bars .vital {
+003_inventory_gaya_gta_referensi.txt:2018:     #vitals.uf-bars .uf-lbl { grid-column: 1 !important; line-height: 1 !important; }
+003_inventory_gaya_gta_referensi.txt:2019:     #vitals.uf-bars .vital-ring { grid-column: 2 !important; }
+003_inventory_gaya_gta_referensi.txt:2020:     #vitals.uf-bars .uf-val { grid-column: 3 !important; line-height: 1 !important; white-space: nowrap !important; }
+003_inventory_gaya_gta_referensi.txt:2022:     #vitals.uf-bars .uf-lbl {
+003_inventory_gaya_gta_referensi.txt:2029:     #vitals.uf-bars .vital-ring {
+003_inventory_gaya_gta_referensi.txt:2041:     #vitals.uf-bars .vital-ring > .bar-fill {
+003_inventory_gaya_gta_referensi.txt:2053:     #vitals.uf-bars .vital-hp .bar-fill { background: linear-gradient(90deg, #b92b27, #ef5350) !important; }
+003_inventory_gaya_gta_referensi.txt:2054:     #vitals.uf-bars .vital-st .bar-fill { background: linear-gradient(90deg, #d4a017, #ffd54f) !important; }
+003_inventory_gaya_gta_referensi.txt:2055:     #vitals.uf-bars .vital-hu .bar-fill { background: linear-gradient(90deg, #d96b27, #ffb74d) !important; }
+003_inventory_gaya_gta_referensi.txt:2056:     #vitals.uf-bars .vital-th .bar-fill { background: linear-gradient(90deg, #1976d2, #4fc3f7) !important; }
+003_inventory_gaya_gta_referensi.txt:2058:     #vitals.uf-bars .vital-ring i { display: none !important; }
+003_inventory_gaya_gta_referensi.txt:2060:     #vitals.uf-bars .uf-val {
+003_inventory_gaya_gta_referensi.txt:2069:     /* Tengah Atas: Kompas tipis di puncak layar */
+003_inventory_gaya_gta_referensi.txt:2070:     #compass-wrap {
+003_inventory_gaya_gta_referensi.txt:2079:     #compass-strip {
+003_inventory_gaya_gta_referensi.txt:2084:     #compass-wrap::after {
+003_inventory_gaya_gta_referensi.txt:2091:     /* Kanan Atas: Menu + Gold + Minimap Bulat + Koordinat */
+003_inventory_gaya_gta_referensi.txt:2147:     #minimap-wrap {
+003_inventory_gaya_gta_referensi.txt:2160:     #minimap-zone {
+003_inventory_gaya_gta_referensi.txt:2166:     #minimap-coords {
+003_inventory_gaya_gta_referensi.txt:2179:     /* Kiri Tengah: Notifikasi Loot Dinamis */
+003_inventory_gaya_gta_referensi.txt:2190:     /* Hotbar tengah bawah selaras tema emas-obsidian */
+003_inventory_gaya_gta_referensi.txt:2217:       #vitals.uf-bars .vital-ring { height: 5.5px !important; }
+003_inventory_gaya_gta_referensi.txt:2218:       #vitals.uf-bars .uf-val { font-size: 7.5px !important; min-width: 28px; }
+003_inventory_gaya_gta_referensi.txt:2220:       #compass-strip { width: 148px !important; height: 18px !important; }
+003_inventory_gaya_gta_referensi.txt:2230:       #minimap-wrap { width: 106px !important; height: 106px !important; }
+003_inventory_gaya_gta_referensi.txt:2231:       #minimap-coords { font-size: 8.5px; padding: 1px 7px; }
+004_body.txt:10:   <div id="toast-container"></div>
+004_body.txt:17:       <p class="title-sub">Jelajahi desa beratap terakota, ganti desain baju/armor modular, tukar gold dengan NPC Pandai Besi &amp; Alkemis, dan lindungi lembah dari slime, goblin,
+004_body.txt:24:         <span class="hint-chip"><kbd>Shift</kbd> Lari</span>
+004_body.txt:25:         <span class="hint-chip"><kbd>Space</kbd> Lompat</span>
+004_body.txt:27:         <span class="hint-chip"><kbd>Klik Kiri / F</kbd> Serang</span>
+004_body.txt:28:         <span class="hint-chip"><kbd>Klik Kanan / Q</kbd> Tangkis</span>
+004_body.txt:31:         <span class="hint-chip"><kbd>E</kbd> Tukar Gold</span>
+004_body.txt:32:         <span class="hint-chip"><kbd>F3</kbd> Debug</span>
+004_body.txt:39:     <!-- Kiri Atas: Unit Frame Karakter + Bar Vital + Buff Aktif -->
+004_body.txt:50:             <span class="uf-name">VALORIA SURVIVOR</span>
+004_body.txt:53:           <div id="vitals" class="uf-bars">
+004_body.txt:55:               <div class="vital-ring"><div id="hp-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hp" aria-hidden="true"></i></div>
+004_body.txt:56:               <span class="uf-lbl">HP</span>
+004_body.txt:57:               <span id="hp-text" class="uf-val">100 / 100</span>
+004_body.txt:60:               <div class="vital-ring"><div id="stamina-fill" class="bar-fill" style="--progress:100"></div><i id="ico-st" aria-hidden="true"></i></div>
+004_body.txt:61:               <span class="uf-lbl">ST</span>
+004_body.txt:62:               <span id="stamina-text" class="uf-val">100%</span>
+004_body.txt:65:               <div class="vital-ring"><div id="hunger-fill" class="bar-fill" style="--progress:100"></div><i id="ico-hu" aria-hidden="true"></i></div>
+004_body.txt:66:               <span class="uf-lbl">LP</span>
+004_body.txt:67:               <span id="hunger-text" class="uf-val">100%</span>
+004_body.txt:70:               <div class="vital-ring"><div id="thirst-fill" class="bar-fill" style="--progress:100"></div><i id="ico-th" aria-hidden="true"></i></div>
+004_body.txt:71:               <span class="uf-lbl">HS</span>
+004_body.txt:72:               <span id="thirst-text" class="uf-val">100%</span>
+004_body.txt:77:       <div id="buff-container"></div>
+004_body.txt:80:     <!-- Kanan Atas: Menu Cepat + Gold + Minimap Bulat + Koordinat -->
+004_body.txt:95:         <button id="btn-f3" class="icon-btn" type="button" title="Toggle Debug Culling (F3)" aria-label="Debug F3">F3</button>
+004_body.txt:98:       <div id="money-hud"><span id="hud-gold">60</span><small>G</small></div>
+004_body.txt:99:       <div id="minimap-wrap">
+004_body.txt:100:         <canvas id="minimap" width="360" height="360"></canvas>
+004_body.txt:101:         <div id="minimap-zone">Desa Valoria</div>
+004_body.txt:103:       <div id="minimap-coords">X: 0, Z: 0</div>
+004_body.txt:106:     <!-- Kompas navigasi tengah atas -->
+004_body.txt:107:     <div id="compass-wrap" aria-label="Kompas arah">
+004_body.txt:108:       <div id="compass-strip"></div>
+004_body.txt:114:     <!-- Overlay Debug Culling F3 -->
+004_body.txt:117:         <span>OPTIMASI RENDER (F3)</span>
+004_body.txt:140:         <canvas id="chunk-minimap" width="128" height="128"></canvas>
+004_body.txt:160:   <div id="touch-controls">
+004_body.txt:161:     <div id="joystick-zone">
+004_body.txt:162:       <div id="joystick-knob"></div>
+004_body.txt:164:     <div id="touch-buttons">
+004_body.txt:165:       <button id="btn-touch-shop" class="touch-action-btn shop" type="button" aria-label="Buka Toko">
+004_body.txt:169:       <button id="btn-touch-sprint" class="touch-action-btn sprint" type="button" aria-label="Toggle Lari" aria-pressed="false">
+004_body.txt:171:         <span>LARI</span>
+004_body.txt:173:       <button id="btn-touch-jump" class="touch-action-btn jump" type="button" aria-label="Lompat">
+004_body.txt:175:         <span>LOMPAT</span>
+004_body.txt:177:       <button id="btn-touch-block" class="touch-action-btn block" type="button" aria-label="Tangkis Perisai" aria-pressed="false">
+004_body.txt:179:         <span>TANGKIS</span>
+004_body.txt:181:       <button id="btn-touch-attack" class="touch-action-btn attack" type="button" aria-label="Serang">
+004_body.txt:183:         <span>SERANG</span>
+004_body.txt:197:           <div class="gold-badge">
+004_body.txt:201:             <span id="shop-gold">60</span>
+004_body.txt:208:         <span id="shop-npc-text">“Selamat datang! Tukarkan gold hasil buruanmu di sini.”</span>
+004_body.txt:244:         <span><strong>Shift / Tombol Lari</strong></span><span>Lari cepat (toggle di HP)</span>
+004_body.txt:245:         <span><strong>Space / Tombol Lompat</strong></span><span>Lompat &amp; hindari serangan</span>
+004_body.txt:247:         <span><strong>Klik Kanan / Q / Tangkis</strong></span><span>Tangkis perisai &amp; parry</span>
+004_body.txt:253:         <span><strong>Tombol F3</strong></span><span>Debug Culling &amp; Draw Calls</span>
+004_body.txt:266:         <span>Total Gold Didapat</span><span id="death-gold" style="text-align:right; font-weight:700;">0</span>
+005_DATA_jangan_dibuka.txt:1: <script>window.__VB={meta:{"V":11856,"nb":29994,"nl":14679,"sizes":{"pos":142272,"nor":35568,"uv":47424,"jt":47424,"wt":47424,"bi":59988,"li":29360},"bones":[{"n":"_rootJoint","p":
+006_section_id_settings_overlay_aria.txt:7:             <linearGradient id="vsCrestGold" x1="0" y1="0" x2="0" y2="1">
+006_section_id_settings_overlay_aria.txt:19:           <path d="M10 24 C45 24, 70 10, 108 18 L130 4 L152 18 C190 10, 215 24, 250 24 L236 29 C202 27, 178 21, 152 25 L130 33 L108 25 C82 21, 58 27, 24 29 Z" fill="url(#vsCrestGol
+006_section_id_settings_overlay_aria.txt:34:             <small>VALORIA SURVIVOR</small>
+006_section_id_settings_overlay_aria.txt:216:             <div class="layout-targets"><span>Elemen yang bisa dipindah:</span><b>Minimap · Status · Kompas · Hotbar · Gold</b></div>
+006_section_id_settings_overlay_aria.txt:274:       const MOBILE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints
+006_section_id_settings_overlay_aria.txt:287:             const out = new THREE.BufferGeometry();
+006_section_id_settings_overlay_aria.txt:291:               out.setAttribute(n, new THREE.BufferAttribute(arr, first.itemSize));
+006_section_id_settings_overlay_aria.txt:373:           initialGold: 60,
+006_section_id_settings_overlay_aria.txt:379:           jumpBufferTime: 0.12,
+006_section_id_settings_overlay_aria.txt:501:             arcColor: 0xe6f3ff,
+006_section_id_settings_overlay_aria.txt:503:             desc: 'Pedang besi blueprint studio. Damage dasar 28; serangan cepat satu target dengan bonus Parry/Crit DMG +30%.',
+006_section_id_settings_overlay_aria.txt:556:             desc: 'Model Perisai Kesatria studio; +25 Max HP permanen & +6% reduksi tangkis (batas beli 3 kali).'
+006_section_id_settings_overlay_aria.txt:580:             goldMin: 12,
+006_section_id_settings_overlay_aria.txt:581:             goldMax: 18,
+006_section_id_settings_overlay_aria.txt:593:             goldMin: 25,
+006_section_id_settings_overlay_aria.txt:594:             goldMax: 35,
+006_section_id_settings_overlay_aria.txt:606:             goldMin: 60,
+006_section_id_settings_overlay_aria.txt:607:             goldMax: 80,
+006_section_id_settings_overlay_aria.txt:627:             greeting: '“Selamat datang, kesatria! Tukarkan gold-mu dengan senjata tempaan baja.”',
+006_section_id_settings_overlay_aria.txt:639:             greeting: '“Gold yang berkilau! Mari tukarkan dengan ramuan, batu asah, atau perisai.”',
+006_section_id_settings_overlay_aria.txt:667:           treeLeaf1: 0x3b8f34,
+006_section_id_settings_overlay_aria.txt:669:           treeLeaf3: 0x78bd46,
+006_section_id_settings_overlay_aria.txt:674:           gold: 0xf0c24b,
+009b_efek_animasi_goblin.txt:21:         const geo = new THREE.BufferGeometry();
+009b_efek_animasi_goblin.txt:22:         geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+009b_efek_animasi_goblin.txt:84:       emissive: isSpark ? 0xff3b3b : 0x000000,
+009c_golem.txt:43:         else if(name==='hit'&&time<0.4){const f=Math.sin(time*40)>0;p.stoneMat.emissive.setHex(f?0xff3b3b:0x440000);
+009d_lowpoly_factory_senjata.txt:315:             const goldMat = this.mat(0xe8bd52, { roughness: 0.32, metalness: 0.72 });
+009d_lowpoly_factory_senjata.txt:320:             const guard = this.makeMesh(new THREE.BoxGeometry(0.44, 0.075, 0.1), goldMat);
+009d_lowpoly_factory_senjata.txt:322:             const guardTipL = this.makeMesh(new THREE.OctahedronGeometry(0.06, 0), goldMat);
+009d_lowpoly_factory_senjata.txt:328:             const fuller = this.makeMesh(new THREE.BoxGeometry(0.036, 1.0, 0.055), goldMat);
+010_kit_tubuh_karakter_survivor_glb.txt:9:           const dec = (s) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u.buffer; };
+010_kit_tubuh_karakter_survivor_glb.txt:24:           const geo = new THREE.BufferGeometry();
+010_kit_tubuh_karakter_survivor_glb.txt:25:           geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+010_kit_tubuh_karakter_survivor_glb.txt:26:           geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+010_kit_tubuh_karakter_survivor_glb.txt:27:           geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+010_kit_tubuh_karakter_survivor_glb.txt:28:           geo.setAttribute('skinIndex', new THREE.BufferAttribute(ji, 4));
+010_kit_tubuh_karakter_survivor_glb.txt:29:           geo.setAttribute('skinWeight', new THREE.BufferAttribute(wt, 4));
+010_kit_tubuh_karakter_survivor_glb.txt:30:           geo.setIndex(new THREE.BufferAttribute(bi, 1));
+010_kit_tubuh_karakter_survivor_glb.txt:100:             const g = new THREE.BufferGeometry();
+010_kit_tubuh_karakter_survivor_glb.txt:101:             g.setAttribute('position', new THREE.BufferAttribute(PP, 3));
+010_kit_tubuh_karakter_survivor_glb.txt:102:             g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3));
+010_kit_tubuh_karakter_survivor_glb.txt:103:             g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(J), 4));
+010_kit_tubuh_karakter_survivor_glb.txt:104:             g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(W), 4));
+010_kit_tubuh_karakter_survivor_glb.txt:150:           const g = new THREE.BufferGeometry();
+010_kit_tubuh_karakter_survivor_glb.txt:151:           g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+010_kit_tubuh_karakter_survivor_glb.txt:191:           const g = new THREE.BufferGeometry();
+010_kit_tubuh_karakter_survivor_glb.txt:192:           g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+010_kit_tubuh_karakter_survivor_glb.txt:276:           const shieldRim = this.makeMesh(new THREE.BoxGeometry(0.055, 0.64, 0.50), this.mat(CONFIG.palette.gold, { roughness: 0.35, metalness: 0.65 }));
+010_kit_tubuh_karakter_survivor_glb.txt:277:           const shieldBoss = this.makeMesh(new THREE.OctahedronGeometry(0.09, 0), this.mat(CONFIG.palette.gold, { roughness: 0.35, metalness: 0.65 }));
+010_kit_tubuh_karakter_survivor_glb.txt:311:           const buffRing = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.84, 16), new THREE.MeshBasicMaterial({ color: 0xffa638, transparent: true, opacity: 0.72, side: THREE.Doubl
+010_kit_tubuh_karakter_survivor_glb.txt:312:           buffRing.rotation.x = -Math.PI * 0.5;
+010_kit_tubuh_karakter_survivor_glb.txt:313:           buffRing.position.y = 0.08;
+010_kit_tubuh_karakter_survivor_glb.txt:314:           buffRing.visible = false;
+010_kit_tubuh_karakter_survivor_glb.txt:315:           root.add(buffRing);
+010_kit_tubuh_karakter_survivor_glb.txt:352:             weaponMount, slashArc, buffRing, shieldGroup, shieldPlate, shieldAura, contactShadow, capePivot,
+011a_armor_modular.txt:16:             p = { steel: M(0xcfd6de, { roughness: 0.4, metalness: 0.58 }), steelDark: M(0x6b747e, { roughness: 0.48, metalness: 0.5 }), crimson: M(0xb8352a, { roughness: 0.78 }), g
+011a_armor_modular.txt:17:               sSteel: S(0xcfd6de, { roughness: 0.4, metalness: 0.58 }), sSteelDark: S(0x6b747e, { roughness: 0.48, metalness: 0.5 }), sLeather: S(0x4f3320) };
+011a_armor_modular.txt:22:             p = { gold: M(0xe8be5a, { roughness: 0.28, metalness: 0.72 }), silver: M(0xe8eef5, { roughness: 0.26, metalness: 0.76 }), royalBlue: M(0x2b4f94, { roughness: 0.72 }),
+011a_armor_modular.txt:23:               sSilver: S(0xe8eef5, { roughness: 0.26, metalness: 0.76 }), sBlue: S(0x2b4f94, { roughness: 0.72 }), sGold: S(0xe8be5a, { roughness: 0.28, metalness: 0.72 }) };
+011a_armor_modular.txt:28:             p = { tunic: M(0x6b4a2f, { roughness: 0.9 }), dark: M(0x3f2b1c, { roughness: 0.9 }), fur: M(0xdcd4c4, { roughness: 1 }), iron: M(0x8a929c, { roughness: 0.45, metalness:
+011a_armor_modular.txt:31:             p = { robe: M(0x34478a), robeDark: M(0x5a3a8a), gold: M(0xe8be5a, { roughness: 0.3, metalness: 0.7 }), sRobe: S(0x34478a), sRobeDark: S(0x5a3a8a), sGold: S(0xe8be5a, { 
+011a_armor_modular.txt:75:               const bd = mk(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 8), P.gold); bd.position.y = 0.075;
+011a_armor_modular.txt:89:               t.add(this._loft([1.46, 1.5], 0.026, P.gold));
+011a_armor_modular.txt:92:               sh('m_sp', stripR([[1, 0, 0, 0.012], [-1, 0, 0, 0.012], [0, 0, -1, 0], [0, 1, 0, 1.42]]), 0.03, P.sGold);
+011a_armor_modular.txt:93:               both(bp.leftArm.pauldronMount, bp.rightArm.pauldronMount, (sg) => { const d = mk(new THREE.SphereGeometry(0.075, 7, 5), P.gold); d.position.set(sg * 0.02, 0.02, 0); r
+011a_armor_modular.txt:105:               k.add(this._loft([0.34, 0.32], 0.034 + 0.13, P.gold, { profY: () => 0.95, seg: 12 }));
+011a_armor_modular.txt:110:             both(bp.leftLeg.greaveMount, bp.rightLeg.greaveMount, () => { const c = V ? mk(new THREE.CylinderGeometry(0.075, 0.085, 0.09, 8), P.fur) : mk(new THREE.CylinderGeometry
+011a_armor_modular.txt:119:               const s2 = mk(new THREE.OctahedronGeometry(0.035, 0), P.gold); s2.position.set(0, -0.06, 0.0);
+011a_armor_modular.txt:144:               const { steel, steelDark, crimson, gold } = P;
+011a_armor_modular.txt:147:               const brim = mk(new THREE.CylinderGeometry(0.128, 0.128, 0.02, 10), gold); brim.position.set(0, 0.04, 0);
+011a_armor_modular.txt:162:               const { gold, silver, royalBlue } = P;
+011a_armor_modular.txt:165:               const crown = mk(new THREE.CylinderGeometry(0.13, 0.126, 0.028, 8), gold); crown.position.set(0, 0.043, 0);
+011a_armor_modular.txt:166:               const wing = mk(new THREE.BoxGeometry(0.018, 0.09, 0.075), gold); wing.position.set(0.12, 0.1, -0.02); wing.rotation.z = -0.5;
+011a_armor_modular.txt:201:               const { steel, steelDark, crimson, gold, leather, sSteel, sSteelDark, sLeather } = P;
+011a_armor_modular.txt:208:               const buckle = mk(new THREE.BoxGeometry(0.07, 0.06, 0.025), gold); buckle.position.set(0, beltY + 0.02, buckleZ + 0.008);
+011a_armor_modular.txt:213:                 const trim = mk(new THREE.CylinderGeometry(0.1, 0.1, 0.022, 8), gold); trim.position.set(sg * 0.02, -0.04, 0);
+011a_armor_modular.txt:232:               const { gold, silver, royalBlue, sSilver, sBlue, sGold } = P;
+011a_armor_modular.txt:236:               torso.add(this._loft([1.47, 1.52], 0.036, gold, { seg: 10 }));
+011a_armor_modular.txt:238:               sh('p_cv', strip([[1, 0, 0, 0.02], [-1, 0, 0, 0.02], [0, 0, -1, 0], [0, -1, 0, -1.14], [0, 1, 0, 1.36]]), 0.046, sGold);
+011a_armor_modular.txt:239:               sh('p_ch', strip([[1, 0, 0, 0.075], [-1, 0, 0, 0.075], [0, 0, -1, 0], [0, -1, 0, -1.27], [0, 1, 0, 1.31]]), 0.046, sGold);
+011a_armor_modular.txt:240:               torso.add(this._loft([1.0, 1.05, 1.09], 0.032, gold), tabardF, tabardB);
+011a_armor_modular.txt:243:                 const dome = mk(new THREE.SphereGeometry(0.105, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.64), gold); dome.scale.set(1.25, 1.0, 1.15);
+011a_armor_modular.txt:247:               addBoth(bp.leftArm.bracerMount, bp.rightArm.bracerMount, () => { const b = mk(new THREE.CylinderGeometry(0.06, 0.05, 0.15, 8), gold); b.position.y = -0.14; return b; 
+011a_armor_modular.txt:258:             const CC = { knight: P.steelDark, ranger: P.forestDark, paladin: P.gold, rogue: P.wine }[style];
+011a_armor_modular.txt:320:               const { gold, silver, sSilver, sGold } = P;
+011a_armor_modular.txt:321:               shin('p_bt', sSilver, sGold, 0.014, 0.018);
+011a_armor_modular.txt:345:               const t = mk(new THREE.BoxGeometry(W * 1.2 + 0.02, 0.04, 0.03), P.gold); t.position.set(0, -0.79, 0.02);
+011c_toko_dan_npc.txt:64:           const apronMat = this.mat(isSmith ? 0x4f3524 : isGuard ? 0x475569 : 0x61427d);
+011c_toko_dan_npc.txt:398:             const herb = this.makeMesh(new THREE.IcosahedronGeometry(0.24, 0), this.mat(0x4a8f3b), false, true);
+011d_bangunan_dan_dekorasi.txt:12:           const rugMat = this.mat(0x8f3f35);
+011d_bangunan_dan_dekorasi.txt:76:           const knob = this.makeMesh(new THREE.SphereGeometry(0.065, 8, 6), this.mat(CONFIG.palette.gold, { metalness: 0.7 }), false, false);
+011d_bangunan_dan_dekorasi.txt:198:           const goldMat = this.mat(CONFIG.palette.gold, { metalness: 0.7, roughness: 0.3 });
+011d_bangunan_dan_dekorasi.txt:207:           const crossV = this.makeMesh(new THREE.BoxGeometry(0.14, 1.0, 0.14), goldMat);
+011d_bangunan_dan_dekorasi.txt:209:           const crossH = this.makeMesh(new THREE.BoxGeometry(0.56, 0.14, 0.14), goldMat);
+012_3b_pabrik_pohon_realistis_prosedural.txt:15:             if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+012_3b_pabrik_pohon_realistis_prosedural.txt:19:               g.setAttribute('color', new THREE.BufferAttribute(white, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:43:           const merged = new THREE.BufferGeometry();
+012_3b_pabrik_pohon_realistis_prosedural.txt:44:           merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:45:           merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:46:           merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+012_3b_pabrik_pohon_realistis_prosedural.txt:47:           merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:54:           if (rings < 2) return new THREE.BufferGeometry();
+012_3b_pabrik_pohon_realistis_prosedural.txt:153:           const geom = new THREE.BufferGeometry();
+012_3b_pabrik_pohon_realistis_prosedural.txt:154:           geom.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:155:           geom.setAttribute('normal', new THREE.Float32BufferAttribute(normArr, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:156:           geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+012_3b_pabrik_pohon_realistis_prosedural.txt:157:           geom.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:222:           const geom = new THREE.BufferGeometry();
+012_3b_pabrik_pohon_realistis_prosedural.txt:223:           geom.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:224:           geom.setAttribute('normal', new THREE.Float32BufferAttribute(normArr, 3));
+012_3b_pabrik_pohon_realistis_prosedural.txt:225:           geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+012_3b_pabrik_pohon_realistis_prosedural.txt:226:           geom.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
+013_4_worldrenderer_scene_lighting_chunk.txt:78:           const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf0f3f7, flatShading: true, roughness: 0.98, fog: false });
+013_4_worldrenderer_scene_lighting_chunk.txt:142:           const geom = new THREE.BufferGeometry();
+013_4_worldrenderer_scene_lighting_chunk.txt:143:           geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+013_4_worldrenderer_scene_lighting_chunk.txt:144:           geom.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+013_4_worldrenderer_scene_lighting_chunk.txt:145:           geom.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+013_4_worldrenderer_scene_lighting_chunk.txt:211:           const leafColors = [CONFIG.palette.treeLeaf1, CONFIG.palette.treeLeaf2, CONFIG.palette.treeLeaf3];
+013_4_worldrenderer_scene_lighting_chunk.txt:355:           geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+014_5_playercontroller_gerak_armor_modular.txt:2:          5. PlayerController — Gerak, Armor Modular, Lompat, Serang, Tangkis
+014_5_playercontroller_gerak_armor_modular.txt:18:           this.jumpBufferTimer = 0;
+014_5_playercontroller_gerak_armor_modular.txt:29:           this.gold = CONFIG.player.initialGold;
+014_5_playercontroller_gerak_armor_modular.txt:30:           this.totalGoldEarned = CONFIG.player.initialGold;
+014_5_playercontroller_gerak_armor_modular.txt:117:           this.jumpBufferTimer = CONFIG.player.jumpBufferTime;
+014_5_playercontroller_gerak_armor_modular.txt:126:           this.jumpBufferTimer = 0;
+014_5_playercontroller_gerak_armor_modular.txt:142:           return { origin: this.position.clone(), dirX: Math.sin(this.facingYaw), dirZ: Math.cos(this.facingYaw), range: weapon.range, damage: this.getEffectiveDamage(), isBuffed: 
+014_5_playercontroller_gerak_armor_modular.txt:277:           if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+014_5_playercontroller_gerak_armor_modular.txt:280:           if (this.jumpBufferTimer > 0 && (this.isGrounded || this.coyoteTimer > 0)) this._executeJump();
+014_5_playercontroller_gerak_armor_modular.txt:355:           // Tangkis: siku ditekuk, lengan naik jadi "guard" di depan dada kiri, muka perisai madep depan.
+... (216 baris lagi dipotong)
+
+=== ISI FILE HUD UTAMA ===
+
+--- FILE: 002_hud_gaya_gta_5_minimap.txt (4541 chars) ---
+    /* ===== HUD GAYA GTA 5: minimap + bar status di bawahnya ===== */
+    #gta-hud { position: absolute; left: 18px; bottom: 18px; width: 200px; pointer-events: none; display: flex; flex-direction: column; gap: 4px; }
+    #minimap-wrap { position: relative; width: 100%; aspect-ratio: 1; border: 2px solid rgba(0,0,0,.75); border-radius: 10px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.18); background: #2c3a2a; }
+    #minimap { width: 100%; height: 100%; display: block; }
+    #minimap-wrap::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 18px rgba(0,0,0,.55); pointer-events: none; }
+    #minimap-zone { position: absolute; left: 50%; top: 9px; bottom: auto; z-index: 2; transform: translate(-50%,-5px); padding: 5px 10px; border-radius: 6px; background: rgba(12,16,18,.76); border: 1px solid rgba(255,255,255,.24); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px #000; opacity: 0; transition: opacity .2s ease, transform .2s ease; white-space: nowrap; } 
+    #minimap-zone.show { opacity: 1; transform: translate(-50%,0); }
+    /* Radial Survival HUD: empat ring status berjajar di atas minimap. */
+    #vitals {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      align-items: start;
+      justify-items: center;
+      gap: 4px;
+      padding: 2px 0;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+    }
+    .vital {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 3px;
+    }
+    .vital-ring {
+      --progress: 100;
+      --ring-color: #ef5a4d;
+      position: relative;
+      width: 39px;
+      height: 39px;
+      flex: 0 0 39px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: rgba(255,255,255,.10);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), 0 1px 5px rgba(0,0,0,.35);
+    }
+    .vital-ring .bar-fill {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: conic-gradient(var(--ring-color) 0deg var(--progress-angle, 360deg), rgba(255,255,255,.13) var(--progress-angle, 360deg) 360deg);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+      transition: background .22s ease, filter .15s ease;
+    }
+    .vital-ring i {
+      position: relative;
+      z-index: 1;
+      width: 19px;
+      height: 19px;
+      display: grid;
+      place-items: center;
+      font-style: normal;
+      color: #fff;
+      filter: drop-shadow(0 1px 2px #000);
+    }
+    .vital-ring i svg { width: 17px; height: 17px; display: block; }
+    #hp-fill { --ring-color: #ef5260; }
+    #stamina-fill { --ring-color: #f2c744; }
+    #hunger-fill { --ring-color: #e9953e; }
+    #thirst-fill { --ring-color: #48b9ee; }
+    #stamina-fill.sprinting { filter: drop-shadow(0 0 4px rgba(255,224,102,.75)); }
+    #stamina-fill.blocking { --ring-color: #69c7ff; filter: drop-shadow(0 0 4px rgba(120,210,255,.7)); }
+    #stamina-fill.guard-broken { --ring-color: #eb6146; }
+    #vitals .bar-fill.low { animation: vitalBlink .7s steps(2) infinite; }
+    @keyframes vitalBlink { 50% { opacity: .4; } }
+    .vital span {
+      min-width: 0;
+      text-align: center;
+      white-space: nowrap;
+      font-size: 9px;
+      line-height: 1.1;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 2px #000;
+      font-variant-numeric: tabular-nums;
+    }
+    #gta-hud .shield-pips { justify-content: flex-start; padding-left: 4px; text-shadow: 0 1px 2px #000; color: #fff; }
+    #money-hud { position: absolute; top: 58px; right: 16px; font-family: var(--font-display); font-weight: 800; font-size: 28px; color: #ffd96a; letter-spacing: .02em; text-shadow: 2px 2px 0 #000, 0 0 8px rgba(0,0,0,.7); }
+    #money-hud small { font-size: 15px; margin-left: 4px; opacity: .9; }
+    @media (max-width: 768px) {
+      #gta-hud { left: 10px; top: 10px; bottom: auto; width: 180px; }
+      .vital-ring { width: 35px; height: 35px; flex-basis: 35px; }
+      .vital-ring i { width: 17px; height: 17px; }
+      .vital-ring i svg { width: 15px; height: 15px; }
+      .vital span { font-size: 8.5px; }
+      #money-hud { top: 54px; right: 10px; font-size: 20px; }
+    }
+
+
+
+--- FILE: 003_inventory_gaya_gta_referensi.txt (79206 chars) ---
+[TERLALU BESAR: 180 BARIS AWAL + 120 BARIS AKHIR]
+/* ===== INVENTORY GAYA GTA / REFERENSI ===== */
+    #inventory-screen{background:rgba(8,8,10,.86);backdrop-filter:blur(6px)}
+    #inv-panel{width:min(96vw,1040px);max-height:92vh;display:flex;flex-direction:column;background:#0f1012 repeating-linear-gradient(0deg,transparent 0 31px,rgba(255,255,255,.03) 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,rgba(255,255,255,.03) 31px 32px);border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 60px #000}
+    .inv-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.08);font-size:12px;font-weight:800;letter-spacing:.18em;color:#ff4d6a}
+    #inv-panel .icon-btn{background:#1a1a1e;border-color:rgba(255,255,255,.12);border-radius:0;color:#e9e9ec}
+    #inv-body{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:0;overflow:auto;min-height:0}
+    #inv-body>section{padding:14px 16px;border-right:1px solid rgba(255,77,106,.35);display:flex;flex-direction:column;gap:10px}
+    #inv-body>section:last-child{border-right:0}
+    .inv-h{font-size:10px;letter-spacing:.2em;color:#8b8b93;font-weight:700}
+    .inv-tabs{display:flex;gap:4px;flex-wrap:wrap}
+    .inv-tab{background:#17171a;border:1px solid rgba(255,255,255,.08);color:#8b8b93;font-size:11px;font-weight:700;padding:5px 9px;cursor:pointer}
+    .inv-tab.on{color:#fff;border-color:#ff4d6a;background:rgba(255,77,106,.14)}
+    .inv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
+    .inv-cell{position:relative;aspect-ratio:1;background:#17171a;border:1px solid rgba(255,255,255,.1);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+    .inv-cell.sel{border-color:#ff4d6a;box-shadow:inset 0 0 0 1px #ff4d6a}
+    .inv-cell.eq::after{content:'';position:absolute;top:4px;right:10px;width:6px;height:6px;background:#5be37d}
+    .inv-cell b{position:absolute;right:5px;bottom:3px;font-size:11px}
+    .inv-cell .slot-icon{width:30px;height:30px}.inv-emo{font-size:24px}.inv-cell .swatch-box{width:26px;height:26px}
+    .inv-detail{background:rgba(255,255,255,.04);border-left:2px solid #ff4d6a;padding:10px 12px;font-size:12px;color:#c9c9cf;display:flex;flex-direction:column;gap:6px}
+    .inv-detail h4{color:#fff;font-size:13px}.inv-empty{color:#8b8b93;font-size:12px}
+    .inv-slot{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#17171a;border:1px solid rgba(255,255,255,.1);color:#e9e9ec;padding:9px 10px;font-size:11.5px;cursor:pointer;text-align:left}
+    .inv-slot:hover{border-color:#ff4d6a}.inv-slot em{font-style:normal;color:#ff9db0;font-size:11px}
+    .inv-quick{display:flex;gap:6px}
+    .inv-q{flex:1;padding:10px 0;background:#17171a;border:1px solid rgba(255,255,255,.1);color:#fff;font-weight:800;cursor:pointer}
+    .inv-q.eq{background:#ff4d6a;border-color:#ff4d6a}.inv-q.lock{opacity:.35}
+    .inv-stat{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:12px;color:#c9c9cf}.inv-stat b{color:#fff}
+    #inv-stage{display:grid;grid-template-columns:74px 1fr 74px;gap:8px}
+    .inv-col{display:flex;flex-direction:column;gap:6px;justify-content:center}
+    .inv-ps{background:#17171a;border:1px solid rgba(255,255,255,.1);color:#8b8b93;font-size:8.5px;letter-spacing:.08em;font-weight:700;padding:8px 3px;text-align:center;cursor:pointer;font-family:inherit}
+    button.inv-ps:hover{border-color:#ff4d6a}.inv-ps i{display:block;font-style:normal;font-size:17px;margin-bottom:3px}
+    .inv-ps b{display:block;color:#fff;font-size:9.5px;margin-top:3px;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #inv-pv{position:relative;min-height:340px;background:transparent;border:0;cursor:grab;touch-action:none}
+    #inv-cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+    #inv-pv em{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:9px;letter-spacing:.18em;color:#8b8b93;font-style:normal;pointer-events:none}
+    .inv-ph{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:800;letter-spacing:.18em;color:#e9e9ec;border-left:3px solid #ff4d6a;padding-left:8px}
+    .inv-ph em{font-style:normal;font-size:9px;color:#8b8b93;letter-spacing:.12em}
+    #inv-sum{display:flex;flex-direction:column;gap:8px}
+    .sn{border-left:2px solid #ff4d6a;background:rgba(255,255,255,.04);padding:9px 11px}
+    .sn h4{font-size:15px;color:#fff;letter-spacing:.04em;text-transform:uppercase}.sn small{display:block;margin-top:3px;font-size:9px;letter-spacing:.12em;color:#8b8b93;text-transform:uppercase}
+    .sbx{border:1px solid rgba(255,255,255,.08);padding:8px 10px;display:flex;flex-direction:column;gap:7px;background:rgba(0,0,0,.25)}
+    .sb .sbl{display:flex;justify-content:space-between;font-size:9px;letter-spacing:.12em;color:#8b8b93;font-weight:700;text-transform:uppercase}.sb .sbl b{color:#e9e9ec}
+    .sb .sbt{height:5px;background:rgba(255,255,255,.08);margin-top:3px}.sb .sbt i{display:block;height:100%}
+    .scg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .sc{border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.25);padding:8px 10px}
+    .sc small{display:block;font-size:8.5px;letter-spacing:.14em;color:#8b8b93;font-weight:700;text-transform:uppercase}.sc b{display:block;margin-top:3px;font-size:19px;color:#fff}
+    .sbf{border:1px solid rgba(255,255,255,.08);background:rgba(0,0,0,.25);padding:9px 11px;font-size:11px;color:#8b8b93}.sbf small{display:block;font-size:9px;letter-spacing:.14em;color:#ff4d6a;font-weight:800;margin-bottom:4px}
+    #inv-pv:active{cursor:grabbing}
+    @media (max-width:768px){#inv-body{grid-template-columns:1fr}#inv-body>section{border-right:0;border-bottom:1px solid rgba(255,77,106,.35)}}
+
+    /* ===== OVERHAUL GUI: satu sistem desain, datar, tajam, satu aksen ===== */
+    :root{--bg-panel:rgba(12,12,14,.84);--bg-card:rgba(255,255,255,.04);--border-gold:rgba(255,255,255,.13);--border-gold-bright:#ff4d6a;--text-parchment:#e9e9ec;--text-muted:#8b8b93;--accent-gold:#ff4d6a;--accent-gold-deep:#c93a54;--font-display:'Rajdhani','Inter',sans-serif;--radius-md:0;--radius-sm:0;--shadow-deep:none}
+    .med-panel{border-radius:0;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:inset 2px 0 0 rgba(255,77,106,.9);clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+    .icon-btn,.shop-btn,.btn-primary,.gold-badge,.hud-chip{border-radius:0;text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-display);font-weight:700}
+    .icon-btn{background:rgba(12,12,14,.84);border:1px solid rgba(255,255,255,.13);height:32px;font-size:11px;backdrop-filter:none}
+    .icon-btn:hover,.icon-btn.active{background:rgba(255,77,106,.16);border-color:#ff4d6a;color:#fff;transform:none}
+    .shop-btn{background:#ff4d6a;border:0;color:#0b0b0d;font-size:11px;clip-path:polygon(0 0,calc(100% - 7px) 0,100% 7px,100% 100%,0 100%)}
+    .shop-btn:hover:not(:disabled){filter:none;background:#ff7088;transform:none}
+    .shop-btn.secondary{background:#e9e9ec;color:#0b0b0d;border:0}.shop-btn.equipped{background:rgba(255,255,255,.08);color:#8b8b93;border:0}
+    .btn-primary{background:#ff4d6a;border:0;color:#0b0b0d;font-size:15px;padding:14px 44px;box-shadow:none;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+    .btn-primary:hover{background:#ff7088;transform:none;filter:none}
+    .gold-badge{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.13);color:#fff}
+    .key-badge{background:#e9e9ec;color:#0b0b0d;border-radius:2px;box-shadow:none;font-family:var(--font-display)}
+    .hint-chip kbd{background:transparent;border:1px solid rgba(255,255,255,.3);border-radius:2px;color:#e9e9ec}
+    .toast{border-radius:0;background:rgba(12,12,14,.92);border:0;border-left:3px solid #ff4d6a;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:700;box-shadow:none;text-align:left}
+    .toast.success{border-left-color:#5be37d;color:#e9e9ec}.toast.error{border-left-color:#ffb020;color:#e9e9ec}
+    .floating-text{font-family:var(--font-display);letter-spacing:.04em}
+    .weapon-slot{border-radius:0;background:rgba(12,12,14,.84);border:1px solid rgba(255,255,255,.12)}
+    .weapon-slot.active{background:rgba(255,77,106,.14);border-color:#ff4d6a;box-shadow:none;transform:none}
+    .slot-key{color:#ff4d6a}.slot-name,.slot-dmg{text-transform:uppercase;letter-spacing:.06em}
+    .shop-header{background:rgba(255,255,255,.03)}.shop-title-wrap h2,.shop-section h3{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.14em;color:#fff}
+    .shop-section h3{font-size:12px;color:#ff4d6a}.shop-item{border-radius:0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+    .shop-npc-badge{border-radius:0;background:#ff4d6a;color:#0b0b0d;text-transform:uppercase}
+    .small-modal h2{font-family:var(--font-display);text-transform:uppercase;letter-spacing:.12em;color:#fff}
+    #compass-strip{border-bottom-color:rgba(255,255,255,.2)}.compass-tick.cardinal{color:#fff}
+    #start-screen{align-items:flex-start;justify-content:flex-end;padding:0 clamp(24px,6vw,96px) clamp(28px,6vh,64px);background:linear-gradient(90deg,rgba(8,8,10,.9) 0%,rgba(8,8,10,.45) 42%,transparent 75%)}
+    .title-card{text-align:left;padding:0;max-width:640px}.title-eyebrow{color:#ff4d6a;text-shadow:none;letter-spacing:.3em}
+    .title-main{font-family:var(--font-display);font-size:clamp(48px,9vw,112px);font-weight:700;line-height:.92;letter-spacing:.01em;text-shadow:none;text-transform:uppercase}
+    .title-sub{max-width:480px;color:#c9c9cf;text-shadow:none;font-size:13px}.start-bottom{align-items:flex-start;margin-top:24px}
+    #minimap-wrap{border-radius:0;border:1px solid rgba(255,255,255,.25);box-shadow:none;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+    #vitals{border-radius:0;background:rgba(12,12,14,.78);border-left:2px solid #ff4d6a}
+    .vbar{position:relative;border-radius:0}.vbar::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(0,0,0,.65) 9px 10px)}
+    .vital i{color:#8b8b93;display:flex;align-items:center;justify-content:center}
+    .vital:nth-child(1) i{color:#ff4d6a}.vital:nth-child(2) i{color:#f6d65a}.vital:nth-child(3) i{color:#f2a14a}.vital:nth-child(4) i{color:#5cc8f2}
+    .vital span{font-family:var(--font-display);font-size:12px;letter-spacing:.04em}
+    #money-hud{font-family:var(--font-display);letter-spacing:.04em;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.8)}#money-hud small{color:#ff4d6a}
+    .buff-pill{border-radius:0;background:rgba(255,77,106,.16);border:0;border-left:2px solid #ff4d6a;color:#fff;text-transform:uppercase;letter-spacing:.08em}
+    .pip{border-radius:0;transform:none;border-color:rgba(255,255,255,.4)}.pip.filled{background:#ff4d6a;border-color:#ff4d6a;box-shadow:none}
+    .inv-emo svg{width:24px;height:24px}.inv-ps i svg{width:18px;height:18px}.inv-ps i{color:#c9c9cf}button.inv-ps:hover i{color:#ff4d6a}
+    #inv-panel,.inv-head,.inv-tab,.inv-h,.inv-q,.sn h4{font-family:var(--font-display)}.inv-head{font-size:14px}.inv-tab{text-transform:uppercase;letter-spacing:.1em;font-size:12px}
+    .sc b,.inv-detail h4{font-family:var(--font-display);letter-spacing:.03em}.inv-cell .inv-emo{color:#e9e9ec}
+    .inv-ps s{display:block;height:3px;margin-top:5px}.inv-ps i svg,.inv-ps i .slot-icon{width:28px;height:28px}.inv-cell .inv-emo svg{width:30px;height:30px}
+    .inv-chd{display:flex;justify-content:space-between;align-items:center}
+    #inv-lv{display:flex;flex-direction:column;gap:10px}#inv-wd{display:none;flex-direction:column;gap:10px}
+    .wd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+    .wd-c{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:#17171a;border:1px solid rgba(255,255,255,.1);color:#fff;padding:10px 9px 12px;cursor:pointer;font-family:inherit;clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+    .wd-c:hover{border-color:#ff4d6a}.wd-c.on{border-color:#ff4d6a;background:rgba(255,77,106,.12)}
+    .wd-c .wd-i svg{width:30px;height:30px}.wd-c b{font-size:11px;font-weight:700;line-height:1.2}.wd-c small{font-size:9px;color:#8b8b93;line-height:1.25}
+    .wd-c s{position:absolute;left:0;right:0;bottom:0;height:3px}.wd-c.on::after{content:'DIPAKAI';position:absolute;top:6px;right:12px;font-size:8px;letter-spacing:.12em;color:#5be37d;font-weight:800}
+
+    /* Final Radial Survival HUD overrides: transparent panel and live conic rings. */
+    #vitals {
+      background: transparent !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 2px 0 !important;
+    }
+    #vitals .vital-ring {
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+    }
+    #vitals .vital-ring > .bar-fill {
+      display: block !important;
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      border: 0 !important;
+      border-radius: 50% !important;
+      background: conic-gradient(
+        var(--ring-color) 0deg var(--progress-angle, 360deg),
+        rgba(255,255,255,.18) var(--progress-angle, 360deg) 360deg
+      ) !important;
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)) !important;
+      mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)) !important;
+      transition: background .12s linear, filter .15s ease !important;
+    }
+    #vitals .vital-ring i {
+      position: relative !important;
+      z-index: 2 !important;
+      display: grid !important;
+      place-items: center !important;
+      background: transparent !important;
+    }
+
+
+    /* Gold counter: compact currency badge */
+    #money-hud {
+      position:absolute; top:16px; right:18px; z-index:12;
+      display:flex; align-items:center; gap:9px; padding:18px 13px 8px;
+      min-width:104px; justify-content:center;
+      border-radius:12px; color:#fff3bd; font:800 17px var(--font-ui);
+      background:linear-gradient(135deg,rgba(42,31,12,.88),rgba(15,18,20,.82));
+      border:1px solid rgba(255,211,105,.55);
+      box-shadow:0 5px 18px rgba(0,0,0,.25), inset 0 1px rgba(255,255,255,.12);
+      backdrop-filter:blur(8px); pointer-events:none;
+    }
+    #money-hud::before { content:""; width:23px;height:23px; flex:0 0 23px;
+      border-radius:50%; background:radial-gradient(circle at 32% 28%,#fff4a7 0 12%,#e9b83f 35%,#9b6417 75%);
+      border:1px solid #ffe28a; box-shadow:0 0 9px rgba(255,205,76,.28);
+    }
+    #money-hud::after { content:"GOLD TERKUMPUL"; position:absolute; left:0; right:0; top:5px;
+      text-align:center; font-size:8px; letter-spacing:.12em; color:#f5d98e; white-space:nowrap;
+      text-shadow:0 1px 3px #000; }
+    #money-hud small { font-size:10px; color:#e7bd5b; }
+
+    /* =====================================================================
+       PANEL PENGATURAN VALORIA — GAYA RPG FANTASI KLASIK (BLUEPRINT)
+       ===================================================================== */
+    #settings-overlay {
+      --vs-font-display: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+      --vs-font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --vs-bg-deep: #15100b;
+      --vs-bg-surface: #1e1711;
+      --vs-bg-row: rgba(14, 10, 7, 0.44);
+      --vs-bg-row-hover: rgba(199, 146, 56, 0.08);
+      --vs-gold-bright: #f5d88b;
+      --vs-gold-mid: #c8943d;
+      --vs-gold-deep: #6f4b1a;
+      --vs-bronze-line: rgba(198, 152, 74, 0.34);
+      --vs-bronze-border: rgba(214, 168, 86, 0.62);
+      --vs-text-main: #f3ebd9;
+      --vs-text-soft: #d2c19c;
+      --vs-text-muted: #a69577;
+      --vs-sapphire: #3ca3f7;
+      --vs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+      position: fixed;
+      inset: 0;
+... [DIPOTONG] ...
+      border-radius: 999px !important;
+      font-size: 14px !important;
+      gap: 7px !important;
+      pointer-events: none !important;
+    }
+
+    #money-hud::after {
+      display: none !important;
+    }
+
+    #money-hud::before {
+      width: 16px !important;
+      height: 16px !important;
+      flex: 0 0 16px !important;
+    }
+
+    #minimap-wrap {
+      position: relative !important;
+      width: 148px !important;
+      height: 148px !important;
+      border-radius: 50% !important;
+      border: 2.5px solid #d6a856 !important;
+      outline: 2px solid rgba(18, 13, 8, 0.9) !important;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52), inset 0 0 14px rgba(0, 0, 0, 0.65) !important;
+      clip-path: none !important;
+      overflow: hidden !important;
+      background: #1a140e !important;
+    }
+
+    #minimap-zone {
+      top: 10px !important;
+      font-size: 8.5px !important;
+      padding: 2px 8px !important;
+    }
+
+    #minimap-coords {
+      font-family: var(--font-ui, sans-serif);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #f5e6c4;
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(18, 13, 9, 0.82);
+      border: 1px solid rgba(214, 168, 86, 0.42);
+      text-shadow: 0 1px 2px #000;
+    }
+
+    /* Kiri Tengah: Notifikasi Loot Dinamis */
+    #loot-feed {
+      position: fixed !important;
+      left: calc(env(safe-area-inset-left, 0px) + 14px) !important;
+      top: 138px !important;
+      right: auto !important;
+      align-items: flex-start !important;
+      max-width: 240px !important;
+      z-index: 26 !important;
+    }
+
+    /* Hotbar tengah bawah selaras tema emas-obsidian */
+    #weapon-bar {
+      padding: 7px 9px !important;
+      gap: 7px !important;
+      border-radius: 14px !important;
+      border: 1.5px solid rgba(214, 168, 86, 0.52) !important;
+      background: rgba(20, 15, 10, 0.84) !important;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 14px) !important;
+    }
+
+    #weapon-bar .weapon-slot {
+      width: 50px !important;
+      height: 50px !important;
+      border-radius: 10px !important;
+    }
+
+    /* Mobile Responsive (Layar HP / Layar Kecil) */
+    @media (max-width: 900px), (pointer: coarse) {
+      #gta-hud.mmorpg-unit-frame {
+        top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
+        left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
+        width: 196px !important;
+      }
+
+      .uf-top { padding: 5px 7px; gap: 7px; }
+      .uf-avatar { width: 34px; height: 34px; flex: 0 0 34px; }
+      .uf-name { font-size: 8.5px; }
+      #vitals.uf-bars .vital-ring { height: 5.5px !important; }
+      #vitals.uf-bars .uf-val { font-size: 7.5px !important; min-width: 28px; }
+
+      #compass-strip { width: 148px !important; height: 18px !important; }
+
+      #hud-right-cluster {
+        top: calc(env(safe-area-inset-top, 0px) + 6px);
+        right: calc(env(safe-area-inset-right, 0px) + 8px);
+        gap: 5px;
+      }
+
+      #hud-actions .icon-btn { width: 30px !important; min-width: 30px !important; height: 30px !important; }
+      #money-hud { min-width: 84px !important; padding: 3px 9px !important; font-size: 11.5px !important; }
+      #minimap-wrap { width: 106px !important; height: 106px !important; }
+      #minimap-coords { font-size: 8.5px; padding: 1px 7px; }
+
+      #loot-feed {
+        top: 102px !important;
+        left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
+        max-width: 180px !important;
+      }
+
+      #weapon-bar {
+        padding: 5px 7px !important;
+        gap: 5px !important;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
+      }
+
+      #weapon-bar .weapon-slot { width: 40px !important; height: 40px !important; }
+    }
+    /* END VALORIA MMORPG HUD v3 */
+
+  </style>
+</head>
+
+--- FILE: 017_tambahan_hud_gta_5_lapar.txt (12271 chars) ---
+/* ===== Tambahan HUD MMORPG: lapar/haus + minimap + koordinat ===== */
+        tickSurvival(p, dt) {
+          if (p.hunger === undefined) { p.hunger = 100; p.thirst = 100; }
+          if (p.hp <= 0) return;
+          const run = p.isSprinting ? 2.2 : 1;
+          p.hunger = Math.max(0, p.hunger - 0.22 * dt * run);
+          p.thirst = Math.max(0, p.thirst - 0.30 * dt * run);
+          if ((p.hunger <= 0 || p.thirst <= 0) && p.hp > 1) p.hp = Math.max(1, p.hp - 1.5 * dt);
+        },
+
+        updateGta(player, enemyMgr) {
+          if (player.hunger === undefined) { player.hunger = 100; player.thirst = 100; }
+          ['hunger', 'thirst'].forEach((k) => {
+            const v = clamp(player[k], 0, 100), f = document.getElementById(k + '-fill');
+            if (f) {
+              f.style.setProperty('--progress', v);
+              f.style.setProperty('--progress-angle', `${v * 3.6}deg`);
+              f.classList.toggle('low', v < 20);
+            }
+            const t = document.getElementById(k + '-text');
+            if (t) t.textContent = Math.round(v) + '%';
+          });
+          const px = player.position.x, pz = player.position.z;
+          const coordsEl = document.getElementById('minimap-coords');
+          if (coordsEl) {
+            coordsEl.textContent = `X: ${Math.round(px)}, Z: ${Math.round(pz)}`;
+          }
+          const MD = window.VALORIA_MAP_DATA;
+          let zoneName;
+          if (MD) {
+            const sz = (MD.entities || []).find((e) => !e.hidden && e.assetId === 'safe_zone' && Math.hypot(px - e.pos[0], pz - e.pos[2]) <= ((e.meta && e.meta.radius) || Math.max((e.scale && e.scale[0]) || 1, (e.scale && e.scale[2]) || 1) * 4 || 12));
+            const base = MD.name || 'Desa Valoria';
+            if (sz) zoneName = sz.name || 'Zona Aman';
+            else if (player.inWater) zoneName = 'Sungai ' + base;
+            else if (Math.abs(px) > MD.width * 0.42 || Math.abs(pz) > MD.depth * 0.42) zoneName = 'Perbatasan ' + base;
+            else zoneName = base;
+          } else {
+            const d = distXZ(px, pz, 0, 0);
+            const edge = Math.max(Math.abs(px), Math.abs(pz));
+            zoneName = d < 16 ? 'Pelataran Kastil' : edge >= 49 && edge <= 59 ? 'Parit & Gerbang Valoria' : d < CONFIG.world.safeVillageRadius ? 'Desa Valoria' : d < 62 ? 'Padang Rumput' : 'Perbatasan Liar';
+          }
+          const zoneEl = document.getElementById('minimap-zone');
+          if (zoneEl && zoneEl.dataset.zone !== zoneName) {
+            zoneEl.dataset.zone = zoneName;
+            zoneEl.textContent = zoneName;
+            zoneEl.classList.add('show');
+            if (zoneEl._hideTimer) clearTimeout(zoneEl._hideTimer);
+            zoneEl._hideTimer = setTimeout(() => zoneEl.classList.remove('show'), 3200);
+          }
+          UI.drawMinimap(player, enemyMgr);
+        },
+
+        drawMinimap(player, enemyMgr) {
+          const cv = document.getElementById('minimap');
+          if (!cv) return;
+          const ctx = cv.getContext('2d');
+          const W = cv.width;
+          const c = W / 2;
+          const MD = window.VALORIA_MAP_DATA;
+          const viewSpan = MD ? Math.min(110, Math.max(76, Math.min(MD.width, MD.depth) * 0.42)) : 96;
+          const k = W / viewSpan;
+          const yaw = player.camYaw || 0;
+          const cs = Math.cos(yaw);
+          const sn = Math.sin(yaw);
+          const px = player.position.x;
+          const pz = player.position.z;
+          const toScreen = (x, z) => {
+            const dx = x - px;
+            const dz = z - pz;
+            return [c + (dx * cs - dz * sn) * k, c + (dx * sn + dz * cs) * k];
+          };
+
+          ctx.clearRect(0, 0, W, W);
+          ctx.fillStyle = '#1c1711';
+          ctx.fillRect(0, 0, W, W);
+
+          ctx.save();
+          ctx.translate(c, c);
+          ctx.rotate(yaw);
+          ctx.scale(k, k);
+          ctx.translate(-px, -pz);
+
+          if (MD && MD.bakeCanvas) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(MD.bakeCanvas, -MD.width * 0.5, -MD.depth * 0.5, MD.width, MD.depth);
+            ctx.fillStyle = 'rgba(22, 16, 10, 0.1)';
+            ctx.fillRect(-MD.width * 0.5, -MD.depth * 0.5, MD.width, MD.depth);
+
+            // Zona aman & penanda NPC / toko dari data map Studio (024)
+            (MD.entities || []).forEach((e) => {
+              if (!e || e.hidden || !e.pos) return;
+              const ex = e.pos[0];
+              const ez = e.pos[2];
+              if (e.assetId === 'safe_zone') {
+                const rad = (e.meta && e.meta.radius) || Math.max((e.scale && e.scale[0]) || 1, (e.scale && e.scale[2]) || 1) * 4 || 12;
+                ctx.beginPath();
+                ctx.arc(ex, ez, rad, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(104, 214, 134, 0.08)';
+                ctx.fill();
+                ctx.setLineDash([2.2, 2.0]);
+                ctx.lineWidth = 1.6 / k;
+                ctx.strokeStyle = 'rgba(126, 227, 155, 0.8)';
+                ctx.stroke();
+                ctx.setLineDash([]);
+              } else if (String(e.assetId).startsWith('npc_')) {
+                ctx.beginPath();
+                ctx.arc(ex, ez, 4.6 / k, 0, Math.PI * 2);
+                ctx.fillStyle = '#f5d88b';
+                ctx.fill();
+                ctx.lineWidth = 1.4 / k;
+                ctx.strokeStyle = '#1b1208';
+                ctx.stroke();
+              }
+            });
+          } else {
+            // Fallback peta bawaan Desa Valoria saat VALORIA_MAP_DATA belum termuat
+            const B = CONFIG.world.playBoundary;
+            ctx.fillStyle = '#4c6d3d';
+            ctx.fillRect(-B, -B, B * 2, B * 2);
+            ctx.fillStyle = '#2d6d8c';
+            ctx.fillRect(-57, -57, 114, 7);
+            ctx.fillRect(-57, -50, 7, 100);
+            ctx.fillRect(50, -50, 7, 100);
+            ctx.fillRect(-54, 50, 49, 7);
+            ctx.fillRect(5, 50, 49, 7);
+            ctx.strokeStyle = '#b9aa8e';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-48, -48); ctx.lineTo(48, -48); ctx.lineTo(48, 48); ctx.lineTo(4, 48);
+            ctx.moveTo(-4, 48); ctx.lineTo(-48, 48); ctx.lineTo(-48, -48);
+            ctx.stroke();
+            ctx.fillStyle = '#a89674';
+            ctx.fillRect(-4.2, 48, 8.4, 11);
+            ctx.fillStyle = '#7e7469';
+            ctx.fillRect(-13, -11, 26, 22);
+            ctx.fillStyle = '#afa493';
+            ctx.fillRect(-8, -6, 16, 12);
+            ctx.strokeStyle = '#c5ae82';
+            ctx.lineWidth = 4.6;
+            ctx.beginPath();
+            ctx.moveTo(0, 64); ctx.lineTo(0, 27);
+            ctx.moveTo(-25, 25); ctx.lineTo(25, 25);
+            ctx.moveTo(-23, -23); ctx.lineTo(23, -23);
+            ctx.moveTo(-23, -23); ctx.lineTo(-23, 25);
+            ctx.moveTo(23, -23); ctx.lineTo(23, 25);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 27, 8.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#d3cbb8';
+            ctx.fill();
+            MAP_CONFIG.village.houses.forEach((h) => {
+              ctx.fillStyle = '#85583f';
+              ctx.fillRect(h.x - 3.8, h.z - 3.3, 7.6, 6.6);
+            });
+            CONFIG.shops.forEach((sh) => {
+              ctx.fillStyle = '#f0c965';
+              ctx.fillRect(sh.x - 3, sh.z - 2.6, 6, 5.2);
+            });
+            ctx.beginPath();
+            ctx.arc(0, 0, CONFIG.world.safeVillageRadius, 0, Math.PI * 2);
+            ctx.setLineDash([2.5, 2.2]);
+            ctx.lineWidth = 1.6 / k;
+            ctx.strokeStyle = 'rgba(126, 227, 155, 0.72)';
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          // Penanda kios & petak lahan pertanian (022)
+          if (window.Farm) {
+            const st = window.Farm.stall && window.Farm.stall();
+            if (st && st.position) {
+              ctx.beginPath();
+              ctx.arc(st.position.x, st.position.z, 4.6 / k, 0, Math.PI * 2);
+              ctx.fillStyle = '#67d17e';
+              ctx.fill();
+              ctx.lineWidth = 1.4 / k;
+              ctx.strokeStyle = '#14100a';
+              ctx.stroke();
+            }
+            const plots = (window.Farm.plots && window.Farm.plots()) || [];
+            plots.forEach((o) => {
+              if (!o || !o.d) return;
+              ctx.fillStyle = o.d.crop ? (o.d.g >= 1 ? '#f5d88b' : '#5cae48') : '#754b2c';
+              ctx.fillRect(o.d.x - 1.6, o.d.z - 1.6, 3.2, 3.2);
+            });
+          }
+
+          ctx.restore();
+
+          // Garis bantu radar perunggu halus
+          ctx.save();
+          ctx.strokeStyle = 'rgba(245, 216, 139, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(c, c, W * 0.34, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          // Titik musuh aktif
+          (enemyMgr && enemyMgr.enemies ? enemyMgr.enemies : []).forEach((e) => {
+            if (!e.alive) return;
+            const q = toScreen(e.x, e.z);
+            const dist = Math.hypot(q[0] - c, q[1] - c);
+            if (dist > c - 10) return;
+            ctx.beginPath();
+            ctx.arc(q[0], q[1], 5.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#e84d3d';
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = '#170f09';
+            ctx.stroke();
+          });
+
+          // Penanda arah pemain di pusat minimap
+          ctx.save();
+          ctx.translate(c, c);
+          ctx.beginPath();
+          ctx.moveTo(0, -11);
+          ctx.lineTo(8, 9);
+          ctx.lineTo(0, 4.5);
+          ctx.lineTo(-8, 9);
+          ctx.closePath();
+          ctx.fillStyle = '#fff5d8';
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#5c3c12';
+          ctx.stroke();
+          ctx.restore();
+
+          // Indikator arah Utara (U) selaras dengan kompas atas
+          const nx = c + sn * (c - 18);
+          const ny = c - cs * (c - 18);
+          ctx.beginPath();
+          ctx.arc(nx, ny, 12, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(21, 16, 11, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#f5d88b';
+          ctx.stroke();
+          ctx.font = '800 13px Cinzel, Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#f5d88b';
+          ctx.fillText('U', nx, ny + 0.5);
+        },
+
+        updateDebugPanel(fps, world, player, enemyMgr) {
+          const fpsEl = document.getElementById('dbg-fps');
+          fpsEl.textContent = `${Math.round(fps)} FPS`;
+          fpsEl.className = `debug-val ${fps >= 45 ? 'good' : 'warn'}`;
+          document.getElementById('dbg-rendered').textContent = String(world.stats.rendered);
+          document.getElementById('dbg-culled').textContent = String(world.stats.culled);
+          document.getElementById('dbg-chunks').textContent = `${world.stats.activeChunks} / ${world.stats.totalChunks}`;
+          document.getElementById('dbg-draws').textContent = String(world.stats.drawCalls);
+          document.getElementById('dbg-tris').textContent = world.stats.triangles.toLocaleString('id-ID');
+          document.getElementById('dbg-pos').textContent = `${player.position.x.toFixed(0)}, ${player.position.z.toFixed(0)}`;
+          document.getElementById('dbg-enemies').textContent = String(enemyMgr.getAliveCount());
+
+          const canvas = document.getElementById('chunk-minimap');
+          if (!canvas) return;
+          const ctx = canvas.getContext('2d');
+          const n = CONFIG.world.chunksPerSide, cell = canvas.width / n;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          for (let cz = 0; cz < n; cz++) {
+            for (let cx = 0; cx < n; cx++) {
+              const st = world.stats.chunkStates[cz * n + cx];
+              ctx.fillStyle = st === 2 ? '#46c968' : st === 1 ? '#c99636' : '#2d251f';
+              ctx.fillRect(cx * cell + 1, cz * cell + 1, cell - 2, cell - 2);
+            }
+          }
+          const px = ((player.position.x + CONFIG.world.halfSize) / CONFIG.world.size) * canvas.width;
+          const pz = ((player.position.z + CONFIG.world.halfSize) / CONFIG.world.size) * canvas.height;
+          ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(px, pz, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      };

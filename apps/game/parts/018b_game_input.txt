@@ -30,7 +30,11 @@ _bindEvents() {
           const audioBtn = document.getElementById('btn-audio');
           audioBtn.addEventListener('click', () => {
             SoundEngine.unlock(); SoundEngine.muted = !SoundEngine.muted;
-            audioBtn.textContent = SoundEngine.muted ? 'MUTE' : 'AUDIO';
+            const label = audioBtn.querySelector('.hud-btn-label');
+            if (label) label.textContent = SoundEngine.muted ? 'MUTE' : 'AUDIO';
+            else audioBtn.textContent = SoundEngine.muted ? 'MUTE' : 'AUDIO';
+            audioBtn.classList.toggle('is-muted', SoundEngine.muted);
+            audioBtn.setAttribute('aria-pressed', SoundEngine.muted ? 'false' : 'true');
             UI.showToast(SoundEngine.muted ? 'Audio disenyapkan' : 'Audio diaktifkan');
           });
 
@@ -127,6 +131,8 @@ _bindEvents() {
             const lm = document.getElementById('setting-layout-mode'); if (lm) lm.checked = false;
           };
           this.openSettings = openSettings;
+          const settingsBtn = document.getElementById('btn-settings');
+          if (settingsBtn) settingsBtn.addEventListener('click', () => { if (this.state === 'playing') openSettings(); });
 
           if (qualityTrigger && qualityMenu) {
             qualityTrigger.addEventListener('click', (e) => {
@@ -167,7 +173,7 @@ _bindEvents() {
             wasLocked = now;
           });
           window.addEventListener('keydown', (e) => { if (e.code === 'KeyP' && !e.repeat && this.state === 'playing' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName || '')) openSettings(); });
-          if (!MOBILE) { const st = document.createElement('style'); st.textContent = '#touch-controls,#ci-tas,#ci-set{display:none!important}'; document.head.appendChild(st); }
+          if (!MOBILE) { const st = document.createElement('style'); st.textContent = '#touch-controls{display:none!important}'; document.head.appendChild(st); }
           document.getElementById('settings-close').addEventListener('click', closeSettings);
           document.getElementById('settings-resume').addEventListener('click', closeSettings);
           const settingsEscBtn = document.getElementById('settings-esc-btn');
@@ -220,7 +226,7 @@ _bindEvents() {
             syncAllSettingReadouts();
           });
           syncAllSettingReadouts();
-          const layoutNodes = ['minimap-wrap','vitals','compass-wrap','weapon-bar','money-hud'].map(id => document.getElementById(id)).filter(Boolean);
+          const layoutNodes = ['minimap-wrap','vitals','compass-wrap','weapon-bar','money-hud','hud-actions','loot-feed'].map(id => document.getElementById(id)).filter(Boolean);
           document.getElementById('setting-layout-mode').addEventListener('change', e => {
             document.body.classList.toggle('ui-layout-edit', e.target.checked);
             if (e.target.checked) UI.showToast('Geser elemen HUD untuk mengatur posisi');

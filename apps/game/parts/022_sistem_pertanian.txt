@@ -120,11 +120,11 @@
         const Act={
           place(){if(!(bag.lahan>0))return;const ghost=new THREE.Mesh(new THREE.BoxGeometry(PW,0.3,PD),new THREE.MeshBasicMaterial({color:0x46e06a,transparent:true,opacity:0.45,depthWrite:false}));game.world.scene.add(ghost);plan={ghost,ox:0,oz:0,snap:true};},
           move(fx,fz){const y=game.player.facingYaw,q=Math.round(y/(Math.PI/2))*Math.PI/2,s=Math.round(Math.sin(q)),c=Math.round(Math.cos(q));plan.ox+=(s*fz-c*fx)*0.9;plan.oz+=(c*fz+s*fx)*0.9;},
-          confirm(){const t=target();if(t.why)return say(t.why,'error');bag.lahan--;plots.push(view({x:t.x,y:t.y,z:t.z,crop:null,g:0,water:false,pupuk:false,at:Date.now()}));relink();say(t.linked?'Lahan tersambung':'Lahan dipasang');Act.cancel();save();},
+          confirm(){const t=target();if(t.why)return say(t.why,'error');bag.lahan--;plots.push(view({x:t.x,y:t.y,z:t.z,crop:null,g:0,water:false,pupuk:false,at:Date.now()}));relink();if(UI.pushLoot)UI.pushLoot('Lahan Tani',-1,{kind:'use',icon:'🟫',note:t.linked?'Dipasang tersambung':'Dipasang'});else say(t.linked?'Lahan tersambung':'Lahan dipasang');Act.cancel();save();},
           cancel(){if(!plan)return;game.world.scene.remove(plan.ghost);plan=null;sig='';},
           plant(o,k){if(o.d.crop||!(bag[k]>0))return;bag[k]--;Object.assign(o.d,{crop:k,g:0,water:false,pupuk:false,at:Date.now()});makeCrop(o);save();},
-          boost(o,k){const key=k==='air'?'water':'pupuk';if(!(bag[k]>0))return say('Beli '+GOODS[k].name+' di toko','error');if(o.d[key])return;bag[k]--;o.d[key]=true;if(k==='air')o.base.material=wet;say(GOODS[k].name+' dipakai');save();},
-          harvest(o){if(!o.d.crop||o.d.g<1)return;const c=CROPS[o.d.crop],n=o.d.pupuk?3:2;bag['h_'+o.d.crop]=(bag['h_'+o.d.crop]||0)+(o.d.pupuk?3:2);o.g.remove(o.crop);o.crop=null;o.d.crop=null;o.base.material=soil;say(`${c.icon} ${c.name} x${n} masuk tas`);save();},
+          boost(o,k){const key=k==='air'?'water':'pupuk';if(!(bag[k]>0))return say('Beli '+GOODS[k].name+' di toko','error');if(o.d[key])return;bag[k]--;o.d[key]=true;if(k==='air')o.base.material=wet;if(UI.pushLoot)UI.pushLoot(GOODS[k].name,-1,{kind:'use',icon:GOODS[k].icon,note:'Dipakai di lahan'});else say(GOODS[k].name+' dipakai');save();},
+          harvest(o){if(!o.d.crop||o.d.g<1)return;const c=CROPS[o.d.crop],n=o.d.pupuk?3:2;bag['h_'+o.d.crop]=(bag['h_'+o.d.crop]||0)+(o.d.pupuk?3:2);o.g.remove(o.crop);o.crop=null;o.d.crop=null;o.base.material=soil;if(UI.pushLoot)UI.pushLoot(c.name,n,{kind:'crop',icon:c.icon,note:'Panen'});else say(`${c.icon} ${c.name} x${n} masuk tas`);save();},
           lift(o){if(o.d.crop)return;game.world.scene.remove(o.g);plots.splice(plots.indexOf(o),1);relink();bag.lahan=(bag.lahan||0)+1;save();}
         };
         function ui(){
@@ -167,8 +167,8 @@
           const top=body.scrollTop;body.textContent='';
           const line=(title,desc,label,off,fn)=>{const el=document.createElement('div');el.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #2b3348';
             el.innerHTML=`<div><b>${title}</b><br><small style="opacity:.75">${desc}</small></div>`;const b=document.createElement('button');b.textContent=label;b.disabled=off;b.style.cssText='padding:7px 10px;border-radius:9px;border:1px solid #c9a44a;background:#1b2233;color:#ffe4a8;white-space:nowrap;opacity:'+(off?0.4:1);b.onclick=()=>{fn();save();UI.updateHUD(p,game.enemyMgr);renderStore();};el.appendChild(b);body.appendChild(el);};
-          if(tab==='beli')Object.entries(GOODS).forEach(([k,it])=>line(`${it.icon} ${it.name} <small>(${bag[k]||0})</small>`,it.desc,it.price+' Gold',p.gold<it.price,()=>{p.gold-=it.price;bag[k]=(bag[k]||0)+1;}));
-          else{Object.entries(CROPS).forEach(([k,c])=>{const n=bag['h_'+k]||0;line(`${c.icon} ${c.name} x${n}`,`${c.each} Gold per buah`,'Jual '+(n*c.each),!n,()=>{p.gold+=n*c.each;bag['h_'+k]=0;say(`Terjual +${n*c.each} Gold`);});});}
+          if(tab==='beli')Object.entries(GOODS).forEach(([k,it])=>line(`${it.icon} ${it.name} <small>(${bag[k]||0})</small>`,it.desc,it.price+' Gold',p.gold<it.price,()=>{p.gold-=it.price;bag[k]=(bag[k]||0)+1;if(UI.pushLoot)UI.pushLoot(it.name,1,{kind:'buy',icon:it.icon,note:`Dibeli · -${it.price} G`});}));
+          else{Object.entries(CROPS).forEach(([k,c])=>{const n=bag['h_'+k]||0;line(`${c.icon} ${c.name} x${n}`,`${c.each} Gold per buah`,'Jual '+(n*c.each),!n,()=>{const gain=n*c.each;p.gold+=gain;bag['h_'+k]=0;if(UI.pushLoot)UI.pushLoot('Gold',gain,{kind:'gold',icon:'🪙',note:`Jual ${c.name} x${n}`});else say(`Terjual +${gain} Gold`);});});}
           body.scrollTop=top;
         }
         function tick(dt,t){

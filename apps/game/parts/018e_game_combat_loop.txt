@@ -26,7 +26,7 @@
             this.player.ownedWeapons.add(weapon.id);
             this.player.equipWeapon(weapon.id, true);
             SoundEngine.buy();
-            UI.showToast(`Berhasil membeli ${weapon.name}!`, 'success');
+            UI.pushLoot(weapon.name, 1, { kind: 'buy', icon: '⚔', note: `Dibeli · -${weapon.price} G` });
           }
           this._saveProgress();
           UI.renderShop(this.player, (w) => this._handleShopWeapon(w), (r) => this._handleShopResource(r), this.activeShop);
@@ -41,11 +41,11 @@
           if (['red_potion', 'bread', 'water', 'whetstone'].includes(res.id)) {
             this.player.gold -= res.price;
             this.player.inv[res.id] = (this.player.inv[res.id] || 0) + 1;
-            SoundEngine.buy(); UI.showToast(res.name + ' masuk tas', 'success');
+            SoundEngine.buy(); UI.pushLoot(res.name, 1, { kind: 'buy', icon: ({ red_potion: '🧪', bread: '🍞', water: '💧', whetstone: '✨' }[res.id] || '📦'), note: `Dibeli · -${res.price} G` });
           } else if (res.id === 'leather_shield') {
             this.player.gold -= res.price; this.player.shieldPurchases++; this.player.maxHp += res.maxHpBonus;
             this.player.hp = Math.min(this.player.maxHp, this.player.hp + res.maxHpBonus);
-            SoundEngine.buy(); UI.showToast(`Perisai Kulit +${res.maxHpBonus} Max HP (${this.player.shieldPurchases}/3)`, 'success');
+            SoundEngine.buy(); UI.pushLoot('Perisai Kulit', 1, { kind: 'buy', icon: '🛡', note: `+${res.maxHpBonus} Max HP · -${res.price} G` });
           } else return;
           this._saveProgress();
           UI.renderShop(this.player, (w) => this._handleShopWeapon(w), (r) => this._handleShopResource(r), this.activeShop);
@@ -63,7 +63,7 @@
           const attack = this.pendingAttack; this.pendingAttack = null;
           this.enemyMgr.applyPlayerAttack(attack,
             (enemy, dmg, isBuffed, crit) => { UI.spawnFloatingText(`${crit ? 'CRIT ' : ''}-${dmg}`, new THREE.Vector3(enemy.x, enemy.y + 1.8, enemy.z), this.world.camera, crit ? 'parry' : (isBuffed ? 'buff-dmg' : 'dmg')); },
-            (enemy, goldReward) => { this.player.kills++; this.player.gold += goldReward; this.player.totalGoldEarned += goldReward; SoundEngine.coin(); UI.spawnFloatingText(`+${goldReward} G`, new THREE.Vector3(enemy.x, enemy.y + 2.25, enemy.z), this.world.camera, 'gold'); }
+            (enemy, goldReward) => { this.player.kills++; this.player.gold += goldReward; this.player.totalGoldEarned += goldReward; SoundEngine.coin(); UI.spawnFloatingText(`+${goldReward} G`, new THREE.Vector3(enemy.x, enemy.y + 2.25, enemy.z), this.world.camera, 'gold'); UI.pushLoot('Gold', goldReward, { kind: 'gold', icon: '🪙', note: (enemy && enemy.name) || 'Monster gugur' }); }
           );
           this._saveProgress();
         }

@@ -1226,14 +1226,14 @@ def main():
     )
     updated[p001] = replace_exact(
         updated[p001],
-        "    #hud-actions { display:none !important;",
-        "    #hud-actions {",
+        "\n    #hud-actions { display:none !important;",
+        "\n    #hud-actions {",
         "001 #hud-actions desktop",
     )
     updated[p001] = replace_exact(
         updated[p001],
-        "      #hud-actions { display:none !important;",
-        "      #hud-actions {",
+        "\n      #hud-actions { display:none !important;",
+        "\n      #hud-actions {",
         "001 #hud-actions mobile",
     )
     updated[p001] = replace_exact(
