@@ -1,0 +1,389 @@
+    /* Kiri bawah (PC): Minimap berbingkai perunggu-emas + 4 ring vital */
+    #gta-hud {
+      position: fixed;
+      left: calc(env(safe-area-inset-left, 0px) + 16px);
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+      top: auto;
+      width: 196px;
+      z-index: 28;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    #minimap-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 12px;
+      border: 2px solid #c8943d;
+      outline: 1px solid rgba(21, 16, 11, 0.9);
+      background: #1a140e;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.56), inset 0 0 0 1px rgba(245, 216, 139, 0.28);
+      clip-path: none;
+      overflow: hidden;
+    }
+
+    #minimap-wrap::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+    }
+
+    #minimap-zone {
+      top: 7px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(21, 16, 11, 0.88);
+      border: 1px solid rgba(214, 168, 86, 0.58);
+      font-family: var(--font-display);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: #f5d88b;
+    }
+
+    #vitals {
+      background: rgba(21, 16, 11, 0.72) !important;
+      border: 1px solid rgba(214, 168, 86, 0.36) !important;
+      border-radius: 10px !important;
+      padding: 6px 4px 5px !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38) !important;
+    }
+
+    #vitals .vital-ring {
+      background: rgba(12, 9, 6, 0.65) !important;
+      box-shadow: inset 0 0 0 1px rgba(214, 168, 86, 0.28) !important;
+    }
+
+    .vital span {
+      font-family: var(--font-ui);
+      font-size: 9px;
+      color: #f3ebd9;
+      letter-spacing: 0.01em;
+    }
+
+    #buff-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-height: 0;
+    }
+
+    /* Kanan atas: Bar aksi tunggal (#hud-actions) + Gold badge di bawahnya */
+    #hud-actions {
+      display: flex !important;
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 12px);
+      right: calc(env(safe-area-inset-right, 0px) + 16px);
+      z-index: 36;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    #hud-actions .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 10px;
+      white-space: nowrap;
+    }
+
+    #hud-actions .icon-btn svg {
+      flex: 0 0 15px;
+      pointer-events: none;
+    }
+
+    #money-hud {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 52px);
+      right: calc(env(safe-area-inset-right, 0px) + 16px);
+      z-index: 32;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-width: 112px;
+      padding: 15px 12px 6px;
+      border-radius: 10px;
+      font: 800 16px var(--font-ui);
+      color: #fff4c8;
+      background: linear-gradient(145deg, rgba(44, 31, 14, 0.92), rgba(18, 13, 9, 0.92));
+      border: 1px solid rgba(214, 168, 86, 0.62);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(245, 216, 139, 0.22);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
+    #money-hud::before {
+      width: 18px;
+      height: 18px;
+      flex: 0 0 18px;
+    }
+
+    #money-hud::after {
+      content: 'GOLD';
+      top: 4px;
+      font-family: var(--font-display);
+      font-size: 7.5px;
+      letter-spacing: 0.16em;
+      color: #f5d88b;
+    }
+
+    #money-hud small {
+      color: #f5d88b;
+      font-size: 10px;
+    }
+
+    #debug-panel {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 106px);
+      right: calc(env(safe-area-inset-right, 0px) + 16px);
+      z-index: 35;
+    }
+
+    /* Hotbar senjata bawah tengah */
+    #weapon-bar {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 29;
+      display: flex;
+      gap: 7px;
+      padding: 6px;
+      border-radius: 12px;
+      background: rgba(18, 13, 9, 0.72);
+      border: 1px solid rgba(214, 168, 86, 0.36);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+    }
+
+    .weapon-slot {
+      border-radius: 9px;
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(180deg, rgba(34, 26, 18, 0.9), rgba(16, 12, 8, 0.92));
+      border: 1px solid rgba(198, 152, 74, 0.38);
+      box-shadow: inset 0 1px 0 rgba(245, 216, 139, 0.1);
+    }
+
+    .weapon-slot:hover {
+      border-color: #f5d88b;
+      transform: translateY(-2px);
+    }
+
+    .weapon-slot.active {
+      background: linear-gradient(180deg, rgba(96, 68, 28, 0.92), rgba(42, 30, 14, 0.94));
+      border: 1.5px solid #f5d88b;
+      box-shadow: 0 0 14px rgba(245, 216, 139, 0.32), inset 0 0 8px rgba(245, 216, 139, 0.18);
+      transform: translateY(-2px);
+    }
+
+    .slot-key {
+      color: #f5d88b;
+    }
+
+    /* Toast sistem & error ramping tepat di bawah kompas */
+    #toast-container {
+      top: calc(env(safe-area-inset-top, 0px) + 42px);
+      width: min(88vw, 340px);
+      gap: 5px;
+      z-index: 60;
+    }
+
+    .toast {
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(21, 16, 11, 0.92);
+      border: 1px solid rgba(214, 168, 86, 0.48);
+      border-left: 3px solid #c8943d;
+      color: #f3ebd9;
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      text-align: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+    }
+    .toast.success { border-left-color: #58c973; color: #daf8e1; }
+    .toast.error { border-left-color: #e85545; color: #ffd4cf; }
+
+    /* Feed loot, panen, beli, jual, tempa, & pemakaian item */
+    #loot-feed {
+      position: fixed;
+      right: calc(env(safe-area-inset-right, 0px) + 16px);
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+      z-index: 33;
+      width: 244px;
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .loot-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      background: linear-gradient(90deg, rgba(24, 18, 12, 0.9), rgba(16, 12, 8, 0.84));
+      border: 1px solid rgba(214, 168, 86, 0.42);
+      border-right: 3px solid #c8943d;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4);
+      color: #f3ebd9;
+      font-family: var(--font-ui);
+      animation: vsLootIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .loot-item.is-leaving {
+      opacity: 0;
+      transform: translateX(18px);
+    }
+
+    .loot-item.loot-gold { border-right-color: #f5d88b; }
+    .loot-item.loot-crop { border-right-color: #67d17e; }
+    .loot-item.loot-buy { border-right-color: #4fb8ff; }
+    .loot-item.loot-forge { border-right-color: #ffae4f; }
+    .loot-item.loot-use { border-right-color: #d2c19c; }
+    .loot-item.loot-spend { border-right-color: #e86c5a; }
+
+    .loot-ico {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      border-radius: 6px;
+      background: rgba(245, 216, 139, 0.1);
+      border: 1px solid rgba(214, 168, 86, 0.3);
+    }
+
+    .loot-meta {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.18;
+    }
+
+    .loot-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #f3ebd9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .loot-note {
+      font-size: 9.5px;
+      color: #a69577;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .loot-qty {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 800;
+      color: #f5d88b;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .loot-item.loot-use .loot-qty,
+    .loot-item.loot-spend .loot-qty { color: #e89b8d; }
+    .loot-item.loot-crop .loot-qty { color: #7ee39b; }
+
+    @keyframes vsLootIn {
+      from { opacity: 0; transform: translateX(22px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Penyeragaman UI Farm (022) & Sapaan NPC (018e) */
+    #farm-bar button {
+      background: linear-gradient(180deg, rgba(36, 27, 18, 0.94), rgba(18, 13, 9, 0.96)) !important;
+      border: 1px solid #c8943d !important;
+      color: #f5d88b !important;
+      border-radius: 8px !important;
+      font-family: var(--font-ui) !important;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44);
+    }
+
+    #farm-shop > div {
+      background: linear-gradient(180deg, #1e1711, #140f0a) !important;
+      border: 1px solid rgba(214, 168, 86, 0.65) !important;
+      color: #f3ebd9 !important;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.7);
+    }
+
+    #farm-shop button {
+      border-color: rgba(214, 168, 86, 0.46) !important;
+      background: #2b2117 !important;
+      color: #f3ebd9 !important;
+    }
+
+    #farm-shop [data-tab][style*="#3f8f4a"],
+    #farm-shop [data-tab][style*="rgb(63, 143, 74)"] {
+      background: linear-gradient(180deg, #c8943d, #7f571d) !important;
+      border-color: #f5d88b !important;
+      color: #161008 !important;
+      font-weight: 700;
+    }
+
+    #farm-shop [data-body] > div {
+      border-bottom-color: rgba(198, 152, 74, 0.24) !important;
+    }
+
+    #npc-sapa {
+      background: rgba(21, 16, 11, 0.9) !important;
+      border: 1px solid rgba(214, 168, 86, 0.54) !important;
+      color: #f3ebd9 !important;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.46);
+    }
+
+    /* Mode edit layout di Pengaturan */
+    body.ui-layout-edit #minimap-wrap,
+    body.ui-layout-edit #vitals,
+    body.ui-layout-edit #compass-wrap,
+    body.ui-layout-edit #weapon-bar,
+    body.ui-layout-edit #money-hud,
+    body.ui-layout-edit #hud-actions,
+    body.ui-layout-edit #loot-feed {
+      outline: 2px dashed #f5d88b;
+      outline-offset: 4px;
+      cursor: grab;
+      touch-action: none;
+      pointer-events: auto;
+    }
+
+    body.ui-layout-edit #minimap-wrap::after,
+    body.ui-layout-edit #vitals::after,
+    body.ui-layout-edit #compass-wrap::after,
+    body.ui-layout-edit #weapon-bar::after,
+    body.ui-layout-edit #money-hud::after,
+    body.ui-layout-edit #hud-actions::after,
+    body.ui-layout-edit #loot-feed::after {
+      content: 'GESER';
+      position: absolute;
+      font-size: 9px;
+      color: #f5d88b;
+      background: rgba(21, 16, 11, 0.92);
+      border: 1px solid rgba(214, 168, 86, 0.6);
+      padding: 2px 5px;
+      border-radius: 4px;
+      z-index: 100;
+    }
+

@@ -1,0 +1,216 @@
+    /* =====================================================================
+       TATA LETAK HUD MOBILE / LAYAR SENTUH — TANPA CHAT, JOYSTICK LEGA
+       ===================================================================== */
+    @media (max-width: 900px), (pointer: coarse) {
+      #compass-wrap {
+        top: calc(env(safe-area-inset-top, 0px) + 4px);
+        padding: 1px 8px;
+      }
+
+      #compass-strip {
+        width: 152px;
+        height: 20px;
+      }
+
+      .compass-tick { font-size: 9.5px; top: 2px; }
+      .compass-tick.cardinal { font-size: 11px; }
+
+      #gta-hud {
+        left: calc(env(safe-area-inset-left, 0px) + 8px);
+        top: calc(env(safe-area-inset-top, 0px) + 6px);
+        bottom: auto;
+        width: 132px;
+        gap: 4px;
+      }
+
+      #minimap-wrap {
+        width: 100%;
+        border-radius: 10px;
+      }
+
+      #minimap-zone {
+        font-size: 7.5px;
+        padding: 2px 6px;
+        top: 5px;
+      }
+
+      #vitals {
+        padding: 4px 2px 3px !important;
+        gap: 2px;
+        border-radius: 8px !important;
+      }
+
+      .vital-ring {
+        width: 26px;
+        height: 26px;
+        flex: 0 0 26px;
+      }
+
+      .vital-ring i, .vital-ring i svg {
+        width: 12px;
+        height: 12px;
+      }
+
+      .vital span {
+        font-size: 7px;
+      }
+
+      #hud-actions {
+        top: calc(env(safe-area-inset-top, 0px) + 6px);
+        right: calc(env(safe-area-inset-right, 0px) + 8px);
+        gap: 4px;
+      }
+
+      #hud-actions .icon-btn {
+        height: 32px;
+        min-width: 32px;
+        padding: 0 8px;
+        font-size: 10px;
+      }
+
+      #money-hud {
+        top: calc(env(safe-area-inset-top, 0px) + 43px);
+        right: calc(env(safe-area-inset-right, 0px) + 8px);
+        min-width: 92px;
+        padding: 13px 10px 5px;
+        font-size: 13.5px;
+        gap: 6px;
+      }
+
+      #money-hud::before {
+        width: 14px;
+        height: 14px;
+        flex: 0 0 14px;
+      }
+
+      #toast-container {
+        top: calc(env(safe-area-inset-top, 0px) + 32px);
+        width: min(78vw, 250px);
+      }
+
+      .toast {
+        font-size: 10px;
+        padding: 4px 9px;
+      }
+
+      #loot-feed {
+        right: calc(env(safe-area-inset-right, 0px) + 8px);
+        top: calc(env(safe-area-inset-top, 0px) + 84px);
+        bottom: auto;
+        width: 168px;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .loot-item {
+        padding: 5px 8px;
+        gap: 6px;
+        border-radius: 7px;
+      }
+
+      .loot-ico { width: 20px; height: 20px; flex-basis: 20px; font-size: 12px; }
+      .loot-name { font-size: 10px; }
+      .loot-note { font-size: 8.5px; }
+      .loot-qty { font-size: 10.5px; }
+
+      #joystick-zone {
+        left: calc(env(safe-area-inset-left, 0px) + 14px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+        width: 112px;
+        height: 112px;
+        background: rgba(21, 16, 11, 0.44);
+        border: 2px solid rgba(214, 168, 86, 0.54);
+      }
+
+      #touch-buttons {
+        right: calc(env(safe-area-inset-right, 0px) + 12px);
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+        width: 140px;
+        height: 180px;
+      }
+
+      #weapon-bar {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+        padding: 4px;
+        gap: 5px;
+        border-radius: 10px;
+      }
+
+      .weapon-slot {
+        width: 44px;
+        height: 44px;
+        padding: 4px;
+        border-radius: 8px;
+      }
+
+      #farm-bar {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 74px) !important;
+        max-width: 58vw !important;
+      }
+
+      #interact-prompt {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 132px);
+        padding: 5px 10px;
+        font-size: 11px;
+      }
+
+      #npc-sapa {
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 178px) !important;
+        max-width: 72vw !important;
+        padding: 7px 11px !important;
+        font-size: 11px !important;
+      }
+
+      #debug-panel {
+        top: calc(env(safe-area-inset-top, 0px) + 88px);
+        right: calc(env(safe-area-inset-right, 0px) + 8px);
+        width: 210px;
+      }
+    }
+
+    @media (max-width: 680px) {
+      #hud-actions .hud-btn-label,
+      #btn-f3 {
+        display: none;
+      }
+
+      #hud-actions .icon-btn {
+        padding: 0;
+        width: 32px;
+        min-width: 32px;
+      }
+
+      #gta-hud {
+        width: 108px;
+      }
+
+      #compass-strip {
+        width: 114px;
+      }
+
+      #loot-feed {
+        width: 148px;
+      }
+
+      #weapon-bar {
+        gap: 4px;
+      }
+
+      .weapon-slot {
+        width: 38px;
+        height: 38px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      #gta-hud { width: 96px; }
+      #compass-strip { width: 100px; }
+      #hud-actions .icon-btn { width: 29px; min-width: 29px; height: 29px; }
+      #money-hud { top: calc(env(safe-area-inset-top, 0px) + 39px); min-width: 82px; font-size: 12px; }
+      #loot-feed { top: calc(env(safe-area-inset-top, 0px) + 78px); width: 136px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .loot-item { animation: none !important; transition: none !important; }
+    }
+

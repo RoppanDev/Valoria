@@ -1,0 +1,394 @@
+    /* Kiri atas: Status Pemain (HP, Stamina, Gold, Buff, Perisai) */
+    #hud-stats {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      padding: 12px 14px;
+      min-width: 228px;
+      max-width: calc(100vw - 120px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .gold-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(232, 190, 90, 0.14);
+      border: 1px solid rgba(232, 190, 90, 0.52);
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      color: #ffd96a;
+    }
+
+    .shield-pips {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .pip {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      border: 1px solid rgba(208, 168, 86, 0.55);
+      background: rgba(255, 255, 255, 0.06);
+      transform: rotate(45deg);
+      margin: 0 2px;
+      transition: all 0.25s ease;
+    }
+    .pip.filled {
+      background: linear-gradient(135deg, #e3b34f, #a37424);
+      border-color: #fff0be;
+      box-shadow: 0 0 6px rgba(232, 190, 90, 0.6);
+    }
+
+    .bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-parchment);
+      letter-spacing: 0.02em;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      background: rgba(12, 9, 7, 0.78);
+      border: 1px solid rgba(208, 168, 86, 0.45);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-track.slim {
+      height: 7px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.14s ease-out;
+    }
+
+    #hp-fill {
+      background: linear-gradient(90deg, var(--hp-low), var(--hp-high));
+      box-shadow: inset 0 1px 0 rgba(255, 205, 190, 0.45);
+    }
+
+    #stamina-fill {
+      background: linear-gradient(90deg, var(--stamina-low), var(--stamina-high));
+      transition: width 0.14s ease-out, filter 0.15s ease;
+    }
+
+    #stamina-fill.sprinting {
+      background: linear-gradient(90deg, #d99b26, #ffe066);
+      filter: drop-shadow(0 0 6px rgba(255, 224, 102, 0.7));
+    }
+
+    #stamina-fill.blocking {
+      background: linear-gradient(90deg, #3c7dc2, #8fd6ff);
+      filter: drop-shadow(0 0 6px rgba(120, 210, 255, 0.75));
+    }
+
+    #stamina-fill.guard-broken {
+      background: linear-gradient(90deg, #8c2323, #eb6146);
+    }
+
+    #buff-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .buff-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff3d1;
+      background: linear-gradient(135deg, rgba(186, 98, 28, 0.85), rgba(118, 52, 16, 0.88));
+      border: 1px solid rgba(248, 196, 108, 0.8);
+      border-radius: 999px;
+    }
+
+    /* Tengah atas: Kompas arah Desa & Monster */
+    #compass-wrap {
+      position: absolute;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      pointer-events: none;
+    }
+
+    #compass-strip {
+      position: relative;
+      width: 208px;
+      height: 30px;
+      overflow: hidden;
+      border: 0;
+      background: transparent;
+    }
+
+    .compass-tick {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 800;
+      color: rgba(255,255,255,.72);
+      text-shadow: 0 2px 5px rgba(0,0,0,.95), 0 0 2px #000;
+      white-space: nowrap;
+    }
+    .compass-tick.cardinal {
+      color: #fff;
+      font-size: 14px;
+      text-shadow: 0 2px 6px #000, 0 0 2px #000;
+    }
+    .compass-tick.marker-village {
+      color: #ffe08a;
+      font-size: 12px;
+    }
+    .compass-tick.marker-enemy {
+      color: #ff7766;
+      font-size: 11px;
+    }
+
+    #compass-zone {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Kanan atas: Tombol utility & F3 Debug */
+    #hud-actions {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      height: 36px;
+      min-width: 36px;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: var(--radius-sm);
+      color: var(--text-parchment);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.16s ease;
+    }
+
+    .icon-btn:hover, .icon-btn.active {
+      background: rgba(68, 52, 34, 0.92);
+      border-color: var(--border-gold-bright);
+      color: #fff2cf;
+      transform: translateY(-1px);
+    }
+
+    /* Panel Debug Culling (F3) */
+    #debug-panel {
+      position: absolute;
+      top: 58px;
+      right: 14px;
+      width: 248px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+      font-size: 11.5px;
+    }
+    #debug-panel.visible {
+      display: flex;
+    }
+
+    .debug-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--accent-gold);
+      border-bottom: 1px solid rgba(208, 168, 86, 0.35);
+      padding-bottom: 5px;
+      letter-spacing: 0.04em;
+    }
+
+    .debug-grid-stats {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 4px 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .debug-label { color: var(--text-muted); }
+    .debug-val { font-weight: 700; color: #f6ead2; text-align: right; }
+    .debug-val.good { color: #6be388; }
+    .debug-val.warn { color: #ffd46a; }
+
+    /* Visualisasi 8x8 grid chunk frustum culling */
+    #chunk-map-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(208, 168, 86, 0.25);
+    }
+    #chunk-minimap {
+      width: 128px;
+      height: 128px;
+      border-radius: 6px;
+      border: 1px solid rgba(208, 168, 86, 0.55);
+      background: #14100d;
+      display: block;
+    }
+    .chunk-legend {
+      display: flex;
+      gap: 8px;
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+    .leg-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      margin-right: 3px;
+      vertical-align: middle;
+    }
+
+    /* Slot senjata 1-4 bawah tengah */
+    #weapon-bar {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 7px;
+      padding: 5px;
+      pointer-events: auto;
+      max-width: calc(100vw - 24px);
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+
+    .weapon-slot {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      padding: 7px;
+      border-radius: 11px;
+      background: rgba(13, 17, 20, 0.68);
+      border: 1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .weapon-slot:hover {
+      border-color: rgba(235, 198, 108, 0.8);
+      transform: translateY(-2px);
+    }
+
+    .weapon-slot.active {
+      background: rgba(255, 211, 112, .19);
+      border: 1.5px solid #ffd36e;
+      box-shadow: 0 0 12px rgba(255,211,112,.22), inset 0 0 10px rgba(255,211,112,.08);
+      transform: translateY(-2px);
+    }
+
+    .weapon-slot.locked {
+      opacity: 0.52;
+      filter: grayscale(0.45);
+    }
+
+    .slot-key {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .slot-status {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      font-size: 9px;
+      font-weight: 700;
+      color: #ffd96a;
+    }
+
+    .slot-icon {
+      width: 30px;
+      height: 30px;
+    }
+
+    .slot-name {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--text-parchment);
+      text-align: center;
+      line-height: 1.1;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .slot-dmg {
+      font-size: 9px;
+      color: var(--text-muted);
+    }
+

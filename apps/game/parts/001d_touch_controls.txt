@@ -1,0 +1,197 @@
+    /* Kontrol sentuh khusus layar mobile / tablet */
+    #touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 25;
+      display: none;
+    }
+    #touch-controls.enabled {
+      display: block;
+    }
+
+    #joystick-zone {
+      position: absolute;
+      bottom: 98px;
+      left: 16px;
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      background: rgba(24, 19, 15, 0.48);
+      border: 2px solid rgba(232, 190, 90, 0.5);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joystick-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, rgba(240, 207, 123, 0.9), rgba(180, 128, 40, 0.9));
+      border: 2px solid #fff3d4;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+
+    /* Tata letak lengkung ergonomis khusus jempol kanan di HP */
+    #touch-buttons {
+      position: absolute;
+      bottom: 96px;
+      right: 14px;
+      width: 142px;
+      height: 186px;
+      pointer-events: none;
+    }
+
+    .touch-action-btn {
+      position: absolute;
+      border-radius: 50%;
+      color: #fff6e6;
+      font-family: var(--font-display);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      line-height: 1;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .touch-action-btn svg {
+      pointer-events: none;
+    }
+
+    .touch-action-btn:active {
+      transform: scale(0.92);
+      filter: brightness(1.12);
+    }
+
+    .touch-action-btn.attack {
+      right: 0;
+      bottom: 0;
+      width: 68px;
+      height: 68px;
+      font-size: 10px;
+      background: linear-gradient(180deg, rgba(218, 86, 62, 0.9), rgba(142, 34, 24, 0.94));
+      border: 2px solid #ffd5a8;
+    }
+
+    .touch-action-btn.jump {
+      right: 68px;
+      bottom: 68px;
+      width: 54px;
+      height: 54px;
+      font-size: 9px;
+      background: linear-gradient(180deg, rgba(64, 146, 212, 0.9), rgba(34, 82, 138, 0.94));
+      border: 2px solid #c7e7ff;
+    }
+
+    .touch-action-btn.block {
+      right: 76px;
+      bottom: 2px;
+      width: 56px;
+      height: 56px;
+      font-size: 8.5px;
+      background: linear-gradient(180deg, rgba(96, 118, 142, 0.92), rgba(42, 54, 68, 0.96));
+      border: 2px solid #d4e8ff;
+    }
+
+    .touch-action-btn.block.active {
+      background: linear-gradient(180deg, rgba(92, 198, 240, 0.96), rgba(34, 108, 168, 0.98));
+      border-color: #ecfbff;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(108, 224, 255, 0.8), 0 6px 14px rgba(0, 0, 0, 0.45);
+      transform: scale(0.95);
+    }
+
+    .touch-action-btn.sprint {
+      right: 4px;
+      bottom: 78px;
+      width: 52px;
+      height: 52px;
+      font-size: 9px;
+      background: linear-gradient(180deg, rgba(58, 72, 62, 0.86), rgba(30, 38, 32, 0.92));
+      border: 2px solid rgba(196, 212, 182, 0.72);
+    }
+
+    .touch-action-btn.sprint.active {
+      background: linear-gradient(180deg, rgba(235, 190, 74, 0.95), rgba(168, 114, 24, 0.96));
+      border-color: #fff6cf;
+      color: #21160b;
+      box-shadow: 0 0 16px rgba(242, 200, 88, 0.65), 0 6px 14px rgba(0, 0, 0, 0.45);
+    }
+
+    .touch-action-btn.shop {
+      right: 68px;
+      bottom: 132px;
+      width: 48px;
+      height: 48px;
+      font-size: 8.5px;
+      background: linear-gradient(180deg, rgba(230, 188, 86, 0.92), rgba(154, 110, 32, 0.96));
+      border: 2px solid #fff0be;
+      color: #21160b;
+      display: none;
+    }
+    .touch-action-btn.shop.visible {
+      display: inline-flex;
+    }
+
+    /* Responsivitas mobile */
+    @media (max-width: 768px) {
+      #hud-stats {
+        min-width: 170px;
+        padding: 9px 11px;
+        gap: 6px;
+      }
+      #compass-wrap {
+        display: flex;
+      }
+      .shop-body {
+        grid-template-columns: 1fr;
+      }
+      #weapon-bar {
+        bottom: 10px;
+        padding: 6px;
+        gap: 6px;
+      }
+      .weapon-slot {
+        width: 66px;
+        height: 66px;
+        padding: 4px;
+      }
+      .slot-name { font-size: 8.5px; }
+      #interact-prompt {
+        bottom: 288px;
+        padding: 6px 12px;
+        font-size: 12px;
+      }
+      #debug-panel {
+        width: 224px;
+        top: 54px;
+      }
+      #hud-actions {
+        gap: 5px;
+      }
+      .icon-btn {
+        height: 33px;
+        min-width: 33px;
+        padding: 0 7px;
+        font-size: 11px;
+      }
+    }
+
+    /* Hotbar minimal: ikon item saja, tanpa harga, damage, atau label slot. */
+    #weapon-bar .slot-key, #weapon-bar .slot-status,
+    #weapon-bar .slot-name, #weapon-bar .slot-dmg { display: none !important; }
+    #weapon-bar .weapon-slot svg { width: 30px; height: 30px; max-width: 100%; max-height: 100%; }
+    #weapon-bar .weapon-slot.locked { opacity: .42; filter: grayscale(.7); }

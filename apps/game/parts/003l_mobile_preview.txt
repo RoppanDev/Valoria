@@ -1,0 +1,214 @@
+    /* VALORIA HUD v5 MOBILE PREVIEW */
+    body.v4-show-touch #touch-controls {
+      display: block !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: none !important;
+    }
+
+    body.v4-show-touch #touch-controls #joystick-zone {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 112px !important;
+      height: 112px !important;
+      border-radius: 50% !important;
+      pointer-events: auto !important;
+    }
+
+    body.v4-show-touch #touch-controls #joystick-knob {
+      width: 46px !important;
+      height: 46px !important;
+      border-radius: 50% !important;
+      pointer-events: none !important;
+    }
+
+    body.v4-show-touch #touch-controls #touch-buttons {
+      pointer-events: none !important;
+    }
+
+    body.v4-show-touch #touch-controls .touch-action-btn {
+      pointer-events: auto !important;
+    }
+
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame { top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
+        left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
+        width: 248px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar { width: 64px !important;
+        height: 64px !important;
+        flex: 0 0 64px !important;
+        margin-top: 2px !important;
+        margin-right: -11px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-ring { padding: 2.5px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest { width: 19px !important; height: 19px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest svg { width: 11px !important; height: 11px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial { width: 6px !important; height: 6px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .v5-uf-head, body.v4-force-mobile #gta-hud.mmorpg-unit-frame .v5-uf-info > .uf-name { height: 17px !important;
+        padding: 0 12px 0 16px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .uf-name { font-size: 9px !important; }
+    body.v4-force-mobile #vitals.uf-bars { gap: 2px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(1) { height: 14.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(2) { height: 12.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(3) { height: 11.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(4) { height: 12.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .uf-lbl { font-size: 6.5px !important; left: 15px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(3) .uf-lbl, body.v4-force-mobile #vitals.uf-bars .vital:nth-child(4) .uf-lbl { left: 19px !important; }
+    body.v4-force-mobile #vitals.uf-bars .uf-val { font-size: 7.5px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(1) .uf-val { font-size: 8px !important; }
+    body.v4-force-mobile #vitals.uf-bars .vital:nth-child(3) .uf-val, body.v4-force-mobile #vitals.uf-bars .vital:nth-child(4) .uf-val { font-size: 7px !important; }
+    body.v4-force-mobile #gta-hud.mmorpg-unit-frame .v4-uf-badge { left: calc(72% + 6px) !important;
+        height: 13.5px !important;
+        min-width: 38px !important;
+        padding: 0 8px !important;
+        font-size: 7.5px !important; }
+    body.v4-force-mobile #buff-container { padding-left: 66px !important; }
+    body.v4-force-mobile #compass-wrap { top: calc(env(safe-area-inset-top, 0px) + 4px) !important;
+        padding: 7px 14px 4px !important; }
+    body.v4-force-mobile #compass-strip { width: 170px !important; height: 18px !important; }
+    body.v4-force-mobile #toast-container { top: calc(env(safe-area-inset-top, 0px) + 36px) !important; }
+    body.v4-force-mobile #hud-right-cluster { top: calc(env(safe-area-inset-top, 0px) + 6px) !important;
+        right: calc(env(safe-area-inset-right, 0px) + 8px) !important;
+        gap: 4px !important; }
+    body.v4-force-mobile #hud-actions { gap: 4px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn, body.v4-force-mobile #hud-actions .v5-menu-btn { min-width: 38px !important;
+        min-height: 40px !important;
+        padding: 1px 2px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn svg, body.v4-force-mobile #hud-actions .v5-menu-btn svg { width: 24px !important; height: 24px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn::after, body.v4-force-mobile #hud-actions .v5-menu-btn::after { font-size: 7.5px !important; }
+    body.v4-force-mobile #hud-actions .icon-btn[data-v5-role="debug"] { display: none !important; }
+    body.v4-force-mobile #money-hud { min-width: 82px !important;
+        padding: 2px 9px !important;
+        font-size: 11px !important;
+        margin: 1px 0 8px 0 !important; }
+    body.v4-force-mobile #minimap-wrap { width: 108px !important; height: 108px !important; }
+    body.v4-force-mobile #minimap-zone { font-size: 7.5px !important; padding: 1px 7px !important; top: -10px !important; }
+    body.v4-force-mobile #minimap-coords { font-size: 8.5px !important; padding: 2px 8px !important; }
+    body.v4-force-mobile #loot-feed { top: calc(env(safe-area-inset-top, 0px) + 92px) !important;
+        left: calc(env(safe-area-inset-left, 0px) + 8px) !important;
+        max-width: 176px !important; }
+    body.v4-force-mobile #touch-controls #joystick-zone { left: calc(env(safe-area-inset-left, 0px) + 22px) !important;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 22px) !important; }
+    body.v4-force-mobile #touch-controls #touch-buttons { width: 206px !important;
+        height: 156px !important;
+        right: calc(env(safe-area-inset-right, 0px) + 8px) !important;
+        bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-attack { width: 72px !important; height: 72px !important; right: 4px !important; bottom: 4px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-attack svg { width: 25px !important; height: 25px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-attack span { font-size: 8px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-block { width: 48px !important; height: 48px !important; right: 90px !important; bottom: 16px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-jump { width: 48px !important; height: 48px !important; right: 68px !important; bottom: 68px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-sprint { width: 48px !important; height: 48px !important; right: 16px !important; bottom: 90px !important; }
+    body.v4-force-mobile #touch-controls #btn-touch-shop { width: 48px !important; height: 48px !important; right: 146px !important; bottom: 16px !important; }
+    body.v4-force-mobile #weapon-bar { padding: 4px 6px !important; gap: 5px !important; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important; }
+    body.v4-force-mobile #weapon-bar .weapon-slot { width: 36px !important; height: 36px !important; }
+
+    body.v4-force-mobile #touch-controls #joystick-zone {
+      width: 94px !important;
+      height: 94px !important;
+    }
+
+    body.v4-force-mobile #touch-controls #joystick-knob {
+      width: 38px !important;
+      height: 38px !important;
+    }
+
+    #v4-mobile-preview-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--vs-bg-row, rgba(14, 10, 7, 0.56));
+      border: 1px solid var(--vs-bronze-line, rgba(198, 152, 74, 0.42));
+      pointer-events: auto;
+    }
+
+    #v4-mobile-preview-box .v4-mp-head {
+      font-family: var(--vs-font-display, 'Cinzel', Georgia, serif);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--vs-gold-bright, #f5d88b);
+    }
+
+    #v4-mobile-preview-box .v4-mp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    #v4-mobile-preview-box .v4-mp-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    #v4-mobile-preview-box .v4-mp-title {
+      font-family: var(--vs-font-ui, 'Inter', sans-serif);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--vs-text-main, #f3ebd9);
+    }
+
+    #v4-mobile-preview-box .v4-mp-desc {
+      font-family: var(--vs-font-ui, 'Inter', sans-serif);
+      font-size: 10px;
+      line-height: 1.3;
+      color: var(--vs-text-muted, #b5a485);
+    }
+
+    #v4-mobile-preview-box .v4-switch {
+      position: relative;
+      flex: 0 0 44px;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(214, 168, 86, 0.56);
+      background: rgba(10, 8, 6, 0.88);
+      cursor: pointer;
+      padding: 0;
+      transition: background 180ms ease, border-color 180ms ease;
+    }
+
+    #v4-mobile-preview-box .v4-switch::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #c7b592;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease;
+    }
+
+    #v4-mobile-preview-box .v4-switch[aria-checked="true"] {
+      background: linear-gradient(90deg, #9a6d1f, #e5b74e);
+      border-color: #ffe8a3;
+    }
+
+    #v4-mobile-preview-box .v4-switch[aria-checked="true"]::after {
+      transform: translateX(20px);
+      background: #fff9e6;
+    }
+
+    #v4-mobile-preview-box .v4-switch:focus-visible {
+      outline: 2px solid #f5d88b;
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #v4-mobile-preview-box .v4-switch,
+      #v4-mobile-preview-box .v4-switch::after { transition: none; }
+    }
+    /* END VALORIA HUD v5 MOBILE PREVIEW */
+
+    /* END VALORIA MMORPG HUD v5 */
+
+  </style>
+</head>

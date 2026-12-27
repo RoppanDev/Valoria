@@ -1,0 +1,394 @@
+    /* VALORIA MMORPG HUD v5 */
+    :root {
+      --v5-gold: #f5d88b;
+      --v5-gold-mid: #d6a856;
+      --v5-gold-deep: #8f621f;
+      --v5-text: #f7ecd2;
+      --v5-text-soft: #dfd0ad;
+      --v5-purple-rim: #c487ff;
+      --v5-purple-deep: #5e2a9e;
+      --v5-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Hapus strip di bawah kompas jika masih ada di DOM */
+    #v4-quest-strip {
+      display: none !important;
+    }
+
+    /* =====================================================================
+       1. UNIT FRAME KIRI ATAS — SESUAI REFERENSI PROFIL (TANPA KOTAK LUAR)
+       ===================================================================== */
+    body #gta-hud.mmorpg-unit-frame {
+      position: fixed !important;
+      top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+      left: calc(env(safe-area-inset-left, 0px) + 14px) !important;
+      bottom: auto !important;
+      right: auto !important;
+      width: 308px !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 6px !important;
+      z-index: 28 !important;
+      pointer-events: none !important;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-top {
+      position: relative !important;
+      display: flex !important;
+      align-items: flex-start !important;
+      gap: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      overflow: visible !important;
+    }
+
+    /* Lingkaran Avatar Metalik + 4 Ujung Berlian + Crest Ungu */
+    body #gta-hud.mmorpg-unit-frame .uf-avatar {
+      position: relative !important;
+      width: 82px !important;
+      height: 82px !important;
+      flex: 0 0 82px !important;
+      margin-top: 3px !important;
+      margin-right: -14px !important;
+      border-radius: 50% !important;
+      border: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      overflow: visible !important;
+      z-index: 6 !important;
+      display: block !important;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65)) !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-ring {
+      position: absolute !important;
+      inset: 0 !important;
+      border-radius: 50% !important;
+      padding: 3px !important;
+      background: linear-gradient(155deg, #f1f4f8 0%, #99a3ae 28%, #586069 55%, #d6b878 82%, #725525 100%) !important;
+      box-shadow: 0 0 0 1.5px #1a1510, inset 0 1px 2px rgba(255, 255, 255, 0.55) !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-clip {
+      position: relative !important;
+      width: 100% !important;
+      height: 100% !important;
+      border-radius: 50% !important;
+      overflow: hidden !important;
+      background: radial-gradient(circle at 42% 30%, #3a4f66 0%, #1c2836 60%, #0e141b 100%) !important;
+      box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(255, 255, 255, 0.16) !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-clip svg {
+      width: 100% !important;
+      height: 100% !important;
+      display: block !important;
+    }
+
+    /* Finial berlian kecil di atas, kiri, bawah bezel */
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial {
+      position: absolute !important;
+      width: 8px !important;
+      height: 8px !important;
+      background: linear-gradient(135deg, #fff5d9, #a98e5b) !important;
+      border: 1px solid #1b140d !important;
+      transform: translate(-50%, -50%) rotate(45deg) !important;
+      pointer-events: none !important;
+      z-index: 7 !important;
+    }
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial.top { left: 50% !important; top: 0 !important; }
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial.bot { left: 50% !important; top: 100% !important; }
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-finial.lft { left: 0 !important; top: 50% !important; }
+
+    /* Crest permata ungu di kanan bawah lingkaran avatar */
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest {
+      position: absolute !important;
+      right: -2px !important;
+      bottom: -3px !important;
+      width: 24px !important;
+      height: 24px !important;
+      transform: rotate(45deg) !important;
+      border-radius: 4px !important;
+      background: linear-gradient(135deg, #e5c6ff 0%, #9b4df0 42%, #4a1c80 100%) !important;
+      border: 1.5px solid #f0d7ff !important;
+      box-shadow: 0 0 0 1.5px #1e0b35, 0 0 10px rgba(178, 96, 255, 0.72), inset 0 1px 2px rgba(255, 255, 255, 0.5) !important;
+      display: grid !important;
+      place-items: center !important;
+      z-index: 8 !important;
+      pointer-events: none !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-avatar .v5-av-crest svg {
+      width: 14px !important;
+      height: 14px !important;
+      transform: rotate(-45deg) !important;
+      display: block !important;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8)) !important;
+    }
+
+    /* Kolom kanan: pita nama memudar + 4 bar chevron bertingkat + badge ADV */
+    body #gta-hud.mmorpg-unit-frame .v5-uf-info,
+    body #gta-hud.mmorpg-unit-frame .uf-info,
+    body #gta-hud.mmorpg-unit-frame .uf-top > div:not(.uf-avatar) {
+      position: relative !important;
+      flex: 1 1 auto !important;
+      min-width: 0 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 3px !important;
+      padding: 0 !important;
+      z-index: 2 !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .v5-uf-head,
+    body #gta-hud.mmorpg-unit-frame .v5-uf-info > .uf-name {
+      display: flex !important;
+      align-items: center !important;
+      height: 22px !important;
+      padding: 0 18px 0 22px !important;
+      margin: 0 0 1px 0 !important;
+      background: linear-gradient(90deg, rgba(16, 26, 38, 0.9) 0%, rgba(20, 32, 46, 0.68) 62%, transparent 100%) !important;
+      border-top: 1px solid rgba(210, 224, 240, 0.2) !important;
+      border-image: linear-gradient(90deg, rgba(210, 224, 240, 0.28), rgba(210, 224, 240, 0.08) 65%, transparent) 1 !important;
+      border-bottom: 0 !important;
+      border-left: 0 !important;
+      border-right: 0 !important;
+      overflow: hidden !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .uf-name {
+      font-family: var(--font-ui, 'Inter', sans-serif) !important;
+      font-size: 11.5px !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.07em !important;
+      color: #f8f5ec !important;
+      text-transform: uppercase !important;
+      text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.72) !important;
+      white-space: nowrap !important;
+      overflow: hidden !important;
+      text-overflow: ellipsis !important;
+    }
+
+    /* 4 Bar Bertingkat Berujung Lancip (Chevron) dengan Bevel Logam */
+    body #vitals.uf-bars {
+      position: relative !important;
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      gap: 3px !important;
+      width: 100% !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      border: 0 !important;
+      box-shadow: none !important;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65)) !important;
+    }
+
+    body #vitals.uf-bars .vital {
+      position: relative !important;
+      display: block !important;
+      padding: 1.5px !important;
+      margin: 0 !important;
+      min-width: 0 !important;
+      background: linear-gradient(180deg, #dde4ec 0%, #6b7582 48%, #3c424b 100%) !important;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%) !important;
+    }
+
+    body #vitals.uf-bars .vital:nth-child(1) { width: 100% !important; height: 20px !important; }
+    body #vitals.uf-bars .vital:nth-child(2) { width: 90% !important; height: 16px !important; }
+    body #vitals.uf-bars .vital:nth-child(3) { width: 81% !important; height: 14.5px !important; }
+    body #vitals.uf-bars .vital:nth-child(4) {
+      width: 72% !important;
+      height: 15.5px !important;
+      background: linear-gradient(180deg, #f3dc98 0%, #a5772a 52%, #5c3f14 100%) !important;
+    }
+
+    body #vitals.uf-bars .vital-ring {
+      position: relative !important;
+      width: 100% !important;
+      height: 100% !important;
+      flex: none !important;
+      display: block !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: #14110f !important;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85) !important;
+      overflow: hidden !important;
+      clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%) !important;
+    }
+
+    body #vitals.uf-bars .vital-ring::after {
+      content: '' !important;
+      position: absolute !important;
+      inset: 0 0 50% 0 !important;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.03)) !important;
+      pointer-events: none !important;
+      z-index: 2 !important;
+    }
+
+    body #vitals.uf-bars .vital-ring > .bar-fill {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      bottom: 0 !important;
+      right: auto !important;
+      height: 100% !important;
+      width: calc(var(--progress, 100) * 1%) !important;
+      max-width: 100% !important;
+      border-radius: 0 !important;
+      -webkit-mask: none !important;
+      mask: none !important;
+      transition: filter 180ms ease, opacity 180ms ease !important;
+    }
+
+    body #vitals.uf-bars #hp-fill,
+    body #vitals.uf-bars .vital-hp .bar-fill,
+    body #vitals.uf-bars .vital:nth-child(1) .bar-fill {
+      background: linear-gradient(90deg, #741212 0%, #c92d25 58%, #f05a47 100%) !important;
+    }
+
+    body #vitals.uf-bars #stamina-fill,
+    body #vitals.uf-bars .vital-st .bar-fill,
+    body #vitals.uf-bars .vital:nth-child(2) .bar-fill {
+      background: linear-gradient(90deg, #8e5f0d 0%, #dba421 58%, #ffe173 100%) !important;
+    }
+
+    body #vitals.uf-bars #hunger-fill,
+    body #vitals.uf-bars .vital-hu .bar-fill,
+    body #vitals.uf-bars .vital:nth-child(3) .bar-fill {
+      background: linear-gradient(90deg, #3c6a1e 0%, #63a432 58%, #98d452 100%) !important;
+    }
+
+    body #vitals.uf-bars #thirst-fill,
+    body #vitals.uf-bars .vital-th .bar-fill,
+    body #vitals.uf-bars .vital:nth-child(4) .bar-fill {
+      background: linear-gradient(90deg, #16497a 0%, #2d87cc 58%, #6ec8f7 100%) !important;
+    }
+
+    body #vitals.uf-bars .vital-ring i {
+      display: none !important;
+    }
+
+    body #vitals.uf-bars .uf-lbl {
+      position: absolute !important;
+      left: 20px !important;
+      top: 50% !important;
+      transform: translateY(-50%) !important;
+      z-index: 4 !important;
+      font-family: var(--font-ui, 'Inter', sans-serif) !important;
+      font-size: 7.5px !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.04em !important;
+      line-height: 1 !important;
+      color: rgba(255, 248, 232, 0.88) !important;
+      text-shadow: 0 1px 2px #000, 0 0 3px #000 !important;
+      pointer-events: none !important;
+    }
+
+    body #vitals.uf-bars .vital:nth-child(3) .uf-lbl,
+    body #vitals.uf-bars .vital:nth-child(4) .uf-lbl {
+      left: 26px !important;
+    }
+
+    body #vitals.uf-bars .uf-val {
+      position: absolute !important;
+      left: 53% !important;
+      top: 50% !important;
+      transform: translate(-50%, -50%) !important;
+      z-index: 4 !important;
+      font-family: var(--font-ui, 'Inter', sans-serif) !important;
+      font-size: 9.5px !important;
+      font-weight: 800 !important;
+      font-variant-numeric: tabular-nums !important;
+      line-height: 1 !important;
+      letter-spacing: 0.02em !important;
+      color: #fffbf2 !important;
+      text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.96) !important;
+      white-space: nowrap !important;
+      pointer-events: none !important;
+    }
+
+    body #vitals.uf-bars .vital:nth-child(1) .uf-val { font-size: 10.5px !important; }
+    body #vitals.uf-bars .vital:nth-child(2) .uf-val { font-size: 9px !important; }
+    body #vitals.uf-bars .vital:nth-child(3) .uf-val,
+    body #vitals.uf-bars .vital:nth-child(4) .uf-val {
+      font-size: 8.5px !important;
+      left: 56% !important;
+    }
+
+    /* Badge Heksagonal Ungu (ADV) di kanan baris bawah */
+    body #gta-hud.mmorpg-unit-frame .v4-uf-badge {
+      position: absolute !important;
+      left: calc(72% + 9px) !important;
+      bottom: -0.5px !important;
+      top: auto !important;
+      right: auto !important;
+      height: 17px !important;
+      min-width: 48px !important;
+      padding: 0 11px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: linear-gradient(180deg, #9152d1 0%, #4b2378 100%) !important;
+      color: #fff6ff !important;
+      font-family: var(--font-ui, 'Inter', sans-serif) !important;
+      font-size: 9px !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.08em !important;
+      line-height: 1 !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+      clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0 50%) !important;
+      filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.65)) !important;
+      z-index: 5 !important;
+      pointer-events: none !important;
+    }
+
+    body #gta-hud.mmorpg-unit-frame .v4-uf-badge::before {
+      content: '' !important;
+      position: absolute !important;
+      inset: 1.5px !important;
+      background: linear-gradient(180deg, #522980 0%, #2a1247 100%) !important;
+      clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%) !important;
+      z-index: -1 !important;
+    }
+
+    body #vitals.uf-bars .bar-fill.low {
+      animation: v5LowPulse 0.75s ease-in-out infinite alternate !important;
+    }
+    @keyframes v5LowPulse {
+      from { opacity: 1; }
+      to { opacity: 0.45; }
+    }
+
+    /* Baris Buff aktif tepat di bawah bar status */
+    body #buff-container {
+      display: flex !important;
+      flex-wrap: wrap !important;
+      gap: 4px !important;
+      padding-left: 84px !important;
+      margin-top: 1px !important;
+    }
+
+    body #buff-container .buff-pill {
+      border-radius: 5px !important;
+      padding: 2px 7px !important;
+      font-size: 9px !important;
+      background: rgba(16, 18, 22, 0.84) !important;
+      border: 1px solid rgba(214, 168, 86, 0.56) !important;
+      color: var(--v5-text) !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45) !important;
+    }
+

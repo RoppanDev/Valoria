@@ -1,0 +1,264 @@
+    /* =====================================================================
+       VALORIA FANTASY RPG HUD & UI — TEMA EMAS-PERUNGGU TERPADU (PC & MOBILE)
+       ===================================================================== */
+    :root {
+      --bg-panel: rgba(21, 16, 11, 0.9);
+      --bg-panel-solid: #1e1711;
+      --bg-card: rgba(34, 26, 18, 0.9);
+      --border-gold: rgba(208, 168, 86, 0.56);
+      --border-gold-bright: #f5d88b;
+      --text-parchment: #f3ebd9;
+      --text-muted: #a69577;
+      --accent-gold: #f5d88b;
+      --accent-gold-deep: #8f621f;
+      --hp-low: #9d2424;
+      --hp-high: #d94a38;
+      --stamina-low: #2b6e44;
+      --stamina-high: #52c46c;
+      --buff-blue: #3ca3f7;
+      --danger: #e85545;
+      --success: #58c973;
+      --shadow-deep: 0 10px 28px rgba(0, 0, 0, 0.52);
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font-display: 'Cinzel', 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    /* Penyeragaman panel, tombol, modal, dan toast dari aksen #ff4d6a ke emas-perunggu */
+    .med-panel {
+      background: linear-gradient(180deg, rgba(30, 23, 17, 0.92), rgba(18, 13, 9, 0.94));
+      border: 1px solid rgba(214, 168, 86, 0.55);
+      border-radius: 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(245, 216, 139, 0.16);
+      clip-path: none;
+    }
+
+    .icon-btn, .shop-btn, .btn-primary, .gold-badge, .hud-chip {
+      font-family: var(--font-display);
+      border-radius: 7px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+    }
+
+    .icon-btn {
+      background: linear-gradient(180deg, rgba(38, 29, 20, 0.92), rgba(20, 15, 10, 0.94));
+      border: 1px solid rgba(214, 168, 86, 0.58);
+      color: #f3ebd9;
+      height: 34px;
+      min-width: 34px;
+      padding: 0 10px;
+      font-size: 11px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(245, 216, 139, 0.14);
+    }
+
+    .icon-btn:hover, .icon-btn.active {
+      background: linear-gradient(180deg, rgba(84, 60, 27, 0.95), rgba(45, 32, 15, 0.96));
+      border-color: #f5d88b;
+      color: #fff5d6;
+      box-shadow: 0 0 12px rgba(245, 216, 139, 0.24);
+      transform: translateY(-1px);
+    }
+
+    .icon-btn.is-muted {
+      opacity: 0.62;
+      border-color: rgba(166, 149, 119, 0.45);
+      color: #c2b296;
+    }
+
+    .shop-btn, .btn-primary {
+      background: linear-gradient(180deg, #f3d280, #b88229);
+      border: 1px solid #ffe7a8;
+      color: #1a1208;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 248, 224, 0.45);
+      clip-path: none;
+    }
+
+    .shop-btn:hover:not(:disabled), .btn-primary:hover {
+      background: linear-gradient(180deg, #fae29c, #cf9635);
+      filter: brightness(1.04);
+      transform: translateY(-1px);
+    }
+
+    .shop-btn.secondary {
+      background: linear-gradient(180deg, #3f3122, #261d14);
+      border: 1px solid rgba(214, 168, 86, 0.62);
+      color: #f3ebd9;
+    }
+
+    .shop-btn.equipped {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(166, 149, 119, 0.35);
+      color: #a69577;
+    }
+
+    .gold-badge {
+      background: linear-gradient(180deg, rgba(44, 32, 16, 0.92), rgba(21, 15, 9, 0.92));
+      border: 1px solid rgba(214, 168, 86, 0.62);
+      color: #f5d88b;
+    }
+
+    .key-badge {
+      background: linear-gradient(180deg, #f3d280, #b88229);
+      color: #1a1208;
+      border-radius: 5px;
+      border: 1px solid #ffe7a8;
+      box-shadow: 0 2px 0 #5f3f13;
+      font-family: var(--font-display);
+    }
+
+    .hint-chip kbd {
+      background: rgba(245, 216, 139, 0.08);
+      border: 1px solid rgba(214, 168, 86, 0.45);
+      border-radius: 4px;
+      color: #f5d88b;
+    }
+
+    .shop-header {
+      background: linear-gradient(180deg, rgba(46, 34, 20, 0.9), rgba(24, 18, 12, 0.92));
+      border-bottom: 1px solid rgba(214, 168, 86, 0.36);
+    }
+
+    .shop-title-wrap h2, .shop-section h3, .small-modal h2 {
+      font-family: var(--font-display);
+      color: #f5d88b;
+      letter-spacing: 0.12em;
+    }
+
+    .shop-item {
+      border-radius: 8px;
+      background: rgba(14, 10, 7, 0.56);
+      border: 1px solid rgba(198, 152, 74, 0.34);
+    }
+
+    .shop-npc-badge {
+      border-radius: 6px;
+      background: linear-gradient(180deg, #e2b85f, #9c6f22);
+      color: #1a1208;
+      font-weight: 800;
+    }
+
+    .title-eyebrow {
+      color: #f5d88b;
+      letter-spacing: 0.24em;
+    }
+
+    .buff-pill {
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(42, 31, 16, 0.92), rgba(22, 16, 10, 0.92));
+      border: 1px solid rgba(245, 216, 139, 0.62);
+      color: #f5d88b;
+      font-family: var(--font-display);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+    }
+
+    .pip {
+      border-radius: 3px;
+      border-color: rgba(214, 168, 86, 0.48);
+    }
+    .pip.filled {
+      background: #f5d88b;
+      border-color: #ffe8a8;
+      box-shadow: 0 0 6px rgba(245, 216, 139, 0.45);
+    }
+
+    /* Penyeragaman aturan legacy inventory agar selaras dengan 018d2 */
+    #inv-panel {
+      background: #171410 !important;
+      border-color: rgba(214, 168, 86, 0.56) !important;
+    }
+    .inv-head {
+      color: #f5d88b;
+      border-bottom-color: rgba(214, 168, 86, 0.34);
+    }
+    #inv-body > section {
+      border-right-color: rgba(214, 168, 86, 0.28);
+    }
+    .inv-tab.on, .inv-q.eq {
+      border-color: #f2c96b;
+      background: rgba(200, 148, 61, 0.24);
+      color: #fff4d1;
+    }
+    .inv-cell.sel, button.inv-ps:hover, .inv-slot:hover, .wd-c:hover, .wd-c.on {
+      border-color: #f2c96b;
+    }
+    .wd-c.on {
+      background: rgba(200, 148, 61, 0.16);
+    }
+    .inv-slot em {
+      color: #f5d88b;
+    }
+    .inv-detail, .inv-ph, .sn {
+      border-left-color: #c8943d;
+    }
+    .sbf small {
+      color: #f5d88b;
+    }
+    button.inv-ps:hover i {
+      color: #f5d88b;
+    }
+
+    /* =====================================================================
+       TATA LETAK HUD DESKTOP (PC) — MMO RPG
+       ===================================================================== */
+    #compass-wrap {
+      display: flex !important;
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      padding: 2px 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(24, 18, 12, 0.78), rgba(14, 10, 7, 0.62)) !important;
+      border: 1px solid rgba(214, 168, 86, 0.42) !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+      pointer-events: none;
+    }
+
+    #compass-strip {
+      position: relative;
+      width: 224px;
+      height: 24px;
+      overflow: hidden;
+      border: 0;
+      background: transparent;
+      mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+    }
+
+    #compass-wrap::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -3px;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-bottom: 5px solid #f5d88b;
+    }
+
+    .compass-tick {
+      top: 3px;
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: #d2c19c;
+    }
+    .compass-tick.cardinal {
+      color: #f5d88b;
+      font-size: 12.5px;
+    }
+    .compass-tick.marker-village {
+      color: #7ee39b;
+    }
+    .compass-tick.marker-enemy {
+      color: #ff6e5e;
+    }
+

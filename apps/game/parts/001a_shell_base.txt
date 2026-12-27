@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Valoria Low-Poly — 3D Medieval Open World</title>
+  <!-- Font bergaya medieval modern & antarmuka numerik tajam -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Pustaka WebGL Three.js r128 stabil (tanpa URL tekstur atau model eksternal) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
+  <style>
+    /* =========================================================================
+       1. Antarmuka Medieval Modern Minimalis (Perkamen & Emas)
+       ========================================================================= */
+    :root {
+      --bg-panel: rgba(24, 19, 15, 0.84);
+      --bg-panel-solid: #1e1813;
+      --bg-card: rgba(42, 33, 25, 0.88);
+      --border-gold: rgba(208, 168, 86, 0.58);
+      --border-gold-bright: #f0cf7b;
+      --text-parchment: #f4ebd8;
+      --text-muted: #c2b296;
+      --accent-gold: #e8be5a;
+      --accent-gold-deep: #b88a2e;
+      --hp-low: #9d2424;
+      --hp-high: #d94a38;
+      --stamina-low: #2b6e44;
+      --stamina-high: #52c46c;
+      --buff-blue: #4697e8;
+      --danger: #e85545;
+      --success: #58c973;
+      --shadow-deep: 0 12px 32px rgba(0, 0, 0, 0.45);
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-ui);
+      color: var(--text-parchment);
+      /* Latar langit biru siang bergradasi menyatu dengan kabut cakrawala FogExp2 */
+      background: linear-gradient(180deg, #74aee6 0%, #a5cef2 42%, #cbe2f5 72%, #dceaf6 100%);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    #game-canvas.pointer-locked {
+      cursor: crosshair;
+    }
+
+    /* Vinyet kerusakan layar ketika pemain terkena serangan */
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(200, 32, 24, 0) 48%, rgba(190, 28, 22, 0.52) 100%);
+      opacity: 0;
+      transition: opacity 0.16s ease-out;
+      z-index: 12;
+    }
+
+    /* Bidik tipis tengah layar saat Pointer Lock aktif */
+    #crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    #crosshair.visible {
+      opacity: 0.85;
+    }
+    #crosshair::before, #crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(248, 226, 166, 0.92);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+      border-radius: 2px;
+    }
+    #crosshair::before {
+      width: 2px;
+      height: 14px;
+      left: 6px;
+      top: 0;
+    }
+    #crosshair::after {
+      height: 2px;
+      width: 14px;
+      top: 6px;
+      left: 0;
+    }
+
+    /* Lapisan angka damage & bar HP monster terproyeksi 3D */
+    #world-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+
+    .enemy-hp-wrap {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .enemy-hp-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #fff6e0;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+      white-space: nowrap;
+    }
+
+    .enemy-hp-bar {
+      width: 56px;
+      height: 6px;
+      background: rgba(15, 11, 9, 0.82);
+      border: 1px solid rgba(220, 185, 110, 0.65);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .enemy-hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #b82924, #ef5c43);
+      transition: width 0.12s linear;
+    }
+
+    .floating-text {
+      position: absolute;
+      font-weight: 800;
+      font-size: 15px;
+      text-shadow: 0 2px 5px rgba(0, 0, 0, 0.92);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation: floatUp 0.95s ease-out forwards;
+      white-space: nowrap;
+      z-index: 11;
+    }
+
+    .floating-text.dmg { color: #ffe08a; font-size: 16px; }
+    .floating-text.buff-dmg { color: #ff9c47; font-size: 18px; }
+    .floating-text.player-hurt { color: #ff6b63; font-size: 16px; }
+    .floating-text.gold { color: #ffd952; font-size: 15px; }
+    .floating-text.heal { color: #69e88c; font-size: 15px; }
+    .floating-text.block { color: #d8ecff; font-size: 15px; }
+    .floating-text.parry { color: #6cf2ff; font-size: 19px; letter-spacing: 0.04em; }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+      20% { opacity: 1; transform: translate(-50%, -85%) scale(1.12); }
+      100% { opacity: 0; transform: translate(-50%, -175%) scale(0.95); }
+    }
+
+    /* Gaya umum panel kaca perkamen gelap berbingkai emas lembut */
+    .med-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: var(--radius-md);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: var(--shadow-deep), inset 0 1px 0 rgba(255, 232, 178, 0.15);
+    }
+
+    /* Lapisan HUD utama */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #hud.active {
+      opacity: 1;
+    }
+

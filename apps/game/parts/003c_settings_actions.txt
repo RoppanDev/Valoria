@@ -1,0 +1,325 @@
+    /* Baris pengaturan umum (berlaku juga untuk baris injeksi dari 021 & 024) */
+    .setting-row {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      min-height: 54px;
+      padding: 11px 14px;
+      border-radius: 3px;
+      color: var(--vs-text-main);
+      font-size: 14.5px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      background: linear-gradient(90deg, rgba(255, 226, 165, 0.025) 0%, var(--vs-bg-row) 32%, rgba(10, 8, 6, 0.28) 100%);
+      border-bottom: 1px solid rgba(196, 150, 72, 0.24);
+      transition: background-color 160ms var(--vs-ease), border-color 160ms var(--vs-ease);
+    }
+    .setting-row:hover {
+      background: linear-gradient(90deg, var(--vs-bg-row-hover) 0%, rgba(36, 26, 16, 0.56) 45%, rgba(14, 10, 7, 0.36) 100%);
+      border-bottom-color: rgba(232, 186, 98, 0.42);
+    }
+    .setting-row-select.is-open { z-index: 40; }
+    .setting-toggle { cursor: pointer; user-select: none; }
+
+    .setting-label-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .setting-ico {
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #dfd0af;
+    }
+    .setting-ico svg { width: 20px; height: 20px; display: block; }
+    .setting-ico-spark { color: #ffe094; }
+
+    /* Custom dropdown kualitas grafik bergaya emas antik */
+    .rpg-select {
+      position: relative;
+      min-width: 176px;
+      flex-shrink: 0;
+    }
+    .rpg-select-native {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      margin: 0;
+    }
+    .rpg-select-trigger {
+      appearance: none;
+      cursor: pointer;
+      width: 100%;
+      height: 39px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      border-radius: 3px;
+      color: #f4e6c3;
+      font-family: var(--vs-font-display);
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(214, 168, 86, 0.64);
+      background:
+        linear-gradient(180deg, #32261a 0%, #1d150e 65%, #16100a 100%);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 228, 160, 0.24),
+        0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: border-color 160ms var(--vs-ease), transform 160ms var(--vs-ease), color 160ms var(--vs-ease);
+    }
+    .rpg-select-trigger:hover,
+    .rpg-select.is-open .rpg-select-trigger {
+      border-color: var(--vs-gold-bright);
+      color: #fff6dc;
+    }
+    .rpg-select-trigger:focus-visible {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+    .rpg-select-value { flex: 1; text-align: left; }
+    .rpg-select-chevron {
+      width: 14px;
+      height: 14px;
+      color: #e4be6c;
+      transition: transform 190ms var(--vs-ease);
+    }
+    .rpg-select.is-open .rpg-select-chevron { transform: rotate(180deg); }
+
+    /* Indikator titik performa */
+    .rpg-quality-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .rpg-quality-dots i {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(214, 168, 86, 0.35);
+      transition: background-color 160ms var(--vs-ease), transform 160ms var(--vs-ease);
+    }
+    .rpg-quality-dots[data-level="low"] i:nth-child(1) { background: #5bd686; border-color: #a8f2c0; }
+    .rpg-quality-dots[data-level="medium"] i:nth-child(-n+2) { background: #f0bc52; border-color: #ffe39a; }
+    .rpg-quality-dots[data-level="high"] i:nth-child(-n+3) { background: #5eb8ff; border-color: #c8e9ff; }
+
+    .rpg-select-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      right: 0;
+      left: 0;
+      z-index: 50;
+      margin: 0;
+      padding: 4px;
+      list-style: none;
+      border-radius: 3px;
+      border: 1px solid rgba(226, 180, 92, 0.72);
+      background: linear-gradient(180deg, #241b13 0%, #140f0b 100%);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 228, 160, 0.22);
+      animation: vsPanelIn 150ms var(--vs-ease) both;
+    }
+    .rpg-select-menu[hidden] { display: none !important; }
+    .rpg-select-menu li {
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 10px;
+      border-radius: 2px;
+      color: #e9ddc2;
+      font-family: var(--vs-font-display);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background-color 130ms var(--vs-ease), color 130ms var(--vs-ease);
+    }
+    .rpg-select-menu li:hover,
+    .rpg-select-menu li.is-focused {
+      background: rgba(214, 162, 68, 0.2);
+      color: #fff4d1;
+    }
+    .rpg-select-menu li[aria-selected="true"] {
+      background: linear-gradient(90deg, rgba(214, 162, 68, 0.26) 0%, rgba(120, 82, 26, 0.14) 100%);
+      color: #ffe49c;
+    }
+    .rpg-opt-label { flex: 1; }
+    .rpg-opt-tag {
+      font-family: var(--vs-font-ui);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--vs-text-muted);
+      text-transform: uppercase;
+    }
+
+    /* Fallback select jika ada select lain di luar #setting-quality */
+    .setting-row > select {
+      min-width: 150px;
+      padding: 8px 11px;
+      border-radius: 3px;
+      color: #f4e6c3;
+      background: #1d150e;
+      border: 1px solid rgba(214, 168, 86, 0.58);
+      font-family: var(--vs-font-ui);
+    }
+
+    /* Custom checkbox emas berpendar */
+    .rpg-check {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      flex: 0 0 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .rpg-check input[type="checkbox"] {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .rpg-check-box {
+      width: 23px;
+      height: 23px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      border: 1.5px solid rgba(206, 160, 78, 0.62);
+      background: linear-gradient(180deg, #1b140d 0%, #0e0a07 100%);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.72);
+      color: #fff8df;
+      pointer-events: none;
+      transition: border-color 170ms var(--vs-ease), background 170ms var(--vs-ease), transform 170ms var(--vs-ease), box-shadow 170ms var(--vs-ease);
+    }
+    .rpg-check-box svg {
+      width: 15px;
+      height: 15px;
+      opacity: 0;
+      transform: scale(0.55);
+      transition: opacity 160ms var(--vs-ease), transform 190ms var(--vs-ease);
+    }
+    .rpg-check input[type="checkbox"]:checked + .rpg-check-box {
+      border-color: #ffe399;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(255, 238, 178, 0.42) 0%, transparent 65%),
+        linear-gradient(180deg, #dfa944 0%, #9b6b1d 100%);
+      box-shadow:
+        0 0 12px rgba(244, 192, 82, 0.56),
+        inset 0 1px 0 rgba(255, 244, 206, 0.72);
+    }
+    .rpg-check input[type="checkbox"]:checked + .rpg-check-box svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .rpg-check input[type="checkbox"]:focus-visible + .rpg-check-box {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+
+    /* Styling otomatis untuk checkbox injeksi langsung (021 & 024) */
+    .setting-row > input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      flex: 0 0 22px;
+      border-radius: 3px;
+      border: 1.5px solid rgba(206, 160, 78, 0.62);
+      background: linear-gradient(180deg, #1b140d 0%, #0e0a07 100%);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.72);
+      position: relative;
+      transition: border-color 170ms var(--vs-ease), box-shadow 170ms var(--vs-ease);
+    }
+    .setting-row > input[type="checkbox"]:checked {
+      border-color: #ffe399;
+      background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.4l3.2 3.2L13 4.6' fill='none' stroke='%23fff8df' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat,
+        linear-gradient(180deg, #dfa944 0%, #9b6b1d 100%);
+      box-shadow: 0 0 11px rgba(244, 192, 82, 0.48), inset 0 1px 0 rgba(255, 244, 206, 0.65);
+    }
+    .setting-row > input[type="checkbox"]:focus-visible {
+      outline: 2px solid var(--vs-gold-bright);
+      outline-offset: 2px;
+    }
+
+    /* Slider dengan indikator persen tabular-nums */
+    .rpg-range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: min(52%, 270px);
+    }
+    .setting-row input[type="range"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      margin: 0;
+      border-radius: 99px;
+      border: 1px solid rgba(186, 142, 68, 0.48);
+      background: linear-gradient(
+        90deg,
+        #e5b34c 0%,
+        #f7d989 var(--range-pct, 50%),
+        #221912 var(--range-pct, 50%),
+        #120d09 100%
+      );
+      cursor: pointer;
+    }
+    .setting-row input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 2px solid #fff0be;
+      background: radial-gradient(circle at 35% 30%, #ffe9a6 0%, #c89131 65%, #754e16 100%);
+      box-shadow: 0 0 8px rgba(235, 184, 78, 0.55), 0 2px 4px rgba(0, 0, 0, 0.7);
+      transition: transform 140ms var(--vs-ease);
+    }
+    .setting-row input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
+    .setting-row input[type="range"]::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      border: 2px solid #fff0be;
+      background: radial-gradient(circle at 35% 30%, #ffe9a6 0%, #c89131 65%, #754e16 100%);
+      box-shadow: 0 0 8px rgba(235, 184, 78, 0.55), 0 2px 4px rgba(0, 0, 0, 0.7);
+    }
+    .rpg-range-val {
+      min-width: 44px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--vs-gold-bright);
+    }
+
+    /* Catatan informasi & performa */
+    .setting-hint {
+      margin: 14px 4px 2px;
+      padding: 0 10px;
+      color: #c8bc9e;
+      font-size: 12.5px;
+      font-style: italic;
+      line-height: 1.5;
+      letter-spacing: 0.01em;
+    }
+
