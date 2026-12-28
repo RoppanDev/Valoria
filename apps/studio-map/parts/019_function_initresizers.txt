@@ -187,7 +187,9 @@
       $('#lc-btn-reset').onclick = () => {
         if (!currentCodeEntityRef) return;
         currentCodeEntityRef.customCode = null; delete assetCodeOverrides[currentCodeEntityRef.assetId];
-        assetThumbCache.delete(currentCodeEntityRef.assetId); mountEntityMesh(currentCodeEntityRef);
+        persistCustomCode(); // supaya reset tetap berlaku setelah reload
+        assetThumbCache.delete(currentCodeEntityRef.assetId);
+        state.entities.filter((e) => e.assetId === currentCodeEntityRef.assetId).forEach((e) => mountEntityMesh(e));
         $('#lc-textarea').value = getEditableCodeForEntity(currentCodeEntityRef); renderAssetLibrary(); showToast('Kode dikembalikan ke default!', 'ok');
       };
       $('#lc-textarea').addEventListener('input', () => {

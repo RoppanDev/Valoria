@@ -170,7 +170,8 @@
         });
       };
       try {
-        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m && /^(spawn|npc_)/.test(String(e.assetId))) set(m, 'visible', false); });
+        // objCull() (Test Walk / Tes Jarak) menyembunyikan objek jauh; kembalikan dulu supaya tidak ikut ter-bake hilang
+        state.entities.forEach((e) => { const m = entityMeshMap.get(e.id); if (m) set(m, 'visible', !e.hidden && !/^(spawn|npc_)/.test(String(e.assetId))); });
         /* Resep animasi, vegetasi padat, dan data air untuk game. */
         const hidup = state.entities.filter((e) => !e.hidden && entityAnimMap.has(e.id) && !/^(spawn|npc_)/.test(String(e.assetId)));
         const resep = {
@@ -184,9 +185,11 @@
           }).filter((a) => a.kode || a.pabrik)
         };
         resep.animasi.forEach((a) => { const m = entityMeshMap.get(a.id); if (m) set(m, 'visible', false); });
+        // samakan dengan vegRebuild: tanaman di jalan atau di bawah bangunan tidak punya tabrakan
+        const tapak = vegFootprints();
         const pohon = (state.world.vegetation || []).map((i) => {
           const meta = VEG.meta && VEG.meta[i.t];
-          return meta && meta.solid ? { x: i.x, z: i.z, r: +(meta.solid * i.s).toFixed(2) } : null;
+          return meta && meta.solid && !roadExcludeMap[vegCell(i.x, i.z)] && !vegUnder(tapak, i.x, i.z, Math.max(0.3, meta.solid * i.s)) ? { x: i.x, z: i.z, r: +(meta.solid * i.s).toFixed(2) } : null;
         }).filter(Boolean);
         const air = { sel: waterCells, seg: TERRAIN_SEG };
         bungkus(entityRoot, false);
