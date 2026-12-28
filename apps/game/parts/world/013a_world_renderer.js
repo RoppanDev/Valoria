@@ -1,5 +1,5 @@
-      /* =======================================================================
-         4. WorldRenderer — Scene, Lighting, Chunk Grid, Instancing & Culling
+/* =======================================================================
+         4. WorldRenderer — Scene, Lighting, Chunk Grid, Global Instancing & Culling
          ======================================================================= */
       class WorldRenderer {
         constructor(canvas) {
@@ -197,13 +197,23 @@
                 centerX: xMin + chunkSize * 0.5, centerZ: zMin + chunkSize * 0.5,
                 group,
                 box: new THREE.Box3(new THREE.Vector3(xMin, terrainData.minY - 1.5, zMin), new THREE.Vector3(xMin + chunkSize, terrainData.maxY + 9.0, zMin + chunkSize)),
-                propWeight: 1,
-                instances: { oak: [], pine: [], birch: [], rocks: [], bushes: [], wheat: [], flowers: [] }
+                propWeight: 1
               });
             }
           }
 
           this._placeVillageAndCastle();
+
+          // Penampung global untuk seluruh dunia (menggantikan InstancedMesh per chunk)
+          const globalInstances = {
+            oak: [],
+            pine: [],
+            birch: [],
+            rocks: [],
+            bushes: [],
+            wheat: [],
+            flowers: []
+          };
 
           const dummy = new THREE.Object3D();
           const tmpColor = new THREE.Color();
@@ -221,8 +231,8 @@
             dummy.updateMatrix();
             tmpColor.setHex(species === 'pine' ? 0xe0eee4 : species === 'birch' ? 0xf2f8dd : 0xeaf2de);
             tmpBarkCol.setRGB(0.95, 0.94, 0.92);
-            ch.instances[species].push({ mat: dummy.matrix.clone(), leafCol: tmpColor.clone(), barkCol: tmpBarkCol.clone() });
-            ch.box.expandByPoint(new THREE.Vector3(px, py + 8.5 * scale, pz));
+            globalInstances[species].push({ mat: dummy.matrix.clone(), leafCol: tmpColor.clone(), barkCol: tmpBarkCol.clone() });
+            if (ch) ch.box.expandByPoint(new THREE.Vector3(px, py + 8.5 * scale, pz));
             this.obstacles.push({ x: px, z: pz, r: 0.44 * scale });
           };
 
@@ -240,7 +250,7 @@
                   dummy.scale.set(1, 0.9 + rand() * 0.5, 1);
                   dummy.updateMatrix();
                   tmpColor.setHex(rand() > 0.4 ? CONFIG.palette.wheatMain : CONFIG.palette.wheatAlt);
-                  chunk.instances.wheat.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
+                  globalInstances.wheat.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
                 }
               }
             }
@@ -255,14 +265,14 @@
 
             for (let k = 0; k < 6; k++) {
               const rx = xMin + 1.5 + rand() * (chunkSize - 3.0), rz = zMin + 1.5 + rand() * (chunkSize - 3.0);
-              if (this._isOnRoadOrPlaza(rx, rz, 2.5) || this._isBlockedForNature(rx, rz) || Math.max(Math.abs(rx),Math.abs(rz)) < 60) continue;
+              if (this._isOnRoadOrPlaza(rx, rz, 2.5) || this._isBlockedForNature(rx, rz) || Math.max(Math.abs(rx), Math.abs(rz)) < 60) continue;
               const s = 0.55 + rand() * 1.1;
               dummy.position.set(rx, getTerrainHeight(rx, rz) - 0.12, rz);
               dummy.rotation.set(rand() * 0.4, rand() * Math.PI * 2, rand() * 0.4);
               dummy.scale.set(s, s * 0.72, s);
               dummy.updateMatrix();
               tmpColor.setHex(rockColors[Math.floor(rand() * rockColors.length)]);
-              chunk.instances.rocks.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
+              globalInstances.rocks.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
               if (s > 1.0) this.obstacles.push({ x: rx, z: rz, r: s * 0.72 });
             }
 
@@ -275,7 +285,7 @@
               dummy.scale.set(s * 1.2, s * 0.85, s);
               dummy.updateMatrix();
               tmpColor.setHex(leafColors[Math.floor(rand() * 2)]);
-              chunk.instances.bushes.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
+              globalInstances.bushes.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
             }
 
             for (let f = 0; f < 16; f++) {
@@ -286,39 +296,43 @@
               dummy.scale.setScalar(0.8 + rand() * 0.5);
               dummy.updateMatrix();
               tmpColor.setHex(flowerColors[Math.floor(rand() * flowerColors.length)]);
-              chunk.instances.flowers.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
+              globalInstances.flowers.push({ mat: dummy.matrix.clone(), col: tmpColor.clone() });
             }
-
-            const addBatch = (arr, geom, mat, castShadow, receiveShadow, depthMat = null) => {
-              if (!arr.length) return;
-              const im = new THREE.InstancedMesh(geom, mat, arr.length);
-              im.castShadow = castShadow; im.receiveShadow = receiveShadow;
-              if (depthMat) im.customDepthMaterial = depthMat;
-              im.frustumCulled = false;
-              for (let i = 0; i < arr.length; i++) {
-                im.setMatrixAt(i, arr[i].mat);
-                im.setColorAt(i, arr[i].col);
-              }
-              im.instanceMatrix.needsUpdate = true;
-              if (im.instanceColor) im.instanceColor.needsUpdate = true;
-              chunk.group.add(im);
-              chunk.propWeight += arr.length;
-            };
-
-            const addTreeBatch = (speciesKey) => {
-              const items = chunk.instances[speciesKey];
-              if (!items || !items.length) return;
-              const asset = this._treeAssets.species[speciesKey];
-              addBatch(items.map((it) => ({ mat: it.mat, col: it.barkCol })), asset.trunkGeom, asset.trunkMat, true, true);
-              addBatch(items.map((it) => ({ mat: it.mat, col: it.leafCol })), asset.leafGeom, asset.leafMat, true, true, asset.depthMat);
-            };
-
-            addTreeBatch('oak'); addTreeBatch('pine'); addTreeBatch('birch');
-            addBatch(chunk.instances.rocks, gRock, mRock, true, true);
-            addBatch(chunk.instances.bushes, gBush, mBush, false, true);
-            addBatch(chunk.instances.wheat, gWheat, mWheat, false, true);
-            addBatch(chunk.instances.flowers, gFlower, mFlower, false, false);
-            chunk.instances = null;
           }
-        }
 
+          // Pembuatan InstancedMesh global (total hanya 10 Draw Calls untuk seluruh alam)
+          const natureGroup = new THREE.Group();
+          natureGroup.name = 'GlobalNatureInstancedGroup';
+          const addGlobalBatch = (arr, geom, mat, castShadow, receiveShadow, depthMat = null) => {
+            if (!arr.length) return;
+            const im = new THREE.InstancedMesh(geom, mat, arr.length);
+            im.castShadow = castShadow;
+            im.receiveShadow = receiveShadow;
+            if (depthMat) im.customDepthMaterial = depthMat;
+            im.frustumCulled = false;
+            for (let i = 0; i < arr.length; i++) {
+              im.setMatrixAt(i, arr[i].mat);
+              im.setColorAt(i, arr[i].col);
+            }
+            im.instanceMatrix.needsUpdate = true;
+            if (im.instanceColor) im.instanceColor.needsUpdate = true;
+            natureGroup.add(im);
+          };
+
+          const addGlobalTreeBatch = (speciesKey) => {
+            const items = globalInstances[speciesKey];
+            if (!items || !items.length) return;
+            const asset = this._treeAssets.species[speciesKey];
+            addGlobalBatch(items.map((it) => ({ mat: it.mat, col: it.barkCol })), asset.trunkGeom, asset.trunkMat, true, true);
+            addGlobalBatch(items.map((it) => ({ mat: it.mat, col: it.leafCol })), asset.leafGeom, asset.leafMat, true, false, asset.depthMat);
+          };
+
+          addGlobalTreeBatch('oak');
+          addGlobalTreeBatch('pine');
+          addGlobalTreeBatch('birch');
+          addGlobalBatch(globalInstances.rocks, gRock, mRock, false, true);
+          addGlobalBatch(globalInstances.bushes, gBush, mBush, false, true);
+          addGlobalBatch(globalInstances.wheat, gWheat, mWheat, false, false);
+          addGlobalBatch(globalInstances.flowers, gFlower, mFlower, false, false);
+          this.scene.add(natureGroup);
+        }

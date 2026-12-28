@@ -207,6 +207,13 @@
           n.scale[ax] = (abs ? x.baseScale[i] : 1) * (f.scale[i] ?? 1);
         });
       });
+      if (focusPreviewMode === 'asset' && focusPreviewTransformModel === m) {
+        focusPreviewTransforms.forEach((tf, node) => {
+          node.position.fromArray(tf.pos);
+          node.rotation.fromArray(tf.rot);
+          node.scale.fromArray(tf.scale);
+        });
+      }
     }
 
     function applyWireframe() {
@@ -236,6 +243,51 @@
       try { new Function('THREE', 'node', 'model', 'ctx', src); return ''; } catch (e) { return e.message; }
     }
 
+    function applyFocusPreviewMode() {
+      if (focusPreviewMode !== 'asset') {
+        if (focusPreviewModel === model && model) {
+          focusPreviewVisibility.forEach((visible, mesh) => { mesh.visible = visible; });
+          if (focusPreviewModelPosition) model.position.fromArray(focusPreviewModelPosition);
+        }
+        if (focusPreviewOrbit) orbit = { ...focusPreviewOrbit };
+        focusPreviewModel = null;
+        focusPreviewModelPosition = null;
+        focusPreviewSlot = null;
+        focusPreviewVisibility = new Map();
+        focusPreviewTransformModel = null;
+        focusPreviewTransforms = new Map();
+        focusPreviewOrbit = null;
+        return;
+      }
+      if (!model) return;
+      if (focusPreviewModel !== model) {
+        focusPreviewModel = model;
+        focusPreviewModelPosition = model.position.toArray();
+        focusPreviewSlot = null;
+        focusPreviewVisibility = new Map();
+        focusPreviewTransformModel = model;
+        focusPreviewTransforms = new Map();
+        model.traverse(o => { if (o.isMesh) focusPreviewVisibility.set(o, o.visible); });
+      }
+      focusPreviewVisibility.forEach((visible, mesh) => { mesh.visible = visible; });
+      const activeMeshes = new Set(bp.getMeshList(model, activeSlot).map(item => item.mesh));
+      focusPreviewVisibility.forEach((visible, mesh) => { mesh.visible = visible && activeMeshes.has(mesh); });
+      if (focusPreviewSlot === activeSlot) return;
+      if (!focusPreviewOrbit) focusPreviewOrbit = { ...orbit };
+      model.position.fromArray(focusPreviewModelPosition);
+      model.updateMatrixWorld(true);
+      const bounds = new THREE.Box3();
+      activeMeshes.forEach(mesh => bounds.expandByObject(mesh));
+      orbit.ty = 0;
+      if (!bounds.isEmpty()) {
+        const center = bounds.getCenter(new THREE.Vector3());
+        const size = bounds.getSize(new THREE.Vector3()).length();
+        model.position.addScaledVector(center, -1);
+        orbit.r = Math.max(0.8, Math.min(8.5, size * 1.8));
+      }
+      focusPreviewSlot = activeSlot;
+    }
+
     function rebuild() {
       const t0 = performance.now();
       lastEdit = t0;
@@ -255,6 +307,7 @@
       $('#spd-label').textContent = (+d.anim.speed).toFixed(1) + 'x';
       simState = { scene, kontak: $('#chk-target').checked };
       pose(model, anim, animT);
+      applyFocusPreviewMode();
       applyWireframe();
       attachGizmo();
       updateHUD();
@@ -282,13 +335,21 @@
       if (e.value) playing = false;
       else {
         syncPlayBtn();
-        pushHistory();
+        if (focusPreviewMode !== 'asset') pushHistory();
         if (rightTab === 'Objek') renderInspector();
       }
     });
     gz.addEventListener('objectChange', () => {
       const n = gz.object;
       if (!n || !n.userData || !n.userData.pre || !model.userData.editMeta[part]) return;
+      if (focusPreviewMode === 'asset') {
+        focusPreviewTransforms.set(n, {
+          pos: n.position.toArray(),
+          rot: [n.rotation.x, n.rotation.y, n.rotation.z],
+          scale: n.scale.toArray()
+        });
+        return;
+      }
       const q = n.userData.pre;
       const abs = model.userData.editMeta[part].mode !== 'additive';
       const f = tf(part), D = 180 / Math.PI;

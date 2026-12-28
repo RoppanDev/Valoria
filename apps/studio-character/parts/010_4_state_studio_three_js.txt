@@ -20,6 +20,15 @@
     let outlinerFolded = false;
     let focusTargetSlot = 'model';
     let focusModeKind = 'model';
+    let focusPreviewMode = 'character';
+    let focusPreviewModel = null;
+    let focusPreviewModelPosition = null;
+    let focusPreviewSlot = null;
+    let focusPreviewVisibility = new Map();
+    let focusPreviewTransformModel = null;
+    let focusPreviewTransforms = new Map();
+    let focusPreviewOrbit = null;
+    let focusPreviewWasPlaying = null;
     let hist = [], redoStack = [];
     let isDirty = false;
     const thumbs = new Map();

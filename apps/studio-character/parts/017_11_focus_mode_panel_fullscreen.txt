@@ -1,6 +1,26 @@
     // =========================================================================
     // 11. FOCUS MODE PANEL (Fullscreen Kode & Tekstur Studio ala Map Studio)
     // =========================================================================
+    function setFocusPreviewMode(mode) {
+      if (mode === focusPreviewMode) return;
+      if (mode === 'asset') {
+        focusPreviewWasPlaying = playing;
+        playing = false;
+        syncPlayBtn();
+        focusPreviewMode = mode;
+        applyFocusPreviewMode();
+        return;
+      }
+      focusPreviewMode = 'character';
+      applyFocusPreviewMode();
+      if (focusPreviewWasPlaying !== null) {
+        playing = focusPreviewWasPlaying;
+        focusPreviewWasPlaying = null;
+      }
+      rebuild();
+      syncPlayBtn();
+    }
+
     function renderFocusPanel() {
       const sel = $('#focus-target');
       sel.innerHTML = '';
@@ -11,6 +31,7 @@
           textContent: `${SLOT_LABELS[s]} › ${d.loadout[s]}`
         }));
       });
+      applyFocusPreviewMode();
       sel.onchange = (e) => {
         activeSlot = e.target.value;
         part = NODE[activeSlot] || 'torso';
@@ -20,6 +41,9 @@
         renderFocusPanel();
         updateHUD();
       };
+      const preview = $('#focus-preview');
+      preview.value = focusPreviewMode;
+      preview.onchange = (e) => setFocusPreviewMode(e.target.value);
       const fMode = $('#focus-mode');
       fMode.value = focusModeKind;
       fMode.onchange = (e) => { focusModeKind = e.target.value; renderFocusPanel(); };
@@ -36,6 +60,9 @@
     function toggleFocusMode(force = null, kind = null) {
       const next = force !== null ? force : !document.body.classList.contains('focus-mode');
       if (kind) focusModeKind = kind;
+      if (!next) {
+        setFocusPreviewMode('character');
+      }
       document.body.classList.toggle('focus-mode', next);
       $('#btn-focus').classList.toggle('active', next);
       if (next) renderFocusPanel();

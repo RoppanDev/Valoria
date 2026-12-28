@@ -59,6 +59,7 @@ body.no-left #left-drawer,body.no-right #right-drawer,body.no-bottom #bottom-dra
 <div id="app-shell">
   <header id="top-header">
     <div class="logo">V</div><h1>VALORIA STUDIO<small>Creature &amp; mount editor</small></h1>
+    <a class="st-btn xs" href="/" title="Kembali ke Menu Utama" style="text-decoration:none">← Menu Utama</a>
     <input id="cname" class="st-select" style="width:150px" aria-label="Nama makhluk">
     <details class="menu"><summary>File</summary><div><button id="b-import">Import .json</button><button id="b-export">Export .json</button></div></details>
     <details class="menu"><summary>Edit</summary><div><button id="b-undo">Undo (Ctrl+Z)</button><button id="b-redo">Redo (Ctrl+Y)</button><button id="b-dup">Duplikat (Shift+D)</button><button id="b-del2">Hapus (Delete)</button></div></details>

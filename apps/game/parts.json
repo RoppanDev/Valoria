@@ -22,6 +22,7 @@
     "ui/003l_mobile_preview.html",
     "ui/004_body.html",
     "data/005_DATA_jangan_dibuka.js",
+    "data/valoria-char-loader.js",
     "ui/006a_settings_overlay.html",
     "ui/006a_settings_overlay.js",
     "map/006b_map_config_terrain.js",

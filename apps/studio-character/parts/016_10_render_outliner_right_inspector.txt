@@ -442,6 +442,57 @@
         body.append(buildAnimCodeEditorUI(anim, false));
       } else if (rightTab === 'Efek') {
         body.append(el('div', { className: 'text-[10px] text-slate-400 leading-relaxed', textContent: 'Atur suara (SFX) & partikel (VFX) untuk event animasi. Aktifkan centang "Musuh (Hit/Block)" di Timeline bawah untuk uji kontak.' }));
+        const weaponId = d.loadout.weapon;
+        const weaponAsset = d.studio.items.find(item => item.cat === 'weapons' && item.id === weaponId);
+        const weaponDef = weaponAsset && weaponAsset.data || bp.BLUEPRINT_CATALOG.weapons[weaponId] || {};
+        const weaponFx = model && model.userData && model.userData.weaponFX;
+        const weaponCodeKey = `weapon:${weaponId}`;
+        const weaponHasCode = !!d.studio.code[weaponCodeKey];
+        const fxMethods = weaponFx && typeof weaponFx === 'object'
+          ? Object.keys(weaponFx).filter(name => typeof weaponFx[name] === 'function' && name !== 'dispose')
+          : [];
+        const weaponFxCard = el('div', { className: 'st-card space-y-1.5' },
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-amber-300', textContent: `Efek Aset Aktif · ${weaponDef.label || weaponId}` }),
+          el('div', {
+            className: `text-[10px] ${weaponFx ? 'text-emerald-300' : 'text-slate-400'}`,
+            textContent: weaponFx
+              ? `Terhubung ke weaponFX aset ini${fxMethods.length ? ` · ${fxMethods.join(', ')}` : ''}`
+              : weaponHasCode
+                ? 'Kode aset ada, tetapi belum mengekspos API weaponFX untuk uji langsung.'
+                : 'Aset ini belum mengekspos efek khusus; gunakan pengaturan global di bawah.'
+          }),
+          el('div', { className: 'flex flex-wrap gap-1' },
+            typeof (weaponFx && weaponFx.triggerSwing) === 'function' ? el('button', {
+              className: 'st-btn xs', textContent: '🔊 Uji SFX Ayunan',
+              onclick: () => weaponFx.triggerSwing(0)
+            }) : null,
+            typeof (weaponFx && weaponFx.triggerHit) === 'function' ? el('button', {
+              className: 'st-btn xs primary', textContent: '✦ Uji VFX Hit',
+              onclick: () => {
+                const position = new THREE.Vector3();
+                const parts = model.userData.parts;
+                const weaponNode = parts && parts.weaponMesh || model;
+                weaponNode.getWorldPosition(position);
+                weaponFx.triggerHit(position, {});
+              }
+            }) : null,
+            weaponHasCode ? el('button', {
+              className: 'st-btn xs', textContent: '</> Buka Live Code Aset',
+              onclick: () => {
+                activeSlot = 'weapon';
+                part = NODE.weapon;
+                rightTab = 'Kode';
+                renderOutliner();
+                renderInspector();
+                updateHUD();
+              }
+            }) : null
+          )
+        );
+        body.append(weaponFxCard,
+          el('div', { className: 'text-[10px] font-bold uppercase tracking-wider text-slate-400', textContent: 'Efek Global Karakter' }),
+          el('div', { className: 'text-[10px] text-slate-500', textContent: 'Pengaturan berikut terpisah dari kode efek khusus pada aset senjata.' })
+        );
         const sfxOpts = ['none', 'swoosh', 'clang', 'thud', 'magic'];
         body.append(buildFxCodeUI());
         ['swing', 'hit', 'miss', 'block'].forEach(ev => {

@@ -70,6 +70,8 @@ input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--acce
       <!-- Divider -->
       <div class="h-5 w-px bg-[var(--border)] hide-sm"></div>
 
+      <a href="/" class="st-btn xs" title="Kembali ke Menu Utama" style="text-decoration:none">← Menu Utama</a>
+
       <!-- File actions -->
       <div class="flex items-center gap-1 shrink-0">
         <label class="st-btn xs cursor-pointer" title="Buka file karakter .json (Ctrl+O)">
@@ -287,6 +289,10 @@ input[type=range],input[type=checkbox],input[type=radio]{accent-color:var(--acce
       <div
         class="flex items-center gap-1.5 px-2.5 py-2 border-b border-[var(--border)] bg-[var(--bg-panel-2)] shrink-0">
         <select id="focus-target" class="st-select flex-1 min-w-0"></select>
+        <select id="focus-preview" class="st-select w-[104px]" title="Tampilan viewport">
+          <option value="character">Karakter</option>
+          <option value="asset">Aset aktif saja</option>
+        </select>
         <select id="focus-mode" class="st-select w-[112px]">
           <option value="model">Kode + Tekstur</option>
           <option value="anim">Kode Animasi</option>

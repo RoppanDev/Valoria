@@ -1,4 +1,4 @@
-  function angin(d) {
+function angin(d) {
     const B = d.baked || {}, g = window.valoriaGame;
     cancelAnimationFrame(loopAngin);
     if (!B.angin) return;
@@ -235,16 +235,136 @@
   else pasangPengelolaMap();
   window.addEventListener('focus', sinkronkanMapAktif);
 
+  // Auto-Merge Geometry per Material khusus untuk objek statis Studio di VALORIA_HIASAN.
+  function gabungMeshStatisPerMaterial(root) {
+    if (!root) return 0;
+    root.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const skipAnim = /blade|wheel|pinion|crown|rotor|fan|sail|water|drop|splash|ripple|stream|foam|sway|smoke|fire|glow|flag|hero|player|enemy|npc/i;
+
+    const punyaAncAnim = (obj) => {
+      let cur = obj;
+      while (cur && cur !== root) {
+        if (cur.name && skipAnim.test(cur.name)) return true;
+        if (cur.userData && (cur.userData.animatedGlow || cur.userData.bobbingMarker || cur.userData.sway)) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+
+    const kunciMaterial = (m) => {
+      if (!m) return 'none';
+      const col = m.color ? m.color.getHexString() : 'ffffff';
+      const emi = m.emissive ? m.emissive.getHexString() : '000000';
+      const mapId = m.map ? m.map.uuid : 'nomap';
+      const tr = m.transparent ? 1 : 0;
+      const op = Number.isFinite(m.opacity) ? m.opacity.toFixed(2) : '1.00';
+      const side = m.side !== undefined ? m.side : 0;
+      const rough = Number.isFinite(m.roughness) ? m.roughness.toFixed(2) : '0.8';
+      const metal = Number.isFinite(m.metalness) ? m.metalness.toFixed(2) : '0.0';
+      return `${m.type}|${col}|${emi}|${mapId}|${tr}|${op}|${side}|${rough}|${metal}`;
+    };
+
+    const buckets = new Map();
+    const kandidat = [];
+    root.traverse((obj) => {
+      if (!obj.isMesh || obj.isInstancedMesh || !obj.visible) return;
+      if (Array.isArray(obj.material)) return;
+      if (!obj.geometry || !obj.geometry.attributes || !obj.geometry.attributes.position) return;
+      if (obj.material && obj.material.userData && obj.material.userData.sway) return;
+      if (punyaAncAnim(obj)) return;
+      kandidat.push(obj);
+    });
+
+    if (kandidat.length < 8) return 0;
+
+    for (let i = 0; i < kandidat.length; i++) {
+      const m = kandidat[i];
+      const key = kunciMaterial(m.material);
+      if (!buckets.has(key)) buckets.set(key, { mat: m.material, meshes: [] });
+      buckets.get(key).meshes.push(m);
+    }
+
+    const mergedGroup = new THREE.Group();
+    mergedGroup.name = 'ValoriaMergedStaticStudio';
+    const tmpMat4 = new THREE.Matrix4();
+    let digabung = 0;
+
+    buckets.forEach(({ mat, meshes }) => {
+      if (meshes.length < 2) return;
+      const geoms = [];
+      let totalVerts = 0;
+      let hasUv = false;
+
+      for (let i = 0; i < meshes.length; i++) {
+        const mesh = meshes[i];
+        const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+        if (!g.attributes.normal) g.computeVertexNormals();
+        if (g.attributes.uv) hasUv = true;
+        tmpMat4.multiplyMatrices(invRoot, mesh.matrixWorld);
+        g.applyMatrix4(tmpMat4);
+        geoms.push(g);
+        totalVerts += g.attributes.position.count;
+      }
+
+      const positions = new Float32Array(totalVerts * 3);
+      const normals = new Float32Array(totalVerts * 3);
+      const uvs = hasUv ? new Float32Array(totalVerts * 2) : null;
+      let off3 = 0, off2 = 0;
+
+      for (let i = 0; i < geoms.length; i++) {
+        const g = geoms[i];
+        const cnt = g.attributes.position.count;
+        positions.set(g.attributes.position.array, off3);
+        normals.set(g.attributes.normal.array, off3);
+        if (uvs && g.attributes.uv) {
+          uvs.set(g.attributes.uv.array, off2);
+        }
+        off3 += cnt * 3;
+        off2 += cnt * 2;
+        g.dispose();
+      }
+
+      const mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      mergedGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+      if (uvs) mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      mergedGeo.computeBoundingSphere();
+
+      const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+      mergedMesh.castShadow = !mat.transparent;
+      mergedMesh.receiveShadow = true;
+      mergedGroup.add(mergedMesh);
+
+      for (let i = 0; i < meshes.length; i++) {
+        meshes[i].visible = false;
+        meshes[i].userData.mergedStatic = true;
+        if (meshes[i].parent) meshes[i].parent.remove(meshes[i]);
+      }
+      digabung += meshes.length;
+    });
+
+    if (mergedGroup.children.length > 0) {
+      root.add(mergedGroup);
+      console.log(`[Valoria Auto-Merge] Berhasil menggabungkan ${digabung} mesh statis menjadi ${mergedGroup.children.length} draw call!`);
+    }
+    return digabung;
+  }
+
   function hias(d) {
     const g = window.valoriaGame, W = g.world, B = d.baked;
     if (window.VALORIA_HIASAN) window.VALORIA_HIASAN.forEach((o) => W.scene.remove(o));
     window.VALORIA_HIASAN = [];
     if (!B) return Promise.resolve();
-    [B.objek, B.tanaman].forEach((json) => {
+    [B.objek, B.tanaman].forEach((json, idx) => {
       if (!json) return;
       const o = new THREE.ObjectLoader().parse(json, (hasil) => hasil.traverse((n) => {
         [].concat(n.material || []).forEach((m) => { if (m.map) m.map.needsUpdate = true; m.needsUpdate = true; });
       }));
+      if (idx === 0) {
+        try { gabungMeshStatisPerMaterial(o); }
+        catch (err) { console.warn('[Valoria Auto-Merge] Gagal merge objek statis:', err); }
+      }
       W.scene.add(o);
       window.VALORIA_HIASAN.push(o);
     });
@@ -255,6 +375,7 @@
     if (objekUtama && npcEnts.length) {
       const tmpBox = new THREE.Box3(), tmpSz = new THREE.Vector3(), tmpCt = new THREE.Vector3();
       objekUtama.children.forEach((o) => {
+        if (o.name === 'ValoriaMergedStaticStudio') return;
         try {
           tmpBox.setFromObject(o);
           if (tmpBox.isEmpty()) return;
@@ -281,6 +402,7 @@
       const p = g.player.position;
       const objek = B.objek && window.VALORIA_HIASAN[0];
       if (objek) objek.children.forEach((o) => {
+        if (o.name === 'ValoriaMergedStaticStudio') { o.visible = true; return; }
         let b = kotak.get(o);
         if (!b) { if (o.userData.tampil === undefined) o.userData.tampil = o.visible; b = new THREE.Box3().setFromObject(o); kotak.set(o, b); }
         const jarak = b.isEmpty() ? 0 : Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z));

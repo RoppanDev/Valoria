@@ -1,4 +1,4 @@
-        _createChunkTerrain(xMin, zMin, size, mat) {
+_createChunkTerrain(xMin, zMin, size, mat) {
           // Blok tengah 1 m per petak (parit & jalan rapi), luar 2 m. Sambungan di |64| rata.
           const inner = Math.abs(xMin + size * 0.5) < 64 && Math.abs(zMin + size * 0.5) < 64;
           const seg = inner ? 32 : 16;
@@ -45,45 +45,54 @@
 
         _isOnRoadOrPlaza(x, z, pad = 0) {
           const main = Math.abs(x) < 3.2 + pad && z > 24 && z < 67;
-          const cross = Math.abs(z-25) < 2.6+pad && Math.abs(x)<28;
-          const north = Math.abs(z+23) < 2.3+pad && Math.abs(x)<42;
-          const west = Math.abs(x+23) < 2.2+pad && z>-24 && z<27;
-          const east = Math.abs(x-23) < 2.2+pad && z>-24 && z<27;
-          return main || cross || north || west || east || distXZ(x,z,0,27)<8.5+pad;
+          const cross = Math.abs(z - 25) < 2.6 + pad && Math.abs(x) < 28;
+          const north = Math.abs(z + 23) < 2.3 + pad && Math.abs(x) < 42;
+          const west = Math.abs(x + 23) < 2.2 + pad && z > -24 && z < 27;
+          const east = Math.abs(x - 23) < 2.2 + pad && z > -24 && z < 27;
+          return main || cross || north || west || east || distXZ(x, z, 0, 27) < 8.5 + pad;
         }
 
         _isBlockedForNature(x, z) {
-          if (this._isOnRoadOrPlaza(x,z,2)) return true;
-          if (Math.max(Math.abs(x),Math.abs(z)) > 46 || distXZ(x,z,0,0)<16) return true;
-          for (const h of MAP_CONFIG.village.houses) if (distXZ(x,z,h.x,h.z)<7.5) return true;
-          if (distXZ(x,z,MAP_CONFIG.village.shops.bram.x,MAP_CONFIG.village.shops.bram.z)<7) return true;
-          if (distXZ(x,z,MAP_CONFIG.village.shops.lyra.x,MAP_CONFIG.village.shops.lyra.z)<7) return true;
+          if (this._isOnRoadOrPlaza(x, z, 2)) return true;
+          if (Math.max(Math.abs(x), Math.abs(z)) > 46 || distXZ(x, z, 0, 0) < 16) return true;
+          for (const h of MAP_CONFIG.village.houses) if (distXZ(x, z, h.x, h.z) < 7.5) return true;
+          if (distXZ(x, z, MAP_CONFIG.village.shops.bram.x, MAP_CONFIG.village.shops.bram.z) < 7) return true;
+          if (distXZ(x, z, MAP_CONFIG.village.shops.lyra.x, MAP_CONFIG.village.shops.lyra.z) < 7) return true;
           return false;
         }
 
         _placeVillageAndCastle() {
-          const addToChunk = (obj, x, z, rotY = 0, collisionRadius = 0, yOffset = 0) => {
+          const addToChunk = (obj, x, z, rotY = 0, collisionRadius = 0, yOffset = 0, disableSmallShadows = false) => {
             const ch = this._getChunkAt(x, z);
             const y = getTerrainHeight(x, z) + yOffset;
             obj.position.set(x, y, z);
             obj.rotation.y = rotY;
+            if (disableSmallShadows) {
+              obj.traverse((child) => {
+                if (child.isMesh) child.castShadow = false;
+              });
+            }
             ch.group.add(obj);
             ch.propWeight += 2;
             ch.box.union(new THREE.Box3().setFromObject(obj));
 
             if (obj.userData && obj.userData.houseData) {
               const data = obj.userData.houseData;
+              // Matikan PointLight interior saat awal agar shader GPU ringan ketika kamera menghadap desa
+              obj.traverse((child) => {
+                if (child.isPointLight) child.visible = Boolean(data.doorOpen);
+              });
               const toWorldAABB = (rect) => {
                 const pts = [
                   new THREE.Vector3(rect.x - rect.w * 0.5, 0, rect.z - rect.d * 0.5),
                   new THREE.Vector3(rect.x + rect.w * 0.5, 0, rect.z - rect.d * 0.5),
                   new THREE.Vector3(rect.x - rect.w * 0.5, 0, rect.z + rect.d * 0.5),
                   new THREE.Vector3(rect.x + rect.w * 0.5, 0, rect.z + rect.d * 0.5)
-                ].map(v => obj.localToWorld(v));
-                const xs = pts.map(v => v.x), zs = pts.map(v => v.z);
+                ].map((v) => obj.localToWorld(v));
+                const xs = pts.map((v) => v.x), zs = pts.map((v) => v.z);
                 return { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) };
               };
-              data.wallColliders.forEach(rect => {
+              data.wallColliders.forEach((rect) => {
                 const obstacle = toWorldAABB(rect);
                 this.obstacles.push(obstacle);
                 data.obstacleRefs.push(obstacle);
@@ -102,8 +111,7 @@
 
           // Landmark kastil dipisahkan dari chunk agar tidak menghilang saat chunk kecil dicull.
           const landmark = new THREE.Group();
-          landmark.name = "ValoriaCastleLandmark";
-          landmark.frustumCulled = false;
+          landmark.name = 'ValoriaCastleLandmark';
           const castle = LowPolyFactory.createCastle();
           castle.scale.setScalar(1.48);
           castle.position.set(0, getTerrainHeight(0, 0), 0);
@@ -113,8 +121,8 @@
           // Collider keep dipisah menjadi tiga sisi agar akses gerbang depan tetap terbuka.
           this.obstacles.push(
             { minX: -10.2, maxX: -2.0, minZ: -7.6, maxZ: 7.6 },
-            { minX:  2.0, maxX: 10.2, minZ: -7.6, maxZ: 7.6 },
-            { minX: -2.0, maxX:  2.0, minZ: -7.6, maxZ: -2.0 }
+            { minX: 2.0, maxX: 10.2, minZ: -7.6, maxZ: 7.6 },
+            { minX: -2.0, maxX: 2.0, minZ: -7.6, maxZ: -2.0 }
           );
 
           const wallCfg = MAP_CONFIG.castle.wall;
@@ -122,22 +130,31 @@
           const capMat = new THREE.MeshStandardMaterial({ color: CONFIG.palette.castleStoneDark, roughness: 0.9, flatShading: true });
           const towerMat = wallMat;
           const wallRoot = new THREE.Group();
-          wallRoot.name = "ValoriaPerimeterWalls";
-          wallRoot.frustumCulled = false;
+          wallRoot.name = 'ValoriaPerimeterWalls';
+
+          // Kumpulan matriks merlon untuk digabung menjadi satu InstancedMesh (1 draw call)
+          const merlonMatrices = [];
+          const merlonDummy = new THREE.Object3D();
 
           const addWall = (cx, cz, length, alongX) => {
+            const wy = getTerrainHeight(cx, cz);
             const geom = new THREE.BoxGeometry(alongX ? length : wallCfg.thickness, wallCfg.height, alongX ? wallCfg.thickness : length);
             const mesh = new THREE.Mesh(geom, wallMat);
-            mesh.position.set(cx, getTerrainHeight(cx, cz) + wallCfg.height * 0.5, cz);
-            mesh.castShadow = true; mesh.receiveShadow = true;
+            mesh.position.set(cx, wy + wallCfg.height * 0.5, cz);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
             wallRoot.add(mesh);
+
             const capCount = Math.max(2, Math.floor(length / 2.4));
             for (let i = 0; i < capCount; i++) {
               const t = capCount === 1 ? 0 : (i / (capCount - 1) - 0.5) * length;
-              const merlon = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 1.05 : wallCfg.thickness + 0.25, 0.9, alongX ? wallCfg.thickness + 0.25 : 1.05), capMat);
-              merlon.position.set(cx + (alongX ? t : 0), getTerrainHeight(cx, cz) + wallCfg.height + 0.35, cz + (alongX ? 0 : t));
-              wallRoot.add(merlon);
+              merlonDummy.position.set(cx + (alongX ? t : 0), wy + wallCfg.height + 0.35, cz + (alongX ? 0 : t));
+              merlonDummy.rotation.set(0, alongX ? 0 : Math.PI * 0.5, 0);
+              merlonDummy.scale.set(1, 1, 1);
+              merlonDummy.updateMatrix();
+              merlonMatrices.push(merlonDummy.matrix.clone());
             }
+
             // AABB collider for each straight wall segment.
             if (alongX) this.obstacles.push({ minX: cx - length * 0.5, maxX: cx + length * 0.5, minZ: cz - wallCfg.thickness * 0.5, maxZ: cz + wallCfg.thickness * 0.5 });
             else this.obstacles.push({ minX: cx - wallCfg.thickness * 0.5, maxX: cx + wallCfg.thickness * 0.5, minZ: cz - length * 0.5, maxZ: cz + length * 0.5 });
@@ -149,33 +166,55 @@
           addWall(wallCfg.east, 0, wallCfg.south - wallCfg.north, false);
           const sideLen = (wallCfg.east - wallCfg.west - MAP_CONFIG.castle.gate.width) * 0.5;
           addWall(-(MAP_CONFIG.castle.gate.width * 0.5 + sideLen * 0.5), wallCfg.south, sideLen, true);
-          addWall( (MAP_CONFIG.castle.gate.width * 0.5 + sideLen * 0.5), wallCfg.south, sideLen, true);
+          addWall((MAP_CONFIG.castle.gate.width * 0.5 + sideLen * 0.5), wallCfg.south, sideLen, true);
+
+          if (merlonMatrices.length > 0) {
+            const merlonGeom = new THREE.BoxGeometry(1.05, 0.9, wallCfg.thickness + 0.25);
+            const merlonInstanced = new THREE.InstancedMesh(merlonGeom, capMat, merlonMatrices.length);
+            merlonInstanced.castShadow = false;
+            merlonInstanced.receiveShadow = false;
+            for (let i = 0; i < merlonMatrices.length; i++) {
+              merlonInstanced.setMatrixAt(i, merlonMatrices[i]);
+            }
+            merlonInstanced.instanceMatrix.needsUpdate = true;
+            wallRoot.add(merlonInstanced);
+            this._sharedGeoms.push(merlonGeom);
+          }
 
           // Empat menara sudut.
           MAP_CONFIG.castle.tower.positions = [
             [wallCfg.west, wallCfg.north], [wallCfg.east, wallCfg.north],
             [wallCfg.west, wallCfg.south], [wallCfg.east, wallCfg.south]
           ];
+          const roofOrangeMat = new THREE.MeshStandardMaterial({ color: CONFIG.palette.roofOrange, roughness: 0.82, flatShading: true });
+          const sharedTowerGeom = new THREE.CylinderGeometry(MAP_CONFIG.castle.tower.radius, MAP_CONFIG.castle.tower.radius * 1.08, MAP_CONFIG.castle.tower.height, 10);
+          const sharedRoofGeom = new THREE.ConeGeometry(5.0, 5.8, 8);
+          const sharedRimGeom = new THREE.CylinderGeometry(4.8, 4.4, 0.65, 10);
+          this._sharedGeoms.push(sharedTowerGeom, sharedRoofGeom, sharedRimGeom);
+
           MAP_CONFIG.castle.tower.positions.forEach(([x, z]) => {
-            const tower = new THREE.Mesh(
-              new THREE.CylinderGeometry(MAP_CONFIG.castle.tower.radius, MAP_CONFIG.castle.tower.radius * 1.08, MAP_CONFIG.castle.tower.height, 10),
-              towerMat
-            );
-            tower.position.set(x, getTerrainHeight(x, z) + MAP_CONFIG.castle.tower.height * 0.5, z);
-            tower.castShadow = true; tower.receiveShadow = true; wallRoot.add(tower);
-            const roof = new THREE.Mesh(new THREE.ConeGeometry(5.0, 5.8, 8), new THREE.MeshStandardMaterial({ color: CONFIG.palette.roofOrange, roughness: 0.82, flatShading: true }));
-            roof.position.set(x, getTerrainHeight(x, z) + MAP_CONFIG.castle.tower.height + 2.8, z);
-            roof.castShadow = true; wallRoot.add(roof);
-            const rim = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.4, 0.65, 10), capMat);
-            rim.position.set(x, getTerrainHeight(x, z) + MAP_CONFIG.castle.tower.height + 0.25, z);
+            const ty = getTerrainHeight(x, z);
+            const tower = new THREE.Mesh(sharedTowerGeom, towerMat);
+            tower.position.set(x, ty + MAP_CONFIG.castle.tower.height * 0.5, z);
+            tower.castShadow = true;
+            tower.receiveShadow = true;
+            wallRoot.add(tower);
+            const roof = new THREE.Mesh(sharedRoofGeom, roofOrangeMat);
+            roof.position.set(x, ty + MAP_CONFIG.castle.tower.height + 2.8, z);
+            roof.castShadow = true;
+            wallRoot.add(roof);
+            const rim = new THREE.Mesh(sharedRimGeom, capMat);
+            rim.position.set(x, ty + MAP_CONFIG.castle.tower.height + 0.25, z);
             wallRoot.add(rim);
             this.obstacles.push({ minX: x - 3.5, maxX: x + 3.5, minZ: z - 3.5, maxZ: z + 3.5 });
           });
 
           // Gatehouse: dua pilar dengan lintel, bukaan tetap kosong.
           const gate = MAP_CONFIG.castle.gate;
-          [-1, 1].forEach(side => {
-            const pillar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 7.2, 3.2), capMat);
+          const pillarGeom = new THREE.BoxGeometry(2.4, 7.2, 3.2);
+          this._sharedGeoms.push(pillarGeom);
+          [-1, 1].forEach((side) => {
+            const pillar = new THREE.Mesh(pillarGeom, capMat);
             pillar.position.set(side * (gate.width * 0.5 + 1.2), 3.6, gate.z);
             wallRoot.add(pillar);
             this.obstacles.push({ minX: side < 0 ? -gate.width * 0.5 - 2.4 : gate.width * 0.5, maxX: side < 0 ? -gate.width * 0.5 : gate.width * 0.5 + 2.4, minZ: gate.z - 1.6, maxZ: gate.z + 1.6 });
@@ -205,18 +244,19 @@
           waterRect(mid, 0, width, 2 * moat.inner);
           const southHalf = (moat.outer - moat.bridgeWidth * 0.5) * 0.5;
           waterRect(-(moat.bridgeWidth * 0.5 + southHalf * 0.5), mid, southHalf, width);
-          waterRect( (moat.bridgeWidth * 0.5 + southHalf * 0.5), mid, southHalf, width);
+          waterRect((moat.bridgeWidth * 0.5 + southHalf * 0.5), mid, southHalf, width);
 
           // Jembatan batu di gerbang selatan.
           const bridge = new THREE.Mesh(new THREE.BoxGeometry(moat.bridgeWidth, 0.75, moat.outer - wallCfg.south + 8), capMat);
           bridge.position.set(0, 0.06, (wallCfg.south + moat.outer) * 0.5);
-          bridge.castShadow = true; bridge.receiveShadow = true;
+          bridge.castShadow = true;
+          bridge.receiveShadow = true;
           wallRoot.add(bridge);
 
           // Bendera Valoria di pilar gerbang.
           const flagPoleMat = new THREE.MeshStandardMaterial({ color: CONFIG.palette.timberDark, roughness: 0.9 });
           const flagMat = new THREE.MeshStandardMaterial({ color: CONFIG.palette.castleFlag, side: THREE.DoubleSide, roughness: 0.8 });
-          [-1, 1].forEach(side => {
+          [-1, 1].forEach((side) => {
             const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 4.2, 6), flagPoleMat);
             pole.position.set(side * 5.4, 10.2, gate.z);
             wallRoot.add(pole);
@@ -230,14 +270,14 @@
           this._castleWallRoot = wallRoot;
 
           // Desa mengitari kastil di dalam tembok.
-          MAP_CONFIG.village.houses.forEach(h => {
+          MAP_CONFIG.village.houses.forEach((h) => {
             const roof = CONFIG.palette[h.roof] || CONFIG.palette.roofRed;
             addToChunk(LowPolyFactory.createHouse(7.8, 6.8, 4.9, roof), h.x, h.z, h.rot, 2.8);
           });
 
-          CONFIG.shops.forEach(shop => {
+          CONFIG.shops.forEach((shop) => {
             const built = LowPolyFactory.createShopHouse(shop.id);
-            built.group.traverse(child => {
+            built.group.traverse((child) => {
               if (child.userData && (child.userData.bobbingMarker || child.userData.animatedGlow)) this.animatedObjects.push(child);
             });
             addToChunk(built.group, shop.x, shop.z, shop.rotY, shop.radius);
@@ -248,20 +288,20 @@
           addToChunk(LowPolyFactory.createWell(), 0, 27, 0, 1.45);
           addToChunk(LowPolyFactory.createChapel(), 0, -28, Math.PI, 3.8);
           [[-5, 16], [5, 16], [-5, 37], [5, 37], [-34, 25], [34, 25]].forEach((p, idx) => {
-            addToChunk(LowPolyFactory.createLamppost(), p[0], p[1], idx % 2 ? Math.PI : 0, 0.25);
+            addToChunk(LowPolyFactory.createLamppost(), p[0], p[1], idx % 2 ? Math.PI : 0, 0.25, 0, true);
           });
 
-          // Dua ladang kecil di sisi barat dan timur desa.
-          MAP_CONFIG.village.fields.forEach(field => {
+          // Dua ladang kecil di sisi barat dan timur desa (shadow dimatikan agar ringan).
+          MAP_CONFIG.village.fields.forEach((field) => {
             const x0 = field.x - field.width * 0.5, x1 = field.x + field.width * 0.5;
             const z0 = field.z - field.depth * 0.5, z1 = field.z + field.depth * 0.5;
             for (let x = x0; x <= x1; x += 3.2) {
-              addToChunk(LowPolyFactory.createFenceSegment(3.2), x, z0, 0, 0);
-              addToChunk(LowPolyFactory.createFenceSegment(3.2), x, z1, 0, 0);
+              addToChunk(LowPolyFactory.createFenceSegment(3.2), x, z0, 0, 0, 0, true);
+              addToChunk(LowPolyFactory.createFenceSegment(3.2), x, z1, 0, 0, 0, true);
             }
             for (let z = z0 + 3.2; z < z1; z += 3.2) {
-              addToChunk(LowPolyFactory.createFenceSegment(3.2), x0, z, Math.PI * 0.5, 0);
-              addToChunk(LowPolyFactory.createFenceSegment(3.2), x1, z, Math.PI * 0.5, 0);
+              addToChunk(LowPolyFactory.createFenceSegment(3.2), x0, z, Math.PI * 0.5, 0, 0, true);
+              addToChunk(LowPolyFactory.createFenceSegment(3.2), x1, z, Math.PI * 0.5, 0, 0, true);
             }
           });
         }
@@ -344,4 +384,3 @@
           this.renderer.dispose();
         }
       }
-

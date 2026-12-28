@@ -19,7 +19,7 @@
 
       if (model) {
         pose(model, anim, animT);
-        if (!isGizmoDrag) model.userData.update(animT, dt, anim, d.cloth, d.rig);
+        if (!isGizmoDrag && focusPreviewMode !== 'asset') model.userData.update(animT, dt, anim, d.cloth, d.rig);
         // Efek ayunan pedang & hit dummy
         const p = model.userData.parts;
         const wpDef = bp.BLUEPRINT_CATALOG.weapons[d.loadout.weapon] || {};
