@@ -1,3 +1,4 @@
 tools/server/target/
 *.json.bak
 *.json.tmp
+node_modules/
