@@ -1,0 +1,8 @@
+{
+  "title": "Demo Lingkungan v2",
+  "initialDensity": 0.65,
+  "initialTime": 0.35,
+  "autoCycle": true,
+  "initialRain": false,
+  "initialRainIntensity": 0.6
+}

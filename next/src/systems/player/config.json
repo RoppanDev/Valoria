@@ -1,0 +1,36 @@
+{
+  "moveSpeed": 6.5,
+  "sprintMultiplier": 1.55,
+  "blockMoveMultiplier": 0.48,
+  "jumpVelocity": 9.2,
+  "gravity": 24.0,
+  "coyoteTime": 0.14,
+  "bodyRadius": 0.55,
+  "playBoundary": 68,
+  "maxStamina": 100,
+  "sprintStaminaPerSec": 22,
+  "staminaRegenPerSec": 20,
+  "blockStaminaRegenMult": 0.25,
+  "parryWindow": 0.25,
+  "swingDuration": 0.42,
+  "attackCooldown": 0.48,
+  "camera": {
+    "defaultDistance": 10.5,
+    "minDistance": 4.8,
+    "maxDistance": 18.0,
+    "defaultPitch": 0.34,
+    "minPitch": 0.14,
+    "maxPitch": 1.05,
+    "sensitivity": 1.0
+  },
+  "colors": {
+    "skin": "#e8be9e",
+    "tunic": "#2563eb",
+    "pants": "#1e293b",
+    "boots": "#3b2616",
+    "cape": "#991b1b",
+    "shieldWood": "#6e4727",
+    "shieldGold": "#eab308",
+    "blade": "#cbd5e1"
+  }
+}

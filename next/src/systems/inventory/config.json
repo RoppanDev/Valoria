@@ -1,0 +1,20 @@
+{
+  "startingCoins": 250,
+  "maxSlots": 16,
+  "startingItems": [
+    {
+      "id": "potion_hp",
+      "name": "Ramuan Darah",
+      "category": "konsumsi",
+      "qty": 2,
+      "description": "Memulihkan tenaga saat bertualang."
+    },
+    {
+      "id": "wood_basic",
+      "name": "Kayu Hutan",
+      "category": "bahan",
+      "qty": 5,
+      "description": "Bahan dasar untuk membangun dan merakit."
+    }
+  ]
+}

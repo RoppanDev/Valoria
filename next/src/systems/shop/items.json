@@ -1,0 +1,33 @@
+{
+  "title": "Toko Valoria",
+  "catalog": [
+    {
+      "id": "potion_hp",
+      "name": "Ramuan Darah",
+      "category": "konsumsi",
+      "price": 35,
+      "description": "Memulihkan tenaga saat bertualang."
+    },
+    {
+      "id": "sword_iron",
+      "name": "Pedang Besi",
+      "category": "senjata",
+      "price": 120,
+      "description": "Pedang ringan yang tajam untuk pertarungan jarak dekat."
+    },
+    {
+      "id": "torch_wind",
+      "name": "Obor Anti Angin",
+      "category": "alat",
+      "price": 45,
+      "description": "Memberi penerangan stabil di malam hari dan saat hujan."
+    },
+    {
+      "id": "seed_berry",
+      "name": "Benih Beri Hutan",
+      "category": "bahan",
+      "price": 20,
+      "description": "Bisa ditanam untuk menghasilkan persediaan makanan."
+    }
+  ]
+}

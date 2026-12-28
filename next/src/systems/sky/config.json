@@ -1,0 +1,41 @@
+{
+  "dome": {
+    "radius": 220,
+    "widthSegments": 24,
+    "heightSegments": 16
+  },
+  "sun": {
+    "size": 0.996,
+    "haloPower": 24.0,
+    "distance": 180
+  },
+  "moon": {
+    "size": 0.9972,
+    "haloPower": 42.0
+  },
+  "clouds": {
+    "speed": 0.018,
+    "scale": 2.8,
+    "threshold": 0.56,
+    "softness": 0.22
+  },
+  "stars": {
+    "scale": 140.0,
+    "twinkleSpeed": 1.8
+  },
+  "colors": {
+    "dayZenith": "#2563eb",
+    "dayHorizon": "#bae6fd",
+    "dawnZenith": "#3b2f63",
+    "dawnHorizon": "#fdba74",
+    "duskZenith": "#1e293b",
+    "duskHorizon": "#f97316",
+    "nightZenith": "#020617",
+    "nightHorizon": "#0f172a",
+    "cloudDay": "#ffffff",
+    "cloudDusk": "#fed7aa",
+    "cloudNight": "#1e293b",
+    "sunColor": "#fff7d6",
+    "moonColor": "#dbeafe"
+  }
+}

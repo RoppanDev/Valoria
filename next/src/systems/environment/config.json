@@ -1,0 +1,26 @@
+{
+  "ground": {
+    "size": 160,
+    "segments": 16,
+    "color": "#2f4f2f"
+  },
+  "dayNight": {
+    "initialTime": 0.35,
+    "autoCycle": true,
+    "cycleSpeed": 0.015,
+    "sunDistance": 60,
+    "colors": {
+      "nightSky": "#0b132b",
+      "dawnSky": "#f4a261",
+      "daySky": "#8ecae6",
+      "duskSky": "#e76f51",
+      "nightSun": "#93c5fd",
+      "daySun": "#fff7e6",
+      "dawnSun": "#ffb703"
+    }
+  },
+  "fog": {
+    "near": 22,
+    "far": 78
+  }
+}

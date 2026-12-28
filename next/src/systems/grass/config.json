@@ -1,0 +1,22 @@
+{
+  "chunkSize": 16,
+  "gridRadius": 3,
+  "maxInstancesPerChunk": 1200,
+  "defaultDensity": 0.65,
+  "blade": {
+    "width": 0.14,
+    "height": 0.9,
+    "baseColor": "#1d4d24",
+    "tipColor": "#7bc950"
+  },
+  "wind": {
+    "speed": 1.6,
+    "strength": 0.28,
+    "frequency": 0.35
+  },
+  "lod": {
+    "nearDistance": 22,
+    "farDistance": 52,
+    "farRatio": 0.28
+  }
+}

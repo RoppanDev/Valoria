@@ -1,0 +1,10 @@
+{
+  "labels": {
+    "coins": "Koin",
+    "openInventory": "Tas Inventory",
+    "openShop": "Toko",
+    "close": "Tutup",
+    "buy": "Beli",
+    "emptyInventory": "Tas masih kosong."
+  }
+}

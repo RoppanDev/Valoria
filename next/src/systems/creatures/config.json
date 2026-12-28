@@ -1,0 +1,57 @@
+{
+  "playBoundary": 68,
+  "spawn": {
+    "seed": 777,
+    "minRadius": 14,
+    "maxRadius": 46
+  },
+  "ai": {
+    "chaseDistance": 18,
+    "attackDistance": 2.1,
+    "patrolRadius": 8,
+    "knockbackDuration": 0.18,
+    "telegraphDuration": 0.52,
+    "hpBarMaxDistance": 34
+  },
+  "monsters": {
+    "slime": {
+      "id": "slime",
+      "name": "Slime",
+      "count": 5,
+      "hp": 45,
+      "atk": 6,
+      "speed": 2.8,
+      "radius": 0.72,
+      "attackCooldown": 1.4,
+      "respawnTime": 12,
+      "goldMin": 8,
+      "goldMax": 15
+    },
+    "goblin": {
+      "id": "goblin",
+      "name": "Goblin",
+      "count": 4,
+      "hp": 75,
+      "atk": 11,
+      "speed": 3.8,
+      "radius": 0.65,
+      "attackCooldown": 1.25,
+      "respawnTime": 16,
+      "goldMin": 18,
+      "goldMax": 30
+    },
+    "golem": {
+      "id": "golem",
+      "name": "Stone Golem",
+      "count": 2,
+      "hp": 180,
+      "atk": 22,
+      "speed": 2.1,
+      "radius": 1.25,
+      "attackCooldown": 2.1,
+      "respawnTime": 25,
+      "goldMin": 45,
+      "goldMax": 75
+    }
+  }
+}
