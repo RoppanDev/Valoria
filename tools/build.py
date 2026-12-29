@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Gabungkan potongan jadi dist/*.html. Pakai --check untuk membandingkan dengan legacy/."""
-import hashlib, json, sys
+import argparse, hashlib, json, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,11 +31,18 @@ def creature_runtime():
     return ("      /* DIBUAT OTOMATIS oleh tools/build.py */\n" + code + loader).encode("utf-8")
 
 def main():
-    check, bad = "--check" in sys.argv, 0
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist")
+    args = parser.parse_args()
+    output_dir = args.output_dir
+    if not output_dir.is_absolute():
+        output_dir = ROOT / output_dir
+    check, bad = args.check, 0
     manifests = sorted(ROOT.glob("apps/*/parts.json"))
     if not manifests:
         sys.exit("Belum ada potongan. Jalankan split.py dulu.")
-    (ROOT / "dist").mkdir(exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
     for m in manifests:
         cfg = json.loads(m.read_text())
         folder = m.parent / "parts"
@@ -59,7 +66,7 @@ def main():
         if is_game and not inserted:
             sys.exit("Runtime makhluk tidak berhasil disisipkan di game.")
         data = b"".join(chunks)
-        (ROOT / "dist" / cfg["output"]).write_bytes(data)
+        (output_dir / cfg["output"]).write_bytes(data)
         status = "dibuat"
         if check:
             asli = (ROOT / "legacy" / cfg["output"]).read_bytes()
