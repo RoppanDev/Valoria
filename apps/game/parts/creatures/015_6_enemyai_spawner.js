@@ -112,6 +112,8 @@
         update(dt, player, elapsedTime, onPlayerHitCallback) {
           const px = player.position.x, pz = player.position.z;
           const playerInVillage = distXZ(px, pz, 0, 0) < CONFIG.ai.leashVillageRadius;
+          const batasAktif = MOBILE ? 65 : 90;
+          this._frame = (this._frame || 0) + 1;
 
           for (let i = 0; i < this.enemies.length; i++) {
             const e = this.enemies[i];
@@ -134,6 +136,12 @@
               }
               continue;
             }
+
+            // Musuh jauh: disembunyikan dan tidak diproses (AI, animasi, tabrakan)
+            const jarakPemain = distXZ(e.x, e.z, px, pz);
+            if (jarakPemain > batasAktif) { e.mesh.visible = false; continue; }
+            e.mesh.visible = true;
+            const animasiPenuh = jarakPemain < 28 || (this._frame + i) % 3 === 0;
 
             if (e.flashTimer > 0) { e.flashTimer -= dt; if (e.flashTimer <= 0) e.flashMats.forEach((m) => { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; }); }
             if (e.attackCooldown > 0) e.attackCooldown -= dt;
@@ -210,7 +218,7 @@
               if(e.golemHitTimer>0)n='hit';else if(e.golemAttackTimer>0)n='attack';else if(chase||patrol)n='walk';
               if(n!==e.golemAnimName){e.golemAnimName=n;if(n!=='attack')e.golemAnimTime=0;}
               if(n==='attack')e.golemAnimTime+=dt;
-              updateGolemAnimation(e.golemModel,n,e.golemAnimTime,elapsedTime+e.phase,e.golemAnimState);
+              if(animasiPenuh||n==='attack')updateGolemAnimation(e.golemModel,n,e.golemAnimTime,elapsedTime+e.phase,e.golemAnimState);
             }
             if(e.goblinModel){
               e.goblinAttackTimer=Math.max(0,e.goblinAttackTimer-dt);
@@ -221,11 +229,11 @@
               if(e.goblinHitTimer>0)gn='hit';else if(e.goblinAttackTimer>0)gn='attack';else if(gchase||gpatrol)gn='walk';
               if(gn!==e.goblinAnimName){e.goblinAnimName=gn;e.goblinAnimTime=0;}
               if(gn==='attack'||gn==='hit')e.goblinAnimTime+=dt;
-              updateGoblinAnimation(e.goblinModel,gn,e.goblinAnimTime,elapsedTime+e.phase,e.goblinAnimState,this.scene);
+              if(animasiPenuh||gn==='attack'||gn==='hit')updateGoblinAnimation(e.goblinModel,gn,e.goblinAnimTime,elapsedTime+e.phase,e.goblinAnimState,this.scene);
             }
           }
           this._separateEnemies();
-          for (const e of this.enemies) if (e.alive) { this._resolveObstacles(e); e.y = getTerrainHeight(e.x, e.z); e.mesh.position.set(e.x, e.y, e.z); }
+          for (const e of this.enemies) if (e.alive && e.mesh.visible) { this._resolveObstacles(e); e.y = getTerrainHeight(e.x, e.z); e.mesh.position.set(e.x, e.y, e.z); }
         }
 
         _resolveObstacles(e) {
@@ -255,7 +263,7 @@
 
         updateOverlayBars(camera) {
           const w = window.innerWidth, h = window.innerHeight;
-          const v = new THREE.Vector3();
+          const v = this._titikBar || (this._titikBar = new THREE.Vector3());
           for (let i = 0; i < this.enemies.length; i++) {
             const e = this.enemies[i];
             if (!e.alive) { e.hpWrap.style.display = 'none'; continue; }

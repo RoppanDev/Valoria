@@ -9565,7 +9565,7 @@ function spawnHitEffect(sceneRef, targetModel) {
           this.scene = new THREE.Scene();
           this.scene.fog = new THREE.FogExp2(CONFIG.render.fogColor, CONFIG.render.fogDensity);
 
-          this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+          this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !MOBILE, alpha: false, powerPreference: 'high-performance' });
           this.renderer.setClearColor(CONFIG.render.fogColor, 1);
           this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 2));
           this.renderer.shadowMap.enabled = true;
@@ -9637,13 +9637,25 @@ function spawnHitEffect(sceneRef, targetModel) {
           const puffGeom = new THREE.IcosahedronGeometry(1, 0);
           for (let i = 0; i < 14; i++) {
             const cluster = new THREE.Group();
+            const bagian = [];
             const puffs = 3 + Math.floor(cloudRand() * 3);
             for (let p = 0; p < puffs; p++) {
               const puff = new THREE.Mesh(puffGeom, cloudMat);
               puff.scale.set(2.6 + cloudRand() * 2.8, 1.2 + cloudRand() * 1.1, 2.1 + cloudRand() * 2.2);
               puff.position.set((p - puffs * 0.5) * 2.7, (cloudRand() - 0.5) * 0.9, (cloudRand() - 0.5) * 1.8);
-              cluster.add(puff);
+              puff.updateMatrix();
+              bagian.push(puffGeom.clone().applyMatrix4(puff.matrix));
             }
+            // Gabungkan gumpalan: 1 awan = 1 draw call
+            const geo = new THREE.BufferGeometry();
+            ['position', 'normal'].forEach((nama) => {
+              const data = [];
+              bagian.forEach((g) => g.attributes[nama].array.forEach((v) => data.push(v)));
+              geo.setAttribute(nama, new THREE.Float32BufferAttribute(data, 3));
+            });
+            bagian.forEach((g) => g.dispose());
+            geo.computeBoundingSphere();
+            cluster.add(new THREE.Mesh(geo, cloudMat));
             cluster.position.set((cloudRand() - 0.5) * 190, 34 + cloudRand() * 14, (cloudRand() - 0.5) * 150);
             cluster.userData.speed = 0.75 + cloudRand() * 1.2;
             this.clouds.add(cluster);
@@ -10193,7 +10205,9 @@ function spawnHitEffect(sceneRef, targetModel) {
           if (this.skyDome) this.skyDome.position.copy(this.camera.position);
           if (this.dustMotes && this.dustMotes.material.uniforms.uCenter) this.dustMotes.material.uniforms.uCenter.value.set(playerPos.x, playerPos.y + 3.2, playerPos.z);
 
-          this.clouds.children.forEach((c) => { c.position.x += c.userData.speed * 0.015; if (c.position.x > 110) c.position.x = -110; });
+          const dtAwan = Math.min(0.1, elapsedTime - (this._waktuAwan ?? elapsedTime));
+          this._waktuAwan = elapsedTime;
+          this.clouds.children.forEach((c) => { c.position.x += c.userData.speed * 0.9 * dtAwan; if (c.position.x > 110) c.position.x = -110; });
           this.castleFlags.forEach((f, idx) => { f.rotation.y = Math.sin(elapsedTime * 3.1 + idx) * 0.25; });
           this.animatedObjects.forEach((obj) => {
             if (obj.userData.bobbingMarker) { obj.position.y = obj.userData.baseY + Math.sin(elapsedTime * 2.8) * 0.12; obj.rotation.z = elapsedTime * 1.4; }
@@ -10798,6 +10812,8 @@ function spawnHitEffect(sceneRef, targetModel) {
         update(dt, player, elapsedTime, onPlayerHitCallback) {
           const px = player.position.x, pz = player.position.z;
           const playerInVillage = distXZ(px, pz, 0, 0) < CONFIG.ai.leashVillageRadius;
+          const batasAktif = MOBILE ? 65 : 90;
+          this._frame = (this._frame || 0) + 1;
 
           for (let i = 0; i < this.enemies.length; i++) {
             const e = this.enemies[i];
@@ -10820,6 +10836,12 @@ function spawnHitEffect(sceneRef, targetModel) {
               }
               continue;
             }
+
+            // Musuh jauh: disembunyikan dan tidak diproses (AI, animasi, tabrakan)
+            const jarakPemain = distXZ(e.x, e.z, px, pz);
+            if (jarakPemain > batasAktif) { e.mesh.visible = false; continue; }
+            e.mesh.visible = true;
+            const animasiPenuh = jarakPemain < 28 || (this._frame + i) % 3 === 0;
 
             if (e.flashTimer > 0) { e.flashTimer -= dt; if (e.flashTimer <= 0) e.flashMats.forEach((m) => { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; }); }
             if (e.attackCooldown > 0) e.attackCooldown -= dt;
@@ -10896,7 +10918,7 @@ function spawnHitEffect(sceneRef, targetModel) {
               if(e.golemHitTimer>0)n='hit';else if(e.golemAttackTimer>0)n='attack';else if(chase||patrol)n='walk';
               if(n!==e.golemAnimName){e.golemAnimName=n;if(n!=='attack')e.golemAnimTime=0;}
               if(n==='attack')e.golemAnimTime+=dt;
-              updateGolemAnimation(e.golemModel,n,e.golemAnimTime,elapsedTime+e.phase,e.golemAnimState);
+              if(animasiPenuh||n==='attack')updateGolemAnimation(e.golemModel,n,e.golemAnimTime,elapsedTime+e.phase,e.golemAnimState);
             }
             if(e.goblinModel){
               e.goblinAttackTimer=Math.max(0,e.goblinAttackTimer-dt);
@@ -10907,11 +10929,11 @@ function spawnHitEffect(sceneRef, targetModel) {
               if(e.goblinHitTimer>0)gn='hit';else if(e.goblinAttackTimer>0)gn='attack';else if(gchase||gpatrol)gn='walk';
               if(gn!==e.goblinAnimName){e.goblinAnimName=gn;e.goblinAnimTime=0;}
               if(gn==='attack'||gn==='hit')e.goblinAnimTime+=dt;
-              updateGoblinAnimation(e.goblinModel,gn,e.goblinAnimTime,elapsedTime+e.phase,e.goblinAnimState,this.scene);
+              if(animasiPenuh||gn==='attack'||gn==='hit')updateGoblinAnimation(e.goblinModel,gn,e.goblinAnimTime,elapsedTime+e.phase,e.goblinAnimState,this.scene);
             }
           }
           this._separateEnemies();
-          for (const e of this.enemies) if (e.alive) { this._resolveObstacles(e); e.y = getTerrainHeight(e.x, e.z); e.mesh.position.set(e.x, e.y, e.z); }
+          for (const e of this.enemies) if (e.alive && e.mesh.visible) { this._resolveObstacles(e); e.y = getTerrainHeight(e.x, e.z); e.mesh.position.set(e.x, e.y, e.z); }
         }
 
         _resolveObstacles(e) {
@@ -10941,7 +10963,7 @@ function spawnHitEffect(sceneRef, targetModel) {
 
         updateOverlayBars(camera) {
           const w = window.innerWidth, h = window.innerHeight;
-          const v = new THREE.Vector3();
+          const v = this._titikBar || (this._titikBar = new THREE.Vector3());
           for (let i = 0; i < this.enemies.length; i++) {
             const e = this.enemies[i];
             if (!e.alive) { e.hpWrap.style.display = 'none'; continue; }
@@ -11951,7 +11973,7 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
         }
 
         _saveProgress() {
-          try { localStorage.setItem('valoria_progress_v1', JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp })); } catch (err) { /* storage may be disabled */ }
+          try { const teks = JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp }); if (teks === this._simpanTerakhir) return; localStorage.setItem('valoria_progress_v1', teks); this._simpanTerakhir = teks; } catch (err) { /* storage may be disabled */ }
         }
 
         _loadProgress() {
@@ -14695,7 +14717,7 @@ _bindEvents() {
               el.style.cssText = 'position:fixed;left:50%;bottom:190px;transform:translateX(-50%);z-index:50;max-width:80vw;padding:10px 16px;border-radius:10px;background:rgba(15,20,28,.85);color:#fff;pointer-events:none';
               document.body.appendChild(el);
             }
-            el.textContent = sapa;
+            if (el.textContent !== sapa) el.textContent = sapa;
             el.style.display = sapa && this.state === 'playing' ? 'block' : 'none';
           }
           let nearestShop = null, bestDist = CONFIG.player.shopInteractRadius;
@@ -14710,7 +14732,9 @@ _bindEvents() {
           const prompt = document.getElementById('interact-prompt');
           const touchShopBtn = document.getElementById('btn-touch-shop');
           if (nearestShop && this.state === 'playing') {
-            document.getElementById('interact-text').textContent = `Tukar Gold — ${nearestShop.name} (${nearestShop.npcName})`;
+            const teksToko = `Tukar Gold — ${nearestShop.name} (${nearestShop.npcName})`;
+            const elToko = document.getElementById('interact-text');
+            if (elToko.textContent !== teksToko) elToko.textContent = teksToko;
             prompt.classList.add('visible'); touchShopBtn.classList.add('visible');
           } else { prompt.classList.remove('visible'); touchShopBtn.classList.remove('visible'); }
         }
@@ -15084,19 +15108,23 @@ _bindEvents() {
           mergeStatic(w.scene,skip);
           game.renderer=w.renderer;
           const q=document.getElementById('setting-quality'),sh=document.getElementById('setting-shadows');w.renderer.shadowMap.type=THREE.PCFShadowMap;w.renderer.shadowMap.autoUpdate=false;w.renderer.shadowMap.needsUpdate=true;
-          let fr=0,every=3;const draw=w.renderer.render.bind(w.renderer);w.renderer.render=(sc,cam)=>{if(fr++%every===0)w.renderer.shadowMap.needsUpdate=true;draw(sc,cam);};
+          const dasar=MOBILE?3:2;let fr=0,every=dasar;const draw=w.renderer.render.bind(w.renderer);w.renderer.render=(sc,cam)=>{if(fr++%every===0)w.renderer.shadowMap.needsUpdate=true;draw(sc,cam);};
           if(sh)sh.addEventListener('change',e=>{w.renderer.shadowMap.enabled=e.target.checked;w.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});});
-          if(q)q.addEventListener('change',()=>{ratio=null;});
-          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}#chunk-map-wrap{display:none!important}';document.head.appendChild(css);
+          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}#chunk-map-wrap{display:none!important}';if(MOBILE)document.head.appendChild(css);
           const hud=document.createElement('div');hud.id='ci-fps';hud.className='setting-hint';
-          let ratio=Math.min(window.devicePixelRatio||1,1.25),n=0,last=performance.now();
+          // Resolusi adaptif: aktif di preset Menengah. Rendah/Tinggi mengikuti pilihan pemain.
+          const dpr=window.devicePixelRatio||1,maks=Math.min(dpr,MOBILE?1.25:1.5),min=Math.min(dpr,MOBILE?0.75:1);
+          const turun=MOBILE?28:50,naik=MOBILE?48:57;
+          let ratio=maks,n=0,last=performance.now();w.renderer.setPixelRatio(ratio);
+          if(q)q.addEventListener('change',()=>{ratio=maks;});
           const tick=now=>{n++;if(now-last>=2000){const fps=n*1000/(now-last);n=0;last=now;hud.textContent=Math.round(fps)+' FPS';
-              if(ratio!==null&&game.state==='playing'){every=fps<28?6:3;const next=fps<28?Math.max(1,ratio-0.1):fps>48?Math.min(window.devicePixelRatio||1,1.5,ratio+0.1):ratio;if(next!==ratio){ratio=next;w.renderer.setPixelRatio(ratio);}}}
+              if(game.state==='playing'&&!document.hidden){every=fps<turun?dasar*2:dasar;
+                if(!q||q.value==='medium'){const next=fps<turun?Math.max(min,ratio-0.1):fps>naik?Math.min(maks,ratio+0.1):ratio;if(next!==ratio){ratio=next;w.renderer.setPixelRatio(ratio);}}}}
             requestAnimationFrame(tick);};requestAnimationFrame(tick);
           let k=0;const upd=UI.updateHUD.bind(UI);UI.updateHUD=(...a)=>{if(k++%4===0)upd(...a);};
         }
         function init(){
-          if(MOBILE){try{optimize(window.valoriaGame);}catch(e){console.error(e);}}
+          try{optimize(window.valoriaGame);}catch(e){console.error(e);}
           const game=window.valoriaGame,p=game.player,orig=p._animateRig.bind(p);
           p._animateRig=(dt,moving,el)=>{orig(dt,moving,el);try{frame(game,p,dt,moving,el);}catch(e){console.error(e);remove();data=null;}};
           const sync=game._syncPreview.bind(game); game._syncPreview=()=>{sync();try{preview();}catch(e){console.error(e);}};
@@ -15159,9 +15187,9 @@ _bindEvents() {
             const setMap=()=>{const el=$('minimap-wrap');if(el)el.style.setProperty('display',map.checked?'':'none',map.checked?'':'important');};
             map.onchange=()=>{try{localStorage.setItem('valoria_map_hp',map.checked?'1':'0');}catch(e){}setMap();};
             row('Tampilkan map',map);setMap();
-            const fps=$('ci-fps');if(fps)panel.appendChild(fps);
             // Tombol Tas dan Pengaturan kini terpusat di #hud-actions agar tidak ganda.
           }
+          const fps=$('ci-fps');if(fps)panel.appendChild(fps);
           initProjectSync();
         }
         return {init};

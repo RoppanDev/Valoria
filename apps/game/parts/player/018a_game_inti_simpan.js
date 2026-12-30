@@ -35,7 +35,7 @@
         }
 
         _saveProgress() {
-          try { localStorage.setItem('valoria_progress_v1', JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp })); } catch (err) { /* storage may be disabled */ }
+          try { const teks = JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp }); if (teks === this._simpanTerakhir) return; localStorage.setItem('valoria_progress_v1', teks); this._simpanTerakhir = teks; } catch (err) { /* storage may be disabled */ }
         }
 
         _loadProgress() {

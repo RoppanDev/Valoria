@@ -7,7 +7,7 @@
           this.scene = new THREE.Scene();
           this.scene.fog = new THREE.FogExp2(CONFIG.render.fogColor, CONFIG.render.fogDensity);
 
-          this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+          this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: !MOBILE, alpha: false, powerPreference: 'high-performance' });
           this.renderer.setClearColor(CONFIG.render.fogColor, 1);
           this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MOBILE ? 1.25 : 2));
           this.renderer.shadowMap.enabled = true;
@@ -79,13 +79,25 @@
           const puffGeom = new THREE.IcosahedronGeometry(1, 0);
           for (let i = 0; i < 14; i++) {
             const cluster = new THREE.Group();
+            const bagian = [];
             const puffs = 3 + Math.floor(cloudRand() * 3);
             for (let p = 0; p < puffs; p++) {
               const puff = new THREE.Mesh(puffGeom, cloudMat);
               puff.scale.set(2.6 + cloudRand() * 2.8, 1.2 + cloudRand() * 1.1, 2.1 + cloudRand() * 2.2);
               puff.position.set((p - puffs * 0.5) * 2.7, (cloudRand() - 0.5) * 0.9, (cloudRand() - 0.5) * 1.8);
-              cluster.add(puff);
+              puff.updateMatrix();
+              bagian.push(puffGeom.clone().applyMatrix4(puff.matrix));
             }
+            // Gabungkan gumpalan: 1 awan = 1 draw call
+            const geo = new THREE.BufferGeometry();
+            ['position', 'normal'].forEach((nama) => {
+              const data = [];
+              bagian.forEach((g) => g.attributes[nama].array.forEach((v) => data.push(v)));
+              geo.setAttribute(nama, new THREE.Float32BufferAttribute(data, 3));
+            });
+            bagian.forEach((g) => g.dispose());
+            geo.computeBoundingSphere();
+            cluster.add(new THREE.Mesh(geo, cloudMat));
             cluster.position.set((cloudRand() - 0.5) * 190, 34 + cloudRand() * 14, (cloudRand() - 0.5) * 150);
             cluster.userData.speed = 0.75 + cloudRand() * 1.2;
             this.clouds.add(cluster);

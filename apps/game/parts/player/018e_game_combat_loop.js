@@ -123,7 +123,7 @@
               el.style.cssText = 'position:fixed;left:50%;bottom:190px;transform:translateX(-50%);z-index:50;max-width:80vw;padding:10px 16px;border-radius:10px;background:rgba(15,20,28,.85);color:#fff;pointer-events:none';
               document.body.appendChild(el);
             }
-            el.textContent = sapa;
+            if (el.textContent !== sapa) el.textContent = sapa;
             el.style.display = sapa && this.state === 'playing' ? 'block' : 'none';
           }
           let nearestShop = null, bestDist = CONFIG.player.shopInteractRadius;
@@ -138,7 +138,9 @@
           const prompt = document.getElementById('interact-prompt');
           const touchShopBtn = document.getElementById('btn-touch-shop');
           if (nearestShop && this.state === 'playing') {
-            document.getElementById('interact-text').textContent = `Tukar Gold — ${nearestShop.name} (${nearestShop.npcName})`;
+            const teksToko = `Tukar Gold — ${nearestShop.name} (${nearestShop.npcName})`;
+            const elToko = document.getElementById('interact-text');
+            if (elToko.textContent !== teksToko) elToko.textContent = teksToko;
             prompt.classList.add('visible'); touchShopBtn.classList.add('visible');
           } else { prompt.classList.remove('visible'); touchShopBtn.classList.remove('visible'); }
         }

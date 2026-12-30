@@ -311,7 +311,9 @@
           if (this.skyDome) this.skyDome.position.copy(this.camera.position);
           if (this.dustMotes && this.dustMotes.material.uniforms.uCenter) this.dustMotes.material.uniforms.uCenter.value.set(playerPos.x, playerPos.y + 3.2, playerPos.z);
 
-          this.clouds.children.forEach((c) => { c.position.x += c.userData.speed * 0.015; if (c.position.x > 110) c.position.x = -110; });
+          const dtAwan = Math.min(0.1, elapsedTime - (this._waktuAwan ?? elapsedTime));
+          this._waktuAwan = elapsedTime;
+          this.clouds.children.forEach((c) => { c.position.x += c.userData.speed * 0.9 * dtAwan; if (c.position.x > 110) c.position.x = -110; });
           this.castleFlags.forEach((f, idx) => { f.rotation.y = Math.sin(elapsedTime * 3.1 + idx) * 0.25; });
           this.animatedObjects.forEach((obj) => {
             if (obj.userData.bobbingMarker) { obj.position.y = obj.userData.baseY + Math.sin(elapsedTime * 2.8) * 0.12; obj.rotation.z = elapsedTime * 1.4; }

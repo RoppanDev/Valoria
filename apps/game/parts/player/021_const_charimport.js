@@ -307,19 +307,23 @@
           mergeStatic(w.scene,skip);
           game.renderer=w.renderer;
           const q=document.getElementById('setting-quality'),sh=document.getElementById('setting-shadows');w.renderer.shadowMap.type=THREE.PCFShadowMap;w.renderer.shadowMap.autoUpdate=false;w.renderer.shadowMap.needsUpdate=true;
-          let fr=0,every=3;const draw=w.renderer.render.bind(w.renderer);w.renderer.render=(sc,cam)=>{if(fr++%every===0)w.renderer.shadowMap.needsUpdate=true;draw(sc,cam);};
+          const dasar=MOBILE?3:2;let fr=0,every=dasar;const draw=w.renderer.render.bind(w.renderer);w.renderer.render=(sc,cam)=>{if(fr++%every===0)w.renderer.shadowMap.needsUpdate=true;draw(sc,cam);};
           if(sh)sh.addEventListener('change',e=>{w.renderer.shadowMap.enabled=e.target.checked;w.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true);});});
-          if(q)q.addEventListener('change',()=>{ratio=null;});
-          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}#chunk-map-wrap{display:none!important}';document.head.appendChild(css);
+          const css=document.createElement('style');css.textContent='*{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}#chunk-map-wrap{display:none!important}';if(MOBILE)document.head.appendChild(css);
           const hud=document.createElement('div');hud.id='ci-fps';hud.className='setting-hint';
-          let ratio=Math.min(window.devicePixelRatio||1,1.25),n=0,last=performance.now();
+          // Resolusi adaptif: aktif di preset Menengah. Rendah/Tinggi mengikuti pilihan pemain.
+          const dpr=window.devicePixelRatio||1,maks=Math.min(dpr,MOBILE?1.25:1.5),min=Math.min(dpr,MOBILE?0.75:1);
+          const turun=MOBILE?28:50,naik=MOBILE?48:57;
+          let ratio=maks,n=0,last=performance.now();w.renderer.setPixelRatio(ratio);
+          if(q)q.addEventListener('change',()=>{ratio=maks;});
           const tick=now=>{n++;if(now-last>=2000){const fps=n*1000/(now-last);n=0;last=now;hud.textContent=Math.round(fps)+' FPS';
-              if(ratio!==null&&game.state==='playing'){every=fps<28?6:3;const next=fps<28?Math.max(1,ratio-0.1):fps>48?Math.min(window.devicePixelRatio||1,1.5,ratio+0.1):ratio;if(next!==ratio){ratio=next;w.renderer.setPixelRatio(ratio);}}}
+              if(game.state==='playing'&&!document.hidden){every=fps<turun?dasar*2:dasar;
+                if(!q||q.value==='medium'){const next=fps<turun?Math.max(min,ratio-0.1):fps>naik?Math.min(maks,ratio+0.1):ratio;if(next!==ratio){ratio=next;w.renderer.setPixelRatio(ratio);}}}}
             requestAnimationFrame(tick);};requestAnimationFrame(tick);
           let k=0;const upd=UI.updateHUD.bind(UI);UI.updateHUD=(...a)=>{if(k++%4===0)upd(...a);};
         }
         function init(){
-          if(MOBILE){try{optimize(window.valoriaGame);}catch(e){console.error(e);}}
+          try{optimize(window.valoriaGame);}catch(e){console.error(e);}
           const game=window.valoriaGame,p=game.player,orig=p._animateRig.bind(p);
           p._animateRig=(dt,moving,el)=>{orig(dt,moving,el);try{frame(game,p,dt,moving,el);}catch(e){console.error(e);remove();data=null;}};
           const sync=game._syncPreview.bind(game); game._syncPreview=()=>{sync();try{preview();}catch(e){console.error(e);}};
@@ -382,9 +386,9 @@
             const setMap=()=>{const el=$('minimap-wrap');if(el)el.style.setProperty('display',map.checked?'':'none',map.checked?'':'important');};
             map.onchange=()=>{try{localStorage.setItem('valoria_map_hp',map.checked?'1':'0');}catch(e){}setMap();};
             row('Tampilkan map',map);setMap();
-            const fps=$('ci-fps');if(fps)panel.appendChild(fps);
             // Tombol Tas dan Pengaturan kini terpusat di #hud-actions agar tidak ganda.
           }
+          const fps=$('ci-fps');if(fps)panel.appendChild(fps);
           initProjectSync();
         }
         return {init};
