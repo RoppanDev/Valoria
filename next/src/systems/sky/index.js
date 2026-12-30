@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import config from './config.json' with { type: 'json' };
+import defaultConfig from './config.json' with { type: 'json' };
 
 /**
  * Sistem langit prosedural ringan berbasis Sky Dome (ShaderMaterial):
@@ -10,11 +10,24 @@ import config from './config.json' with { type: 'json' };
  * - Bintang berkelip saat malam
  * Seluruh elemen digambar dalam 1 draw call tanpa tekstur eksternal.
  */
-export function createSkySystem() {
+export function createSkySystem(options = {}) {
+  const config = structuredClone(options.config ?? defaultConfig);
+  config.dome.radius = THREE.MathUtils.clamp(Number(config.dome.radius) || 220, 50, 500);
+  config.dome.widthSegments = THREE.MathUtils.clamp(Math.floor(Number(config.dome.widthSegments) || 24), 8, 64);
+  config.dome.heightSegments = THREE.MathUtils.clamp(Math.floor(Number(config.dome.heightSegments) || 16), 8, 64);
+  config.sun.size = THREE.MathUtils.clamp(Number(config.sun.size) || 0.996, 0.8, 0.9999);
+  config.sun.haloPower = THREE.MathUtils.clamp(Number(config.sun.haloPower) || 24, 1, 100);
+  config.moon.size = THREE.MathUtils.clamp(Number(config.moon.size) || 0.9972, 0.8, 0.9999);
+  config.moon.haloPower = THREE.MathUtils.clamp(Number(config.moon.haloPower) || 42, 1, 100);
+  config.clouds.scale = THREE.MathUtils.clamp(Number(config.clouds.scale) || 2.8, 0.1, 20);
+  config.stars.scale = THREE.MathUtils.clamp(Number(config.stars.scale) || 140, 1, 500);
+  const recipe = options.recipe;
+  const helpers = options.helpers ?? {};
   let scene = null;
   let camera = null;
   let events = null;
 
+  let assetRoot = null;
   let skyMesh = null;
   let skyGeo = null;
   let skyMat = null;
@@ -224,6 +237,7 @@ export function createSkySystem() {
       scene = game.scene;
       camera = game.camera;
       events = game.events;
+      assetRoot = new THREE.Group();
 
       skyGeo = new THREE.SphereGeometry(
         config.dome.radius,
@@ -235,7 +249,10 @@ export function createSkySystem() {
       skyMesh = new THREE.Mesh(skyGeo, skyMat);
       skyMesh.frustumCulled = false;
       skyMesh.renderOrder = -10;
-      scene.add(skyMesh);
+      assetRoot.add(skyMesh);
+      scene.add(assetRoot);
+      if (recipe) recipe.apply(assetRoot, THREE, config, helpers);
+      game.systems.validateAssetRoot(assetRoot);
 
       unsubAtmosphere = events.on('environment:atmosphere', updateColorsFromAtmosphere);
     },
@@ -255,10 +272,12 @@ export function createSkySystem() {
         unsubAtmosphere();
         unsubAtmosphere = null;
       }
-      if (skyMesh) scene.remove(skyMesh);
+      if (assetRoot) scene.remove(assetRoot);
       if (skyGeo) skyGeo.dispose();
       if (skyMat) skyMat.dispose();
+      if (helpers.disposeResources) helpers.disposeResources();
 
+      assetRoot = null;
       scene = null;
       camera = null;
       events = null;

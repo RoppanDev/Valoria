@@ -1,13 +1,25 @@
 import * as THREE from 'three';
-import config from './config.json' with { type: 'json' };
+import defaultConfig from './config.json' with { type: 'json' };
 
 /**
  * Sistem lingkungan: tanah, kabut, pencahayaan, dan siklus siang-malam.
  */
-export function createEnvironmentSystem() {
+export function createEnvironmentSystem(options = {}) {
+  const config = structuredClone(options.config ?? defaultConfig);
+  config.ground.size = THREE.MathUtils.clamp(Number(config.ground.size) || 160, 20, 320);
+  config.ground.segments = THREE.MathUtils.clamp(Math.floor(Number(config.ground.segments) || 16), 1, 64);
+  config.fog.near = THREE.MathUtils.clamp(Number(config.fog.near) || 20, 0, 200);
+  config.fog.far = THREE.MathUtils.clamp(Number(config.fog.far) || 74, config.fog.near + 1, 400);
+  config.dayNight.initialTime = THREE.MathUtils.clamp(Number(config.dayNight.initialTime) || 0, 0, 1);
+  config.dayNight.cycleSpeed = THREE.MathUtils.clamp(Number(config.dayNight.cycleSpeed) || 0, 0, 1);
+  config.dayNight.sunDistance = THREE.MathUtils.clamp(Number(config.dayNight.sunDistance) || 60, 10, 300);
+
+  const recipe = options.recipe;
+  const helpers = options.helpers ?? {};
   let scene = null;
   let events = null;
 
+  let assetRoot = null;
   let groundMesh = null;
   let groundGeo = null;
   let groundMat = null;
@@ -15,9 +27,12 @@ export function createEnvironmentSystem() {
   let sunLight = null;
   let hemiLight = null;
   let fog = null;
+  let previousFog = null;
+  let previousBackground = null;
 
   let timeOfDay = config.dayNight.initialTime;
   let autoCycle = config.dayNight.autoCycle;
+  let atmoTimer = 0;
 
   let unsubSetTime = null;
   let unsubToggleAuto = null;
@@ -75,6 +90,8 @@ export function createEnvironmentSystem() {
       skyColor: currentSky,
       sunColor: currentSun,
       ambientFactor: hemiLight.intensity,
+      fogNear: fog.near,
+      fogFar: fog.far,
     });
   }
 
@@ -84,6 +101,9 @@ export function createEnvironmentSystem() {
     init(game) {
       scene = game.scene;
       events = game.events;
+      assetRoot = new THREE.Group();
+      previousFog = scene.fog;
+      previousBackground = scene.background;
 
       fog = new THREE.Fog(config.dayNight.colors.daySky, config.fog.near, config.fog.far);
       scene.fog = fog;
@@ -96,27 +116,29 @@ export function createEnvironmentSystem() {
       );
       groundGeo.rotateX(-Math.PI / 2);
 
-      groundMat = new THREE.MeshStandardMaterial({
+      groundMat = new THREE.MeshLambertMaterial({
         color: config.ground.color,
-        roughness: 0.95,
-        metalness: 0.0,
       });
 
       groundMesh = new THREE.Mesh(groundGeo, groundMat);
       groundMesh.receiveShadow = false;
       groundMesh.castShadow = false;
-      scene.add(groundMesh);
+      assetRoot.add(groundMesh);
 
       hemiLight = new THREE.HemisphereLight('#ffffff', '#1e3a1e', 0.7);
-      scene.add(hemiLight);
+      assetRoot.add(hemiLight);
 
       sunLight = new THREE.DirectionalLight('#fff7e6', 1.8);
       sunLight.castShadow = false;
-      scene.add(sunLight);
+      assetRoot.add(sunLight);
+      scene.add(assetRoot);
+      if (recipe) recipe.apply(assetRoot, THREE, config, helpers);
+      game.systems.validateAssetRoot(assetRoot);
 
       unsubSetTime = events.on('daynight:set', (val) => {
         if (typeof val === 'number') {
           timeOfDay = ((val % 1) + 1) % 1;
+          atmoTimer = 0;
           applyAtmosphere();
         }
       });
@@ -131,7 +153,11 @@ export function createEnvironmentSystem() {
     update(dt) {
       if (autoCycle) {
         timeOfDay = (timeOfDay + dt * config.dayNight.cycleSpeed) % 1;
-        applyAtmosphere();
+        atmoTimer += dt;
+        if (atmoTimer >= 0.1) {
+          atmoTimer = 0;
+          applyAtmosphere();
+        }
       }
     },
 
@@ -139,13 +165,19 @@ export function createEnvironmentSystem() {
       if (unsubSetTime) unsubSetTime();
       if (unsubToggleAuto) unsubToggleAuto();
 
-      if (groundMesh) scene.remove(groundMesh);
+      if (assetRoot) scene.remove(assetRoot);
       if (groundGeo) groundGeo.dispose();
       if (groundMat) groundMat.dispose();
-      if (hemiLight) scene.remove(hemiLight);
-      if (sunLight) scene.remove(sunLight);
-      if (scene) scene.fog = null;
+      if (scene && scene.fog === fog) {
+        scene.fog = previousFog;
+        scene.background = previousBackground;
+      }
+      if (helpers.disposeResources) helpers.disposeResources();
 
+      atmoTimer = 0;
+      assetRoot = null;
+      previousFog = null;
+      previousBackground = null;
       scene = null;
       events = null;
     },

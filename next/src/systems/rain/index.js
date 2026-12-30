@@ -1,16 +1,29 @@
 import * as THREE from 'three';
-import config from './config.json' with { type: 'json' };
+import defaultConfig from './config.json' with { type: 'json' };
 
 /**
  * Sistem hujan ringan berbasis LineSegments dalam 1 draw call.
  * Seluruh tetesan hujan dihitung dalam kotak lokal yang selalu mengikuti posisi kamera.
  */
-export function createRainSystem() {
+export function createRainSystem(options = {}) {
+  const config = structuredClone(options.config ?? defaultConfig);
+  config.maxDrops = THREE.MathUtils.clamp(Math.floor(Number(config.maxDrops) || 1), 1, 1800);
+  config.defaultIntensity = THREE.MathUtils.clamp(Number(config.defaultIntensity) || 0, 0, 1);
+  config.area.radius = THREE.MathUtils.clamp(Number(config.area.radius) || 28, 1, 60);
+  config.area.height = THREE.MathUtils.clamp(Number(config.area.height) || 22, 1, 60);
+  config.drop.speed = THREE.MathUtils.clamp(Number(config.drop.speed) || 26, 0, 100);
+  config.drop.length = THREE.MathUtils.clamp(Number(config.drop.length) || 0.75, 0.05, 5);
+  config.drop.windX = THREE.MathUtils.clamp(Number(config.drop.windX) || 0, -30, 30);
+  config.drop.windZ = THREE.MathUtils.clamp(Number(config.drop.windZ) || 0, -30, 30);
+  config.drop.opacity = THREE.MathUtils.clamp(Number(config.drop.opacity) || 0, 0, 1);
+  const recipe = options.recipe;
+  const helpers = options.helpers ?? {};
   let scene = null;
   let camera = null;
   let events = null;
 
   let rainLines = null;
+  let rainRoot = null;
   let rainGeo = null;
   let rainMat = null;
 
@@ -60,7 +73,7 @@ export function createRainSystem() {
     rainLines = new THREE.LineSegments(rainGeo, rainMat);
     rainLines.frustumCulled = false;
     rainLines.visible = isEnabled;
-    scene.add(rainLines);
+    rainRoot.add(rainLines);
   }
 
   return {
@@ -70,8 +83,12 @@ export function createRainSystem() {
       scene = game.scene;
       camera = game.camera;
       events = game.events;
+      rainRoot = new THREE.Group();
 
       initDrops();
+      scene.add(rainRoot);
+      if (recipe) recipe.apply(rainRoot, THREE, config, helpers);
+      game.systems.validateAssetRoot(rainRoot);
 
       unsubToggle = events.on('rain:toggle', (flag) => {
         isEnabled = typeof flag === 'boolean' ? flag : !isEnabled;
@@ -144,9 +161,10 @@ export function createRainSystem() {
       if (unsubToggle) unsubToggle();
       if (unsubIntensity) unsubIntensity();
 
-      if (rainLines) scene.remove(rainLines);
+      if (rainRoot) scene.remove(rainRoot);
       if (rainGeo) rainGeo.dispose();
       if (rainMat) rainMat.dispose();
+      if (helpers.disposeResources) helpers.disposeResources();
 
       dropsData = null;
       scene = null;

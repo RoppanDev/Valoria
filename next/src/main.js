@@ -36,6 +36,15 @@ import rainRecipeSource from './systems/rain/recipe.js?raw';
 
 const container = document.getElementById('app');
 const events = new EventBus();
+const loadingOverlay = document.getElementById('loading-overlay');
+const loadingStatus = document.getElementById('loading-status');
+if (!loadingOverlay || !loadingStatus) {
+  throw new Error('Elemen loading overlay tidak ditemukan di index.html.');
+}
+
+const initialGrassReady = new Promise((resolve) => {
+  events.once('grass:initialReady', resolve);
+});
 
 const isMobile =
   /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
@@ -118,6 +127,24 @@ const game = {
 
 const systems = new SystemLoader(game);
 game.systems = systems;
+const startupSystemLabels = new Map([
+  ['fps', 'panel performa'],
+  ['sky', 'langit'],
+  ['environment', 'terrain dan lingkungan'],
+  ['world', 'dunia'],
+  ['grass', 'rumput'],
+  ['bushes', 'semak'],
+  ['rain', 'cuaca'],
+  ['player', 'pemain'],
+  ['creatures', 'makhluk'],
+  ['inventory', 'inventaris'],
+  ['shop', 'toko'],
+  ['ui', 'antarmuka'],
+  ['demoUi', 'panel demo'],
+]);
+const unsubscribeStartupProgress = events.on('system:initialized', ({ name }) => {
+  loadingStatus.textContent = `Memuat ${startupSystemLabels.get(name) ?? name}...`;
+});
 
 const visualDefinitions = [
   { id: 'bushes', label: 'Semak', createSystem: createBushesSystem, configText: bushesConfigSource, recipeCode: bushesRecipeSource },
@@ -246,7 +273,7 @@ function animate(now) {
   fpsSystem.end();
 }
 
-function setupExcalibur() {
+async function setupExcalibur() {
   const playerSystem = systems.get('player');
   if (!playerSystem) return;
 
@@ -269,7 +296,7 @@ function setupExcalibur() {
     isMobile,
   });
 
-  initExcaliburWeapon(excaliburBridge.ctx, excaliburBridge.model);
+  await initExcaliburWeapon(excaliburBridge.ctx, excaliburBridge.model);
   excaliburBridge.finalizeSetup('diamond_blue');
   playerSystem.setWeaponBridge(excaliburBridge);
   playerSystem.weaponBridge = excaliburBridge;
@@ -284,6 +311,33 @@ function setupExcalibur() {
   });
 }
 
+async function compileStartupShaders() {
+  const fxPool = scene.getObjectByName('__valoriaExcaliburFXPool');
+  const hiddenFxMeshes = [];
+  if (fxPool) {
+    fxPool.traverse((object) => {
+      if (object.isMesh && !object.visible) {
+        object.visible = true;
+        hiddenFxMeshes.push(object);
+      }
+    });
+  }
+
+  try {
+    if (typeof renderer.compileAsync === 'function') {
+      await renderer.compileAsync(scene, camera);
+    } else if (typeof renderer.compile === 'function') {
+      renderer.compile(scene, camera);
+    } else {
+      throw new Error('Renderer tidak mendukung kompilasi shader.');
+    }
+  } finally {
+    hiddenFxMeshes.forEach((mesh) => {
+      mesh.visible = false;
+    });
+  }
+}
+
 function dispose() {
   if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
   window.removeEventListener('resize', onResize);
@@ -291,6 +345,7 @@ function dispose() {
   delete window.toggleFrustumDebug;
   if (combatHitUnsub) combatHitUnsub();
   combatHitUnsub = null;
+  unsubscribeStartupProgress();
   if (excaliburBridge) excaliburBridge.dispose();
   excaliburBridge = null;
   excaliburOldChildren.forEach((child) => {
@@ -307,8 +362,25 @@ function dispose() {
 
 window.addEventListener('beforeunload', dispose);
 
-systems.initAll().then(() => {
-  setupExcalibur();
-  lastTime = performance.now();
-  animate(lastTime);
-});
+async function startGame() {
+  try {
+    loadingStatus.textContent = 'Memuat sistem permainan...';
+    await systems.initAll();
+    loadingStatus.textContent = 'Menyiapkan senjata...';
+    await setupExcalibur();
+
+    lastTime = performance.now();
+    animate(lastTime);
+
+    loadingStatus.textContent = 'Membangun rumput terdekat...';
+    await initialGrassReady;
+    loadingStatus.textContent = 'Menyiapkan shader...';
+    await compileStartupShaders();
+    loadingOverlay.hidden = true;
+  } catch (error) {
+    loadingStatus.textContent = `Startup gagal: ${error.message}`;
+    console.error('Valoria gagal dimulai.', error);
+  }
+}
+
+startGame();

@@ -46,11 +46,75 @@
       #ui-layer > * {
         pointer-events: auto;
       }
+
+      #loading-overlay {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: #0b0e14;
+        z-index: 10000;
+      }
+
+      #loading-overlay[hidden] {
+        display: none;
+      }
+
+      .loading-card {
+        width: min(320px, calc(100vw - 40px));
+        padding: 22px;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.92);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      .loading-title {
+        margin-bottom: 8px;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      #loading-status {
+        min-height: 18px;
+        color: #cbd5e1;
+        font-size: 12px;
+      }
+
+      .loading-track {
+        height: 4px;
+        margin-top: 16px;
+        overflow: hidden;
+        border-radius: 4px;
+        background: rgba(148, 163, 184, 0.2);
+      }
+
+      .loading-track::after {
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: inherit;
+        background: #38bdf8;
+        content: "";
+        animation: loading-progress 1.2s ease-in-out infinite alternate;
+      }
+
+      @keyframes loading-progress {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(250%); }
+      }
     </style>
   </head>
   <body>
     <div id="app"></div>
     <div id="ui-layer"></div>
+    <div id="loading-overlay" role="status" aria-live="polite">
+      <div class="loading-card">
+        <div class="loading-title">Valoria</div>
+        <div id="loading-status">Memuat sistem permainan...</div>
+        <div class="loading-track" aria-hidden="true"></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

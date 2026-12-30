@@ -12,6 +12,72 @@
     "gold": "#e0b648",
     "castleFlag": "#c4302b"
   },
+  "treeSettings": {
+    "textureSize": 320,
+    "alphaTest": 0.44,
+    "castShadow": false,
+    "receiveShadow": false,
+    "showGroundShadow": true,
+    "windSwayStrength": 0.018,
+    "windSwaySpeed": 1.35
+  },
+  "treeVariants": {
+    "frost": {
+      "label": "Pohon Salju",
+      "leafShape": "blossom",
+      "leafBlur": 0.7,
+      "trunkColor": "#726c60",
+      "trunkDarkColor": "#454138",
+      "shadowColor": "#58789a",
+      "baseColor": "#b8d2ea",
+      "lightColor": "#f7fbff",
+      "shadowRadius": 2.35
+    },
+    "sakura": {
+      "label": "Pohon Sakura",
+      "leafShape": "sakura",
+      "leafBlur": 0.6,
+      "trunkColor": "#615855",
+      "trunkDarkColor": "#3a3332",
+      "shadowColor": "#878b9c",
+      "baseColor": "#f4acc1",
+      "lightColor": "#ff6ea4",
+      "shadowRadius": 2.65
+    },
+    "emerald": {
+      "label": "Pohon Willow Toska",
+      "leafShape": "willow",
+      "leafBlur": 0.35,
+      "trunkColor": "#755d44",
+      "trunkDarkColor": "#423324",
+      "shadowColor": "#0c3d4b",
+      "baseColor": "#11a874",
+      "lightColor": "#5df0a0",
+      "shadowRadius": 1.75
+    },
+    "oak": {
+      "label": "Pohon Ek Rimbun",
+      "leafShape": "oak",
+      "leafBlur": 0.45,
+      "trunkColor": "#745b42",
+      "trunkDarkColor": "#443423",
+      "shadowColor": "#205028",
+      "baseColor": "#3fa836",
+      "lightColor": "#7ce34c",
+      "shadowRadius": 3.0
+    },
+    "autumn": {
+      "label": "Pohon Maple Bonsai",
+      "leafShape": "maple",
+      "leafBlur": 0.35,
+      "trunkColor": "#5d442d",
+      "trunkDarkColor": "#362719",
+      "shadowColor": "#7e5518",
+      "baseColor": "#ef921b",
+      "lightColor": "#f65514",
+      "shadowRadius": 2.4
+    }
+  },
   "village": {
     "castle": { "x": 0, "z": -38, "rotY": 0 },
     "well": { "x": 0, "z": 0 },
@@ -22,14 +88,14 @@
       { "x": 18, "z": 8, "rotY": -1.1, "w": 7.2, "d": 6.0, "h": 4.6, "roof": "#c25e28" }
     ],
     "trees": [
-      { "x": -22, "z": -18, "scale": 1.15 },
-      { "x": 22, "z": -18, "scale": 1.1 },
-      { "x": -28, "z": 2, "scale": 1.25 },
-      { "x": 28, "z": 2, "scale": 1.05 },
-      { "x": -16, "z": 22, "scale": 1.18 },
-      { "x": 16, "z": 22, "scale": 1.12 },
-      { "x": -30, "z": 18, "scale": 1.3 },
-      { "x": 30, "z": 18, "scale": 1.22 }
+      { "x": -22, "z": -18, "scale": 1.15, "variant": "oak", "rotY": 0.4 },
+      { "x": 22, "z": -18, "scale": 1.1, "variant": "sakura", "rotY": -0.6 },
+      { "x": -28, "z": 2, "scale": 1.25, "variant": "oak", "rotY": 1.8 },
+      { "x": 28, "z": 2, "scale": 1.05, "variant": "emerald", "rotY": 0.9 },
+      { "x": -16, "z": 22, "scale": 1.18, "variant": "autumn", "rotY": 0.25 },
+      { "x": 16, "z": 22, "scale": 1.12, "variant": "frost", "rotY": -0.8 },
+      { "x": -30, "z": 18, "scale": 1.3, "variant": "sakura", "rotY": 2.3 },
+      { "x": 30, "z": 18, "scale": 1.22, "variant": "autumn", "rotY": -1.4 }
     ]
   }
 }

@@ -1,0 +1,61 @@
+{
+  "count": 96,
+  "areaRadius": 54,
+  "avoidCenterRadius": 15,
+  "defaultDensity": 0.75,
+  "textureSize": 256,
+  "alphaTest": 0.42,
+  "leafBlur": 2.2,
+  "showGroundShadow": true,
+  "castShadow": false,
+  "receiveShadow": false,
+  "height": {
+    "min": 1.1,
+    "max": 1.8
+  },
+  "width": {
+    "min": 1.3,
+    "max": 2.1
+  },
+  "variants": [
+    {
+      "id": "round",
+      "label": "Semak Bulat",
+      "shape": "round",
+      "shadowColor": "#173b25",
+      "baseColor": "#28683a",
+      "lightColor": "#83bd55",
+      "widthScale": 1.0,
+      "heightScale": 1.0,
+      "cardCount": 22,
+      "leafCount": 44
+    },
+    {
+      "id": "wide",
+      "label": "Semak Lebar",
+      "shape": "wide",
+      "shadowColor": "#283d20",
+      "baseColor": "#537a32",
+      "lightColor": "#b2c85b",
+      "widthScale": 1.35,
+      "heightScale": 0.76,
+      "cardCount": 26,
+      "leafCount": 48
+    },
+    {
+      "id": "berry",
+      "label": "Semak Beri",
+      "shape": "berry",
+      "shadowColor": "#34213d",
+      "baseColor": "#614078",
+      "lightColor": "#ba75a5",
+      "widthScale": 0.96,
+      "heightScale": 1.04,
+      "cardCount": 22,
+      "leafCount": 46,
+      "berryColor": "#e98ba3",
+      "berryHighlightColor": "#ffe0a6",
+      "berryCount": 16
+    }
+  ]
+}
