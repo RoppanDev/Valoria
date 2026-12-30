@@ -526,6 +526,9 @@
     const vegU = { uTime: { value: 0 }, uPlayer: { value: new THREE.Vector3(1e6, 0, 1e6) }, uTouch: { value: new THREE.Vector2(0.6, 1.7) } };
     const VEG_TPL = {
       'Rumput V2': ['#7bc950', 'return {\n  parts: [[rumputV2(7, 0.75, 0.14, 0.38), warna]],\n  wind: 0.2, speed: 1.6, bend: 1.3, solid: 0, gap: 0.45, lod: 1\n};'],
+      'Pohon V2': ['#6fb344', 'return {\n  parts: [\n    [batang(2.4, 0.3, 0.17), \"#7a5436\"],\n    [daunV2(30, 1.45, 1.25, 3.1, 0.8), warna, teksturDaun()]\n  ],\n  wind: 0.025, speed: 1.2, bend: 0, solid: 0.3, gap: 2.4\n};'],
+      'Pinus V2': ['#4c8a45', 'return {\n  parts: [\n    [batang(3.7, 0.26, 0.07), \"#6b4a2f\"],\n    [pinusV2(6, 5, 1.45, 1.1, 4.3), warna, teksturDaun()]\n  ],\n  wind: 0.018, speed: 1.1, bend: 0, solid: 0.28, gap: 2.2\n};'],
+      'Semak V2': ['#5fa03c', 'return {\n  parts: [[daunV2(22, 0.55, 0.62, 0.48, 0.65), warna, teksturDaun()]],\n  wind: 0.06, speed: 1.6, bend: 0.4, solid: 0, gap: 0.9\n};'],
       'Rumput': ['#6fa84a', 'return {\n  parts: [[blades(5, 0.6, 0.22), warna]],\n  wind: 0.12, speed: 2, bend: 1.3, solid: 0, gap: 0.45\n};'],
       'Bunga': ['#e8b43c', 'return {\n  parts: [\n    [blades(3, 0.45, 0.12), "#5d9440"],\n    [new THREE.OctahedronGeometry(0.12).translate(0, 0.55, 0), warna]\n  ],\n  wind: 0.15, speed: 2.4, bend: 1.2, solid: 0, gap: 0.6\n};'],
       'Semak': ['#4f8a3a', 'return {\n  parts: [[new THREE.IcosahedronGeometry(0.55).scale(1, 0.75, 1).translate(0, 0.38, 0), warna]],\n  wind: 0.05, speed: 1.6, bend: 0.3, solid: 0, gap: 1\n};'],
@@ -543,7 +546,7 @@
     }
     const vegNew = (id, tpl, per) => ({ id, name: tpl, per: vegSet().unit === 'm2' ? per / 100 : per, min: 0.8, max: 1.2, view: VEG_VIEW[tpl], color: VEG_TPL[tpl][0], code: VEG_TPL[tpl][1] });
     function vegModels() {
-      if (!Array.isArray(state.world.vegModels)) state.world.vegModels = [vegNew('grass', 'Rumput V2', 60), vegNew('rock', 'Batu', 3), vegNew('tree', 'Pinus', 2)];
+      if (!Array.isArray(state.world.vegModels)) state.world.vegModels = [vegNew('grass', 'Rumput V2', 60), vegNew('rock', 'Batu', 3), vegNew('v2-semak', 'Semak V2', 6), vegNew('tree', 'Pohon V2', 1.2), vegNew('v2-pinus', 'Pinus V2', 0.8)];
       state.world.vegModels.forEach((m) => { if (m.per === undefined) Object.assign(m, { per: { grass: 60, rock: 3, tree: 2 }[m.id] || 5, min: 0.8, max: 1.2 }); });
       state.world.vegModels.forEach((m) => { if (!m.view) m.view = VEG_VIEW[m.name] || { grass: 40, rock: 80, tree: 200 }[m.id] || 80; });
       /* Data lama memakai satuan per 100 m². */
@@ -573,6 +576,83 @@
       [['position', v, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]].forEach(([nama, data, ukuran]) => g.setAttribute(nama, new THREE.Float32BufferAttribute(data, ukuran)));
       return g;
     }
+    /* Pohon dan semak V2: batang 3D, daun berupa lembaran 2D bertekstur (alphaTest). */
+    function vegBatang(h, bawah, atas) {
+      return new THREE.CylinderGeometry(atas, bawah, h, 6, 1, true).translate(0, h / 2, 0);
+    }
+    /* Kumpulan lembaran dua sisi. kartu = [pusat, sumbuKanan, sumbuAtas, normal, terang] */
+    function vegKartu(kartu) {
+      const pos = [], nor = [], uv = [], col = [], idx = [];
+      kartu.forEach(([p, r, u, n, t]) => {
+        [1, -1].forEach((sisi) => {
+          const awal = pos.length / 3;
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => {
+            pos.push(p.x + r.x * a + u.x * b, p.y + r.y * a + u.y * b, p.z + r.z * a + u.z * b);
+            nor.push(n.x, n.y, n.z); col.push(t, t, t); uv.push((a + 1) / 2, (b + 1) / 2);
+          });
+          (sisi > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).forEach((k) => idx.push(awal + k));
+        });
+      });
+      const g = new THREE.BufferGeometry();
+      [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]].forEach(([nama, data, ukuran]) => g.setAttribute(nama, new THREE.Float32BufferAttribute(data, ukuran)));
+      g.setIndex(idx);
+      return g;
+    }
+    /* Tajuk bulat: jumlah lembar, radius, ukuran lembar, tinggi pusat, gepeng. */
+    function vegDaunV2(n, radius, size, cy, gepeng) {
+      n = Math.max(1, Math.min(n, 36));
+      const kartu = [], atas = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < n; i++) {
+        const t = 1 - 2 * (i + 0.5) / n, s = Math.sqrt(1 - t * t), a = i * 2.39996;
+        const arah = new THREE.Vector3(Math.cos(a) * s, t, Math.sin(a) * s), jarak = radius * (0.7 + ((i * 5) % 4) * 0.1);
+        const p = new THREE.Vector3(arah.x * jarak, cy + arah.y * jarak * gepeng, arah.z * jarak);
+        const r = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)).applyAxisAngle(arah, ((i * 7) % 5 - 2) * 0.3);
+        const u = new THREE.Vector3().crossVectors(arah, r).normalize();
+        const skala = size / 2 * (0.85 + (i % 3) * 0.12);
+        kartu.push([p, r.multiplyScalar(skala), u.multiplyScalar(skala), arah.clone().addScaledVector(atas, 0.9).normalize(), 0.62 + 0.38 * (t + 1) / 2]);
+      }
+      return vegKartu(kartu);
+    }
+    /* Pinus: susunan tingkat daun yang menjuntai, makin ke atas makin kecil. */
+    function vegPinusV2(tingkat, perTingkat, radius, bawah, puncak) {
+      tingkat = Math.max(2, Math.min(tingkat, 6)); perTingkat = Math.max(3, Math.min(perTingkat, 8));
+      const kartu = [];
+      for (let j = 0; j < tingkat; j++) {
+        const f = j / tingkat, rad = radius * (1 - f * 0.72), y = bawah + (puncak - bawah) * f;
+        for (let i = 0; i < perTingkat; i++) {
+          const a = i / perTingkat * Math.PI * 2 + j * 0.55, x = Math.cos(a), z = Math.sin(a);
+          const u = new THREE.Vector3(-x * rad * 0.5, rad * 0.42, -z * rad * 0.5);
+          const r = new THREE.Vector3(-z, 0, x).multiplyScalar(rad * 0.55);
+          kartu.push([new THREE.Vector3(x * rad * 0.55, y, z * rad * 0.55), r, u, new THREE.Vector3(x * 0.6, 0.8, z * 0.6), 0.6 + 0.4 * f]);
+        }
+      }
+      return vegKartu(kartu);
+    }
+    /* Tekstur serumpun daun, digambar dari kode. Putih-abu supaya diwarnai oleh warna model. */
+    function vegTeksturDaun() {
+      return vegCanvasTex(128, (ctx, s) => {
+        for (let i = 0; i < 70; i++) {
+          const a = i * 2.39996, r = Math.sqrt(i / 70) * s * 0.4, g = 185 + ((i * 29) % 71);
+          ctx.save();
+          ctx.translate(s / 2 + Math.cos(a) * r, s / 2 + Math.sin(a) * r);
+          ctx.rotate(a + ((i % 5) - 2) * 0.35);
+          ctx.fillStyle = 'rgb(' + g + ',' + g + ',' + g + ')';
+          ctx.beginPath(); ctx.ellipse(0, 0, s * 0.095, s * 0.047, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      });
+    }
+    /* Satu klik: tambahkan model V2 yang belum ada. Model lama tidak dihapus. */
+    function vegPasangSet() {
+      const models = vegModels(), ukuran = { m2: 1, chunk: 1024, kuas: Math.PI * state.brush.radius * state.brush.radius }[vegSet().unit];
+      [['v2-rumput', 'Rumput V2', 60], ['v2-semak', 'Semak V2', 6], ['v2-pohon', 'Pohon V2', 1.2], ['v2-pinus', 'Pinus V2', 0.8]].forEach(([id, nama, per100]) => {
+        const per = +(per100 / 100 * ukuran).toFixed(vegSet().unit === 'm2' ? 3 : 1);
+        const ada = models.find((m) => m.name === nama);
+        if (!ada) models.push(Object.assign(vegNew(id, nama, 1), { per }));
+        else if (!ada.per) ada.per = per;
+      });
+      VEG.ref = null; vegUI(); vegCodeUI();
+    }
     /* Material bagian vegetasi: aktifkan warna per titik bila geometrinya membawa gradasi. */
     function vegPartMaterial(g, color, d, map) {
       const m = vegMaterial(color, d, map);
@@ -592,7 +672,7 @@
       return img.complete && img.width ? vegCanvasTex(128, (x, n) => x.drawImage(img, 0, 0, n, n)) : null;
     }
     function vegCompile(model) {
-      const d = new Function('THREE', 'blades', 'warna', 'tekstur', 'gambar', 'rumputV2', '"use strict";\n' + model.code)(THREE, vegBlades, model.color, vegCanvasTex, vegImageTex(model.tex), vegRumputV2);
+      const d = new Function('THREE', 'blades', 'warna', 'tekstur', 'gambar', 'rumputV2', 'batang', 'daunV2', 'pinusV2', 'teksturDaun', '"use strict";\n' + model.code)(THREE, vegBlades, model.color, vegCanvasTex, vegImageTex(model.tex), vegRumputV2, vegBatang, vegDaunV2, vegPinusV2, vegTeksturDaun);
       if (!d || !Array.isArray(d.parts) || !d.parts.length || d.parts.length > 4) throw new Error('parts harus berisi 1 sampai 4 bagian');
       let verts = 0;
       d.parts.forEach(([g]) => { if (!g || !g.isBufferGeometry) throw new Error('setiap part harus [geometry, warna]'); verts += g.attributes.position.count; });
@@ -644,7 +724,7 @@
     }
     const vegUnder = (boxes, x, z, pad) => boxes.some((b) => x > b[0] - pad && x < b[1] + pad && z > b[2] - pad && z < b[3] + pad);
     const VEG_CHUNK = 32, VEG_MAX_TOTAL = 40000, VEG_QUALITY = { Rendah: 0.6, Sedang: 1, Tinggi: 1.5 };
-    const VEG_VIEW = { 'Rumput V2': 52, 'Rumput': 40, 'Bunga': 40, 'Semak': 80, 'Batu': 80, 'Pinus': 200, 'Pohon Bulat': 200 };
+    const VEG_VIEW = { 'Pohon V2': 160, 'Pinus V2': 160, 'Semak V2': 70, 'Rumput V2': 52, 'Rumput': 40, 'Bunga': 40, 'Semak': 80, 'Batu': 80, 'Pinus': 200, 'Pohon Bulat': 200 };
     const vegSet = () => state.world.vegSettings || (state.world.vegSettings = { limit: 1500, quality: 'Sedang' });
     const vegKey = (x, z) => Math.floor(x / VEG_CHUNK) + ',' + Math.floor(z / VEG_CHUNK);
     function vegDropChunk(key) {
@@ -842,6 +922,7 @@
         const c = vegBtn(b.label, () => { VEG.biomes.has(b.numericId) ? VEG.biomes.delete(b.numericId) : VEG.biomes.add(b.numericId); if (!VEG.biomes.size && !VEG.erase) VEG.on = false; vegUI(); }, VEG.biomes.has(b.numericId));
         c.style.borderLeft = '6px solid ' + b.color; return c;
       }));
+      vegRow(box, vegBtn('🌳 Pasang Set Lengkap V2', vegPasangSet));
       vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '2. Atur tiap model (klik gambar untuk edit kode):' }));
       vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: 'Satuan jumlah:' }), ...Object.keys(VEG_UNIT).map((u) => vegBtn(VEG_UNIT[u][0], () => vegUnit(u), vegSet().unit === u)));
       vegModels().forEach((m) => {
@@ -849,6 +930,7 @@
         const img = vegEl('img', 'w-10 h-10 cursor-pointer', { alt: m.name, src: vegThumb(m), onclick: () => { VEG.sel = m.id; vegCodeUI(); switchInspectorTab('code'); } });
         vegRow(card, img, vegEl('b', 'flex-1 truncate', { textContent: m.name }));
         vegSlider(card, 'Jumlah ' + VEG_UNIT[vegSet().unit][0], m, 'per', 0, VEG_UNIT[vegSet().unit][1], VEG_UNIT[vegSet().unit][2]);
+        vegSlider(card, 'Jarak pandang, meter (10 sampai 400)', m, 'view', 10, 400, 1);
         const num = (k) => vegEl('input', 'w-14 bg-studio-panel2 border border-studio-border rounded px-1 text-white', { type: 'number', min: 0.1, max: 10, step: 0.1, value: m[k],
           onchange: (e) => { m[k] = Math.max(0.1, Math.min(10, +e.target.value || 1)); if (m.min > m.max) m[k === 'min' ? 'max' : 'min'] = m[k]; vegUI(); } });
         vegRow(card, vegEl('span', '', { textContent: 'Ukuran dari' }), num('min'), vegEl('span', '', { textContent: 'sampai' }), num('max'), vegEl('span', '', { textContent: '×' }));
@@ -856,10 +938,11 @@
       vegRow(box, vegEl('b', 'w-full text-emerald-300', { textContent: 'Chunk 32×32 m' }));
       vegRow(box, vegEl('span', '', { textContent: 'Kualitas' }), ...Object.keys(VEG_QUALITY).map((q) => vegBtn(q, () => { vegSet().quality = q; vegUI(); }, vegSet().quality === q)));
       vegRow(box, vegEl('span', 'flex-1', { textContent: 'Batas tanaman per chunk' }), vegNum(vegSet().limit, 100, 5000, 1, (v) => { vegSet().limit = v; vegGridUpdate(); vegCount(); }));
-      vegRow(box, vegBtn('Garis Chunk', () => { VEG.showGrid = !VEG.showGrid; vegGridUpdate(); vegUI(); }, VEG.showGrid));
+      vegRow(box, vegBtn('Garis Chunk', () => { VEG.showGrid = !VEG.showGrid; vegGridUpdate(); vegUI(); }, VEG.showGrid), vegBtn('Tes Jarak di Editor', () => { VEG.testView = !VEG.testView; vegUI(); }, VEG.testView));
       const s = vegSet(); s.touchR = s.touchR || 0.6; s.touchH = s.touchH || 1.7; state.world.objView = state.world.objView || 90;
       vegSlider(box, 'Radius senggolan kaki (m)', s, 'touchR', 0.2, 1.5, 0.05);
       vegSlider(box, 'Tinggi senggolan dari kaki (m)', s, 'touchH', 0.5, 2.5, 0.1);
+      vegSlider(box, 'Jarak render objek 3D (m)', state.world, 'objView', 20, 300, 5);
       vegRow(box, vegEl('span', 'w-full', { id: 'veg-count' })); vegCount();
       vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '3. Eksekusi:' }));
       vegRow(box, vegBtn(VEG.on && !VEG.erase ? '● Menanam' : 'Tanam', () => vegStart(false), VEG.on && !VEG.erase), vegBtn('Hapus', () => vegStart(true), VEG.on && VEG.erase),
