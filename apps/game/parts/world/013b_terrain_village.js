@@ -282,24 +282,24 @@
           const { halfSize, chunkSize, chunksPerSide } = CONFIG.world;
           const pcx = clamp(Math.floor((playerPos.x + halfSize) / chunkSize), 0, chunksPerSide - 1);
           const pcz = clamp(Math.floor((playerPos.z + halfSize) / chunkSize), 0, chunksPerSide - 1);
-          const activeR = CONFIG.render.activeChunkRadius;
-          const farSq = CONFIG.render.farPlane * CONFIG.render.farPlane;
-
-          let rendered = 0, culled = 0, activeChunks = 0;
-          for (let i = 0; i < this.chunks.length; i++) {
-            const ch = this.chunks[i];
-            const outOfRadius = Math.abs(ch.cx - pcx) > activeR || Math.abs(ch.cz - pcz) > activeR;
+          /* Chunk aktif: yang terlihat kamera, diurutkan dari yang terdekat, sampai batas pengaturan. */
+          const batasChunk = window.VALORIA_BATAS ? window.VALORIA_BATAS.set.chunk : (2 * CONFIG.render.activeChunkRadius + 1) ** 2;
+          const urut = this.chunks.map((ch, i) => {
             const c = this._closestPoint;
             ch.box.clampPoint(playerPos, c);
-            const distSq = (c.x - playerPos.x) ** 2 + (c.z - playerPos.z) ** 2;
-            const inFrustum = this._frustum.intersectsBox(ch.box);
+            ch.group.visible = false;
+            this.stats.chunkStates[i] = 0;
+            const d = (c.x - playerPos.x) ** 2 + (c.z - playerPos.z) ** 2;
+            /* Jarak ke pusat chunk dipakai untuk memecah seri */
+            return { ch, i, d: d + ((ch.centerX - playerPos.x) ** 2 + (ch.centerZ - playerPos.z) ** 2) * 1e-4, lihat: this._frustum.intersectsBox(ch.box) };
+          }).sort((a, b) => a.d - b.d);
 
-            if (!outOfRadius && distSq <= farSq && inFrustum) {
+          let rendered = 0, culled = 0, activeChunks = 0;
+          for (const { ch, i, lihat } of urut) {
+            if (lihat && activeChunks < batasChunk) {
               ch.group.visible = true; rendered += ch.propWeight; activeChunks++; this.stats.chunkStates[i] = 2;
-            } else if (!outOfRadius && distSq <= farSq) {
-              ch.group.visible = false; culled += ch.propWeight; this.stats.chunkStates[i] = 1;
             } else {
-              ch.group.visible = false; culled += ch.propWeight; this.stats.chunkStates[i] = 0;
+              culled += ch.propWeight; if (lihat) this.stats.chunkStates[i] = 1;
             }
           }
 
@@ -333,7 +333,10 @@
             s.mesh.material.opacity = (1 - t) * 0.34;
           });
 
+          const batasRender = window.VALORIA_BATAS;
+          if (batasRender) batasRender.perbarui(this, playerPos);
           this.renderer.render(this.scene, this.camera);
+          if (batasRender) { rendered = batasRender.info.dirender; culled = batasRender.info.culled; }
           this.stats.rendered = rendered; this.stats.culled = culled; this.stats.activeChunks = activeChunks;
           this.stats.drawCalls = this.renderer.info.render.calls; this.stats.triangles = this.renderer.info.render.triangles;
         }

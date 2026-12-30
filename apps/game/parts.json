@@ -66,6 +66,7 @@
     "systems/022_sistem_pertanian.js",
     "world/023_pembuat_aset_dipakai_studio_game.js",
     "world/023_pembuat_aset_dipakai_studio_game.html",
+    "map/023a_batas_render.html",
     "map/024a1_map_loader.html",
     "map/024a1_map_loader.js",
     "map/024a2_map_entities_physics.js",

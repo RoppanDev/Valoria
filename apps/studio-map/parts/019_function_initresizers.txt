@@ -849,7 +849,6 @@
         const img = vegEl('img', 'w-10 h-10 cursor-pointer', { alt: m.name, src: vegThumb(m), onclick: () => { VEG.sel = m.id; vegCodeUI(); switchInspectorTab('code'); } });
         vegRow(card, img, vegEl('b', 'flex-1 truncate', { textContent: m.name }));
         vegSlider(card, 'Jumlah ' + VEG_UNIT[vegSet().unit][0], m, 'per', 0, VEG_UNIT[vegSet().unit][1], VEG_UNIT[vegSet().unit][2]);
-        vegSlider(card, 'Jarak pandang, meter (10 sampai 400)', m, 'view', 10, 400, 1);
         const num = (k) => vegEl('input', 'w-14 bg-studio-panel2 border border-studio-border rounded px-1 text-white', { type: 'number', min: 0.1, max: 10, step: 0.1, value: m[k],
           onchange: (e) => { m[k] = Math.max(0.1, Math.min(10, +e.target.value || 1)); if (m.min > m.max) m[k === 'min' ? 'max' : 'min'] = m[k]; vegUI(); } });
         vegRow(card, vegEl('span', '', { textContent: 'Ukuran dari' }), num('min'), vegEl('span', '', { textContent: 'sampai' }), num('max'), vegEl('span', '', { textContent: '×' }));
@@ -857,11 +856,10 @@
       vegRow(box, vegEl('b', 'w-full text-emerald-300', { textContent: 'Chunk 32×32 m' }));
       vegRow(box, vegEl('span', '', { textContent: 'Kualitas' }), ...Object.keys(VEG_QUALITY).map((q) => vegBtn(q, () => { vegSet().quality = q; vegUI(); }, vegSet().quality === q)));
       vegRow(box, vegEl('span', 'flex-1', { textContent: 'Batas tanaman per chunk' }), vegNum(vegSet().limit, 100, 5000, 1, (v) => { vegSet().limit = v; vegGridUpdate(); vegCount(); }));
-      vegRow(box, vegBtn('Garis Chunk', () => { VEG.showGrid = !VEG.showGrid; vegGridUpdate(); vegUI(); }, VEG.showGrid), vegBtn('Tes Jarak di Editor', () => { VEG.testView = !VEG.testView; vegUI(); }, VEG.testView));
+      vegRow(box, vegBtn('Garis Chunk', () => { VEG.showGrid = !VEG.showGrid; vegGridUpdate(); vegUI(); }, VEG.showGrid));
       const s = vegSet(); s.touchR = s.touchR || 0.6; s.touchH = s.touchH || 1.7; state.world.objView = state.world.objView || 90;
       vegSlider(box, 'Radius senggolan kaki (m)', s, 'touchR', 0.2, 1.5, 0.05);
       vegSlider(box, 'Tinggi senggolan dari kaki (m)', s, 'touchH', 0.5, 2.5, 0.1);
-      vegSlider(box, 'Jarak render objek 3D (m)', state.world, 'objView', 20, 300, 5);
       vegRow(box, vegEl('span', 'w-full', { id: 'veg-count' })); vegCount();
       vegRow(box, vegEl('span', 'w-full text-studio-muted', { textContent: '3. Eksekusi:' }));
       vegRow(box, vegBtn(VEG.on && !VEG.erase ? '● Menanam' : 'Tanam', () => vegStart(false), VEG.on && !VEG.erase), vegBtn('Hapus', () => vegStart(true), VEG.on && VEG.erase),

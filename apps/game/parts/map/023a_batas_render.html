@@ -1,0 +1,183 @@
+<script>
+/* Batas render: chunk, objek, dan draw call. Yang terdekat dan terlihat didahulukan. */
+(function () {
+  'use strict';
+  const HP = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  const KEY = 'valoria_batas_v1';
+  /* [kunci, label, min, maks (= tanpa batas), langkah, default HP, default PC] */
+  const SLIDER = [
+    ['chunk', 'Maks chunk aktif', 1, 64, 1, 25, 49],
+    ['objek', 'Maks objek dirender', 100, 40100, 100, 3000, 8000],
+    ['draw', 'Maks draw call', 50, 2050, 50, 350, 900]
+  ];
+  const bawaan = () => SLIDER.reduce((o, s) => { o[s[0]] = s[HP ? 5 : 6]; return o; }, {});
+  const set = bawaan();
+  try { Object.assign(set, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  const batas = (k) => { const s = SLIDER.find((x) => x[0] === k); return set[k] >= s[3] && k !== 'chunk' ? Infinity : set[k]; };
+
+  const cache = new WeakMap(), kunciAsli = new WeakMap(), frustum = new THREE.Frustum(), matriks = new THREE.Matrix4(), m4 = new THREE.Matrix4(), v = new THREE.Vector3();
+  let disembunyikan = [], terakhir = 0, drawDipakai = 0;
+  const info = { dirender: 0, culled: 0, draw: 0 };
+
+  const jarakKotak = (b, p) => Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z));
+
+  function daftarChunk(W, b) {
+    const hasil = new Set();
+    for (let x = b.min.x; ; x += 32) {
+      for (let z = b.min.z; ; z += 32) {
+        hasil.add(W._getChunkAt(Math.min(x, b.max.x), Math.min(z, b.max.z)).index);
+        if (z >= b.max.z) break;
+      }
+      if (x >= b.max.x) break;
+    }
+    return [...hasil];
+  }
+
+  /* Satu objek biasa = 1 unit. */
+  function unitObjek(W, o) {
+    let u = cache.get(o);
+    if (u) return u;
+    const kotak = new THREE.Box3().setFromObject(o);
+    let draw = 0;
+    o.traverseVisible((m) => { if (m.isMesh || m.isLine || m.isPoints) draw += Array.isArray(m.material) ? m.material.length : 1; });
+    if (kotak.isEmpty() || !draw) return null;
+    u = { mesh: [o], jumlah: 1, draw, kotak, chunk: daftarChunk(W, kotak) };
+    cache.set(o, u);
+    return u;
+  }
+
+  /* InstancedMesh (rumput, pohon, batu): bagian dengan posisi sama digabung jadi satu unit. */
+  function unitInstans(W, meshes) {
+    let u = cache.get(meshes[0]);
+    if (u) return u;
+    const a = meshes[0], n = a.count, posisi = [], kotak = new THREE.Box3();
+    a.updateWorldMatrix(true, false);
+    for (let i = 0; i < n; i++) {
+      a.getMatrixAt(i, m4);
+      const p = new THREE.Vector3().setFromMatrixPosition(m4).applyMatrix4(a.matrixWorld);
+      posisi.push(p); kotak.expandByPoint(p);
+    }
+    if (!n) return null;
+    kotak.expandByScalar(4); kotak.max.y += 6;
+    const asli = meshes.map((m) => ({ mat: m.instanceMatrix.array.slice(), warna: m.instanceColor ? m.instanceColor.array.slice() : null }));
+    u = { mesh: meshes, jumlah: n, draw: meshes.length, kotak, chunk: daftarChunk(W, kotak), posisi, asli, penuh: n, urutDari: null, terurut: false };
+    cache.set(meshes[0], u);
+    return u;
+  }
+
+  /* Urutkan instans dari yang terdekat (atau kembalikan urutan asli). */
+  function urutkan(u, p) {
+    if (p ? (u.urutDari && u.urutDari.distanceToSquared(p) < 16) : !u.terurut) return;
+    const urutan = u.posisi.map((_, i) => i);
+    if (p) urutan.sort((a, b) => u.posisi[a].distanceToSquared(p) - u.posisi[b].distanceToSquared(p));
+    u.mesh.forEach((m, k) => {
+      const salin = (dari, ke, lebar) => urutan.forEach((lama, baru) => {
+        for (let c = 0; c < lebar; c++) ke[baru * lebar + c] = dari[lama * lebar + c];
+      });
+      salin(u.asli[k].mat, m.instanceMatrix.array, 16); m.instanceMatrix.needsUpdate = true;
+      if (u.asli[k].warna) { salin(u.asli[k].warna, m.instanceColor.array, 3); m.instanceColor.needsUpdate = true; }
+    });
+    u.terurut = !!p; u.urutDari = p ? p.clone() : null;
+  }
+
+  function kumpulkan(W, induk, keluar) {
+    const grup = new Map();
+    induk.forEach((o) => o.traverseVisible((m) => {
+      if (!m.isInstancedMesh) return;
+      /* Kunci dicatat sekali, sebelum urutan instans pernah diubah. */
+      let kunci = kunciAsli.get(m);
+      if (!kunci) {
+        const e = m.instanceMatrix.array;
+        kunci = m.parent.uuid + ':' + e[12] + ',' + e[14] + ',' + m.count;
+        kunciAsli.set(m, kunci);
+      }
+      if (!grup.has(kunci)) grup.set(kunci, []);
+      grup.get(kunci).push(m);
+    }));
+    grup.forEach((list) => { const u = unitInstans(W, list); if (u) keluar.push(u); });
+  }
+
+  function perbarui(W, pemain) {
+    const sekarang = performance.now();
+    if (sekarang - terakhir < 150) return;
+    terakhir = sekarang;
+
+    disembunyikan.forEach((o) => { o.visible = true; });
+    disembunyikan = [];
+
+    const unit = [];
+    const induk = [];
+    W.chunks.forEach((c) => c.group.children.slice(1).forEach((o) => {
+      if (o.isInstancedMesh) return;
+      const u = o.visible && unitObjek(W, o); if (u) unit.push(u);
+    }));
+    W.chunks.forEach((c) => induk.push(...c.group.children.slice(1)));
+    /* traverseVisible harus melihat isi chunk walau grup chunk sedang disembunyikan */
+    kumpulkan(W, induk, unit);
+    const hias = window.VALORIA_HIASAN || [];
+    if (hias[0]) hias[0].children.forEach((o) => {
+      if (o.isInstancedMesh || !o.visible) return;
+      const u = unitObjek(W, o); if (u) unit.push(u);
+    });
+    kumpulkan(W, hias, unit);
+
+    frustum.setFromProjectionMatrix(matriks.multiplyMatrices(W.camera.projectionMatrix, W.camera.matrixWorldInverse));
+    unit.forEach((u) => { u.jarak = jarakKotak(u.kotak, pemain); });
+    unit.sort((a, b) => a.jarak - b.jarak);
+
+    /* Draw call dasar = terrain, pemain, monster, NPC, dan lain-lain yang selalu digambar. */
+    const dasar = Math.max(0, W.renderer.info.render.calls - drawDipakai);
+    let sisaObjek = batas('objek'), sisaDraw = batas('draw') - dasar;
+    drawDipakai = 0; info.dirender = 0; info.culled = 0;
+
+    unit.forEach((u) => {
+      const tampil = u.chunk.some((i) => W.stats.chunkStates[i] === 2) && frustum.intersectsBox(u.kotak);
+      let n = 0;
+      if (tampil && sisaDraw >= u.draw && sisaObjek >= 1) n = Math.min(u.jumlah, sisaObjek);
+      if (u.posisi) {
+        /* Rumput jauh ditipiskan otomatis supaya tetap ringan. */
+        if (n && u.mesh[0].userData.lod) n = Math.min(n, Math.ceil(u.penuh * (1 - Math.max(0, Math.min(1, (u.jarak - 22) / 70)) * 0.72)));
+        if (n > 0 && n < u.penuh) urutkan(u, pemain); else if (n) urutkan(u, null);
+        u.mesh.forEach((m) => { m.count = n || u.penuh; });
+      }
+      if (!n) u.mesh.forEach((m) => { if (m.visible) { m.visible = false; disembunyikan.push(m); } });
+      else { sisaObjek -= n; sisaDraw -= u.draw; drawDipakai += u.draw; }
+      info.dirender += n;
+      info.culled += u.jumlah - n;
+    });
+    info.draw = dasar + drawDipakai;
+  }
+
+  function pasangUI() {
+    const panel = document.querySelector('.settings-panel[data-panel="graphics"]');
+    if (!panel) return;
+    const simpan = () => { try { localStorage.setItem(KEY, JSON.stringify(set)); } catch (e) {} };
+    const sinkron = [];
+    SLIDER.forEach(([k, label, min, max, step]) => {
+      const baris = document.createElement('label');
+      baris.className = 'setting-row setting-range-row';
+      baris.innerHTML = '<span class="setting-label-group"><span>' + label + '</span></span><span class="rpg-range-wrap"><input type="range" min="' + min + '" max="' + max + '" step="' + step + '"><output class="rpg-range-val"></output></span>';
+      const input = baris.querySelector('input'), out = baris.querySelector('output');
+      const tulis = () => {
+        input.value = set[k];
+        out.textContent = k !== 'chunk' && set[k] >= max ? 'Tanpa batas' : set[k];
+        input.style.setProperty('--range-pct', ((set[k] - min) / (max - min) * 100) + '%');
+      };
+      input.oninput = () => { set[k] = +input.value; tulis(); simpan(); terakhir = 0; };
+      sinkron.push(tulis); tulis(); panel.appendChild(baris);
+    });
+    const ket = document.createElement('p');
+    ket.className = 'setting-hint';
+    panel.appendChild(ket);
+    setInterval(() => {
+      if (panel.hidden || !panel.offsetParent) return;
+      ket.textContent = 'Sekarang: ' + info.dirender + ' objek dirender, ' + info.culled + ' di-cull, ± ' + info.draw + ' draw call.';
+    }, 400);
+    const reset = document.getElementById('settings-reset');
+    if (reset) reset.addEventListener('click', () => { Object.assign(set, bawaan()); sinkron.forEach((f) => f()); simpan(); terakhir = 0; });
+  }
+  pasangUI();
+
+  window.VALORIA_BATAS = { set, info, perbarui };
+})();
+</script>

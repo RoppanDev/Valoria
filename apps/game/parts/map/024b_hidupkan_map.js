@@ -12,8 +12,10 @@
     const getMat = (hex, o = {}) => {
       const key = hex + JSON.stringify(o);
       if (cache.has(key)) return cache.get(key);
-      const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: o.rough ?? 0.85, metalness: o.metal ?? 0.05,
-        flatShading: !!o.flat, transparent: (o.op ?? 1) < 1, opacity: o.op ?? 1, side: o.double ? THREE.DoubleSide : THREE.FrontSide });
+      const m = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(hex), roughness: o.rough ?? 0.85, metalness: o.metal ?? 0.05,
+        flatShading: !!o.flat, transparent: (o.op ?? 1) < 1, opacity: o.op ?? 1, side: o.double ? THREE.DoubleSide : THREE.FrontSide
+      });
       if (o.emissive) { m.emissive = new THREE.Color(o.emissive); m.emissiveIntensity = o.emInt ?? 0.6; }
       cache.set(key, m);
       return m;
@@ -58,8 +60,8 @@
     const isLeaf = (mesh) => isSphere(mesh, 0.065, 7, 5) && isMaterial(mesh, '377334', 0.72);
     const safeMesh = (mesh) => {
       if (!mesh.visible || mesh.layers.mask !== group.layers.mask || mesh.renderOrder !== 0 ||
-          Object.keys(mesh.userData || {}).length || mesh.isSkinnedMesh || mesh.isInstancedMesh ||
-          mesh.morphTargetInfluences || Array.isArray(mesh.material)) return false;
+        Object.keys(mesh.userData || {}).length || mesh.isSkinnedMesh || mesh.isInstancedMesh ||
+        mesh.morphTargetInfluences || Array.isArray(mesh.material)) return false;
       for (let parent = mesh.parent; parent && parent !== group; parent = parent.parent) {
         if (!parent.visible) return false;
       }
@@ -104,7 +106,7 @@
     }
 
     if (leaves.length !== 64 || centers.length !== 56 ||
-        [...palette].some(([color, count]) => !petalsByColor.has(color) || petalsByColor.get(color).meshes.length !== count)) return false;
+      [...palette].some(([color, count]) => !petalsByColor.has(color) || petalsByColor.get(color).meshes.length !== count)) return false;
 
     let signatureCount = 0, hasUnselectedTarget = false;
     group.traverse((node) => {
@@ -152,9 +154,11 @@
     const buat = () => {
       const daftar = [];
       const c1 = ent.tint || '#c9beaa';
-      const ctx = { addCollider: () => {}, getMat: alat.getMat, addPart: alat.addPart, createGableRoof: alat.createGableRoof,
+      const ctx = {
+        addCollider: () => { }, getMat: alat.getMat, addPart: alat.addPart, createGableRoof: alat.createGableRoof,
         cutOpening: alat.csg.cutOpening, subtract: alat.csg.subtract, union: alat.csg.union, makeCutter: alat.csg.makeCutterMesh,
-        onAnim: (f) => daftar.push(f), tint: c1, c1, meta: ent.meta || {} };
+        onAnim: (f) => daftar.push(f), tint: c1, c1, meta: ent.meta || {}
+      };
       const raw = pabrik(THREE, ctx, c1, '#5a5650');
       const group = raw && raw.group ? raw.group : raw;
       const animate = (raw && raw.animate) || (daftar.length ? (dt, t, st) => daftar.forEach((f) => f(dt, t, st)) : null);
@@ -305,7 +309,7 @@
       const prevAnim = pl._animateRig, prevRig = pl._updateRigTransform;
       if (inWater0) {
         pl._animateRig = function () { pendingAnim = Array.prototype.slice.call(arguments); };
-        pl._updateRigTransform = function () {};
+        pl._updateRigTransform = function () { };
       }
       try {
         asliUpdate.apply(this, updateArgs);
