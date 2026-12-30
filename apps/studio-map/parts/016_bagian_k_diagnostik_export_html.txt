@@ -34,7 +34,13 @@
       $('#mini-validator-list').innerHTML = html; $('#exp-validator-body').innerHTML = html;
     }
 
+    /* ID map tetap: simpan dengan ID sama = menimpa, bukan membuat map baru. */
+    function slugMap(nama) {
+      return String(nama || 'map').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'map';
+    }
+
     function serializeProject() {
+      if (!state.world.id) state.world.id = slugMap(state.world.name);
       return {
         format: 'valoria_map_studio_v3',
         world: JSON.parse(JSON.stringify(state.world)),
@@ -52,6 +58,7 @@
       if (!d || !d.world || !d.entities) return showToast('Format JSON tidak valid.', 'err');
       state.world.vegetation = []; state.world.vegModels = null; state.world.vegSettings = null;
       state.world = Object.assign(state.world, d.world);
+      state.world.id = d.world.id || slugMap(d.world.name);
       state.world.rivers = d.world.rivers || []; state.world.waterBasins = d.world.waterBasins || [];
       if (d.terrain && d.terrain.heights && d.terrain.heights.length === terrainHeights.length) {
         terrainHeights = new Float32Array(d.terrain.heights);
@@ -160,7 +167,7 @@
     /* Simpan map ke repo: "aktif" dibaca game, salinan bernama jadi arsip. */
     async function simpanMapKeRepo(d) {
       const nama = String((d.world && d.world.name) || 'map');
-      const slug = nama.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'map';
+      const slug = (d.world && d.world.id) || slugMap(nama);
       const savedAt = Date.now();
       for (const id of slug === 'aktif' ? ['aktif'] : [slug, 'aktif']) {
         const res = await fetch('/api/save/maps/' + id, {
@@ -169,6 +176,83 @@
         });
         if (!res.ok) throw new Error((await res.text()) || String(res.status));
       }
+    }
+    /* Baca IndexedDB milik game (map aktif dan daftar map tersimpan). */
+    function bacaMapGame(kunci) {
+      return new Promise((ok) => {
+        const buka = indexedDB.open('valoria_kirim', 1);
+        buka.onupgradeneeded = () => buka.result.createObjectStore('map');
+        buka.onerror = () => ok(undefined);
+        buka.onsuccess = () => {
+          const db = buka.result, req = db.transaction('map', 'readonly').objectStore('map').get(kunci);
+          req.onsuccess = () => { db.close(); ok(req.result); };
+          req.onerror = () => { db.close(); ok(undefined); };
+        };
+      });
+    }
+    const idDari = (d) => (d && d.world && (d.world.id || slugMap(d.world.name))) || '';
+    async function ambilJSON(url) {
+      try { const r = await fetch(url, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; }
+    }
+    async function kumpulkanMap() {
+      const peta = new Map();
+      const manifest = await ambilJSON('/content/manifest.json');
+      for (const a of (manifest && manifest.assets) || []) {
+        if (a.kind !== 'maps' || a.id === 'aktif') continue;
+        const f = await ambilJSON('/' + a.path);
+        if (f && f.data) peta.set(idDari(f.data), { nama: f.name || a.id, sumber: 'repo', data: f.data });
+      }
+      for (const m of (await bacaMapGame('daftar')) || []) {
+        const d = await bacaMapGame('tersimpan:' + m.id);
+        if (d && !peta.has(idDari(d))) peta.set(idDari(d), { nama: m.name, sumber: 'browser', data: d });
+      }
+      let aktif = await bacaMapGame('aktif');
+      if (!aktif && !localStorage.getItem('valoria_map_repo_ts')) {
+        const f = await ambilJSON('/content/maps/aktif.map.json');
+        aktif = f && f.data;
+      }
+      return { peta, aktif: idDari(aktif) };
+    }
+    async function bukaDaftarMap() {
+      const el = (tag, css, teks) => { const n = document.createElement(tag); n.style.cssText = css; if (teks) n.textContent = teks; return n; };
+      const tombol = (teks, warna, aksi) => {
+        const b = el('button', 'padding:7px 12px;border:0;border-radius:6px;color:#fff;cursor:pointer;background:' + warna, teks);
+        b.type = 'button'; b.onclick = aksi; return b;
+      };
+      const layar = el('div', 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:12px');
+      const kotak = el('div', 'width:min(480px,100%);max-height:80vh;overflow:auto;background:#1b1f27;color:#e5e7eb;border:1px solid #374151;border-radius:12px;padding:16px;font:13px system-ui,sans-serif');
+      const tutup = () => layar.remove();
+      layar.onclick = (e) => { if (e.target === layar) tutup(); };
+      const daftar = el('div', 'margin:12px 0', 'Memuat daftar map...');
+      const bawah = el('div', 'display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap');
+      bawah.append(tombol('Jadikan map baru', '#059669', () => {
+        const nama = window.prompt('Nama map baru:', (state.world.name || 'Map') + ' 2');
+        if (!nama) return;
+        state.world.name = nama;
+        state.world.id = slugMap(nama) + '-' + Date.now().toString(36).slice(-6);
+        syncWorldUI(); tutup();
+        showToast('Map baru dibuat. Tekan "Kirim ke Game" untuk menyimpan.', 'ok');
+      }), tombol('Tutup', '#4b5563', tutup));
+      kotak.append(el('div', 'font-weight:700;font-size:15px', 'Map Tersimpan'), daftar, bawah);
+      layar.appendChild(kotak); document.body.appendChild(layar);
+      try {
+        const { peta, aktif } = await kumpulkanMap();
+        daftar.textContent = peta.size ? '' : 'Belum ada map tersimpan.';
+        const terbuka = state.world.id || slugMap(state.world.name);
+        peta.forEach((m, id) => {
+          const baris = el('div', 'display:flex;align-items:center;gap:8px;padding:8px;margin-bottom:6px;border-radius:8px;border:1px solid ' + (id === aktif ? '#10b981' : '#374151'));
+          const info = el('div', 'flex:1;min-width:0');
+          info.append(el('div', 'font-weight:600', m.nama + (id === aktif ? '  ● AKTIF di game' : '')),
+            el('div', 'opacity:.6;font-size:11px', id + ' · ' + m.sumber + (id === terbuka ? ' · sedang dibuka' : '')));
+          baris.append(info, tombol('Buka', '#0284c7', () => {
+            if (!window.confirm('Buka "' + m.nama + '"? Perubahan yang belum disimpan akan hilang.')) return;
+            const data = JSON.parse(JSON.stringify(m.data));
+            data.world.id = id;
+            tutup(); loadProjectData(data);
+          }));
+          daftar.appendChild(baris);
+        });
+      } catch (e) { console.error(e); daftar.textContent = 'Daftar map gagal dimuat: ' + e.message; }
     }
     function kirimKeGame() {
       rebuildRiverMeshes();

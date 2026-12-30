@@ -222,6 +222,13 @@
     if (map) map.objek.forEach((o) => W.scene.remove(o));
     map = { objek: [] };
     const alat = bangunAlat(B.resep), status = window.VALORIA_PINTU || {};
+    /* [E] hanya untuk objek yang benar-benar bisa dibuka (memakai status "open" atau punya pintu).
+       Paksa lewat komentar di kode model: // @interaksi: ya   atau   // @interaksi: tidak */
+    function bisaDibuka(kode, adaPintu) {
+      const s = String(kode || ''), tanda = /@interaksi\s*:\s*(ya|tidak)/i.exec(s);
+      if (tanda) return tanda[1].toLowerCase() === 'ya';
+      return adaPintu || /\.open\b|[{,(]\s*open\s*[,}=):]/.test(s);
+    }
     const hidup = [], titik = [];
     B.resep.animasi.forEach((data) => {
       const ent = d.entities.find((e) => e.id === data.id);
@@ -234,6 +241,7 @@
         st.open = !!(ent.animState && ent.animState.open);
         hidup.push({ fn: o.fn, st, group: o.group });
         const pintu = (B.collider || []).filter((c) => c.id === ent.id && c.when === 'closed');
+        if (!bisaDibuka(data.kode || data.pabrik, pintu.length > 0)) return; // tetap beranimasi, tanpa [E]
         if (pintu.length) pintu.forEach((c) => titik.push({ st, x: c.x, y: (c.minY + c.maxY) / 2, z: c.z, jarak: 2.6 }));
         else titik.push({ st, x: ent.pos[0], y: ent.pos[1] + 1, z: ent.pos[2], jarak: 2.5 + Math.max(ent.scale[0], ent.scale[2]) });
       } catch (err) { console.warn('Objek animasi gagal (' + ent.assetId + '):', err.message); }

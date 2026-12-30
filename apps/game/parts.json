@@ -78,6 +78,7 @@
     "ui/025a_hud_status.html",
     "ui/025a_hud_status.js",
     "ui/025b_menu_touch.js",
+    "systems/027_langit_musim.js",
     "ui/025b_menu_touch.html"
   ]
 }

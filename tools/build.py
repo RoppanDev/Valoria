@@ -59,6 +59,11 @@ def main():
         if is_game and not inserted:
             sys.exit("Runtime makhluk tidak berhasil disisipkan di game.")
         data = b"".join(chunks)
+        # Tombol Main Menu dipasang di semua aplikasi.
+        ujung = data.rfind(b"</body>")
+        if ujung < 0:
+            sys.exit(f"{cfg['output']}: </body> tidak ditemukan.")
+        data = data[:ujung] + b'<script src="/shared/menu.js"></script>\n' + data[ujung:]
         (ROOT / "dist" / cfg["output"]).write_bytes(data)
         status = "dibuat"
         if check:

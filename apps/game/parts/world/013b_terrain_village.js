@@ -304,7 +304,8 @@
           }
 
           if (this.sunLight) {
-            this.sunLight.position.set(playerPos.x + 36, playerPos.y + 52, playerPos.z + 28);
+            const arah = this.arahCahaya || { x: 36, y: 52, z: 28 };
+            this.sunLight.position.set(playerPos.x + arah.x, playerPos.y + arah.y, playerPos.z + arah.z);
             this.sunLight.target.position.set(playerPos.x, playerPos.y, playerPos.z);
             this.sunLight.target.updateMatrixWorld();
           }

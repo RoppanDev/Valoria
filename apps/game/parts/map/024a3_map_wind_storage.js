@@ -61,6 +61,7 @@
     tx.onerror = () => { db.close(); reject(tx.error); };
   }));
   function idMap(d) {
+    if (d.world && d.world.id) return 'map-' + d.world.id; // ID tetap: map yang sama ditimpa
     const signature = JSON.stringify({
       format: d.format, world: d.world,
       terrain: [d.terrain && d.terrain.seg, d.terrain && d.terrain.heights, d.terrain && d.terrain.colors, d.terrain && d.terrain.holes],
@@ -99,7 +100,16 @@
       const tx = db.transaction('map', 'readwrite'), st = tx.objectStore('map');
       const req = st.get(KUNCI_DAFTAR_MAP);
       req.onsuccess = () => {
-        const daftar = Array.isArray(req.result) ? req.result : [];
+        let daftar = Array.isArray(req.result) ? req.result : [];
+        // Buang salinan lama (ID berbasis isi) dari map bernama sama.
+        if (d.world.id) {
+          const label = nama || d.world.name;
+          daftar = daftar.filter((m) => {
+            const lama = m.id !== id && /^map-[0-9a-f]{1,8}$/.test(m.id) && m.name === label;
+            if (lama) st.delete(awalanMapTersimpan + m.id);
+            return !lama;
+          });
+        }
         const ada = daftar.find((m) => m.id === id);
         if (ada) ada.name = nama || d.world.name || ada.name;
         else daftar.push({ id, name: nama || d.world.name || 'Map Valoria' });

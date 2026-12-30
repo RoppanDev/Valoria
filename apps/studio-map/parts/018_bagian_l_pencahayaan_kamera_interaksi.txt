@@ -406,6 +406,13 @@ function findInteractable(px,py,pz,yaw,list){
   }
   return best;
 }
+    /* [E] hanya untuk objek yang benar-benar bisa dibuka (memakai status "open" atau punya pintu).
+       Paksa lewat komentar di kode model: // @interaksi: ya   atau   // @interaksi: tidak */
+    function bisaDibuka(kode, adaPintu) {
+      const s = String(kode || ''), tanda = /@interaksi\s*:\s*(ya|tidak)/i.exec(s);
+      if (tanda) return tanda[1].toLowerCase() === 'ya';
+      return adaPintu || /\.open\b|[{,(]\s*open\s*[,}=):]/.test(s);
+    }
     function stepWalkMode(dt) {
       let f = 0, s = 0; if (walkState.keys.w) f += 1; if (walkState.keys.s) f -= 1; if (walkState.keys.d) s += 1; if (walkState.keys.a) s -= 1;
       const lv = waterAt(walkState.pos.x, walkState.pos.z), deep = lv - walkState.pos.y;
@@ -430,6 +437,9 @@ function findInteractable(px,py,pz,yaw,list){
         if (!entityAnimMap.has(e.id)) return;
         // pintu: titik daun pintunya; objek lain (peti, kincir lama): pusat + ukuran objek
         const doors = getEntityColliderList(e).filter((c) => c.when === 'closed');
+        const aset = customCodeAssets.find((x) => x.id === e.assetId);
+        const kode = e.customCode || assetCodeOverrides[e.assetId] || (aset && aset.code) || String(BUILTIN_BUILDERS[e.assetId] || '');
+        if (!bisaDibuka(kode, doors.length > 0)) return;
         doors.forEach((c) => targets.push({ ent: e, x: c.x, y: (c.minY + c.maxY) / 2, z: c.z, maxDist: 2.3, maxH: 2.2 }));
         if (!doors.length) targets.push({ ent: e, x: e.pos[0], y: e.pos[1] + 1, z: e.pos[2], maxH: 2.5,
           maxDist: 2.5 + Math.max((e.colHW || 1) * e.scale[0], (e.colHD || 1) * e.scale[2]) });

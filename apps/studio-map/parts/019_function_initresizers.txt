@@ -76,7 +76,7 @@
         $('#exp-pane-code').classList.toggle('hidden', currentExportTab === 'check'); $('#exp-pane-check').classList.toggle('hidden', currentExportTab !== 'check'); refreshExportPreview();
       });
 
-      $('#btn-open-html').onclick = () => $('#inp-open-html-file').click();
+      $('#btn-open-html').onclick = bukaDaftarMap;
       $('#btn-toggle-assets').onclick = () => $('#left-drawer').classList.toggle('hidden');
       $('#btn-toggle-inspector').onclick = () => $('#right-drawer').classList.toggle('hidden');
       $('#btn-shortcuts').onclick = () => setModalOpen('modal-shortcuts', true);

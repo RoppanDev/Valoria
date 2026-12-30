@@ -17,7 +17,7 @@
       </div>
 
       <!-- Tombol Utama: Buka Game (.html) langsung -->
-      <button id="btn-open-html" title="Buka file game (.html) untuk diedit langsung beserta semua asetnya" class="px-2.5 py-1 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/50 text-sky-200 font-medium flex items-center gap-1 shrink-0 transition">
+      <button id="btn-open-html" title="Pilih map yang tersimpan" class="px-2.5 py-1 rounded bg-sky-600/25 hover:bg-sky-600/40 border border-sky-500/50 text-sky-200 font-medium flex items-center gap-1 shrink-0 transition">
         <span>📂</span><span class="hidden sm:inline">Buka Game</span>
       </button>
       <input type="file" id="inp-open-html-file" accept=".html,.htm" class="hidden" />
