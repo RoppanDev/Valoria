@@ -8,7 +8,7 @@
     const buat = new Function('THREE', 'vegU', 'return (' + B.angin + ')')(THREE, vegU);
     window.VALORIA_HIASAN.forEach((o) => o.traverse((m) => {
       const lama = m.material, s = lama && lama.userData && lama.userData.sway;
-      if (s) m.material = buat(lama.color, s, lama.map);
+      if (s) { m.material = buat(lama.color, s, lama.map); m.material.vertexColors = lama.vertexColors; m.material.side = lama.side; }
     }));
     const mulai = performance.now();
     const putar = (now) => {
@@ -273,8 +273,8 @@
       if (!m.isInstancedMesh || !m.userData.view) return;
       const e = m.instanceMatrix.array, x = [], z = [];
       for (let i = 0; i < m.count * 16; i += 16) { x.push(e[i + 12]); z.push(e[i + 14]); }
-      if (m.userData.view <= 40) m.castShadow = false;
-      daftar.push({ m, x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) });
+      if (m.userData.view <= 55) m.castShadow = false;
+      daftar.push({ m, penuh: m.count, x0: Math.min(...x), x1: Math.max(...x), z0: Math.min(...z), z1: Math.max(...z) });
     }));
     const kotak = new WeakMap(), jauh = d.world.objView || 90;
     window.VALORIA_CULL = setInterval(() => {
@@ -286,8 +286,10 @@
         const jarak = b.isEmpty() ? 0 : Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.z - p.z, 0, p.z - b.max.z));
         o.visible = o.userData.tampil && jarak <= jauh;
       });
-      daftar.forEach(({ m, x0, x1, z0, z1 }) => {
-        m.visible = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1)) <= m.userData.view;
+      daftar.forEach(({ m, penuh, x0, x1, z0, z1 }) => {
+        const jarakVeg = Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1));
+        m.visible = jarakVeg <= m.userData.view;
+        if (m.userData.lod) m.count = Math.floor(penuh * (1 - Math.max(0, Math.min(1, (jarakVeg - 22) / Math.max(1, m.userData.view - 22))) * 0.72));
       });
     }, 250);
 

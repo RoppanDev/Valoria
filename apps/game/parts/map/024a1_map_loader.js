@@ -42,7 +42,20 @@
   };
 
   // Mulai baca IndexedDB paralel dengan inisialisasi Three.js.
-  const preloadMap = simpan();
+  // Map dari repo (content/maps/) dipakai bila lebih baru daripada yang pernah diambil browser ini.
+  async function ambilMapRepo() {
+    try {
+      const res = await fetch('/content/maps/aktif.map.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      const file = await res.json();
+      const terakhir = Number(localStorage.getItem('valoria_map_repo_ts')) || 0;
+      if (file.data && file.savedAt > terakhir) {
+        await simpan(file.data);
+        localStorage.setItem('valoria_map_repo_ts', String(file.savedAt));
+      }
+    } catch (e) { console.warn('[Valoria Map] Map repo tidak terbaca:', e.message); }
+  }
+  const preloadMap = ambilMapRepo().then(() => simpan());
   const batasWaktuLoader = setTimeout(() => tampilkanGagalMuat(new Error('Game atau map belum siap setelah 15 detik.')), 15000);
   let dataMapAktif = null;
   let groupOverlayCollider = null;

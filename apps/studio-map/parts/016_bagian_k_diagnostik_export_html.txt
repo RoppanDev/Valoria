@@ -157,13 +157,27 @@
       };
     });
   }
+    /* Simpan map ke repo: "aktif" dibaca game, salinan bernama jadi arsip. */
+    async function simpanMapKeRepo(d) {
+      const nama = String((d.world && d.world.name) || 'map');
+      const slug = nama.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'map';
+      const savedAt = Date.now();
+      for (const id of slug === 'aktif' ? ['aktif'] : [slug, 'aktif']) {
+        const res = await fetch('/api/save/maps/' + id, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ valoriaMap: 1, name: id === 'aktif' ? 'Aktif: ' + nama : nama, savedAt, data: d })
+        });
+        if (!res.ok) throw new Error((await res.text()) || String(res.status));
+      }
+    }
     function kirimKeGame() {
       rebuildRiverMeshes();
       const d = serializeProject(), bekas = [];
       const set = (o, k, v) => { bekas.push([o, k, o[k]]); o[k] = v; };
       const bungkus = (root, tampilkan) => {
         root.traverse((o) => {
-          set(o, 'userData', o.userData.model ? { view: o.userData.model.view } : {});
+          if (o.userData.lod) set(o, 'count', o.userData.penuh); /* jumlah penuh yang dibake */
+          set(o, 'userData', o.userData.model ? { view: o.userData.model.view, lod: o.userData.lod || 0 } : {});
           if (tampilkan) set(o, 'visible', true);
           const g = o.geometry;
           if (g && g.parameters) { set(g, 'parameters', undefined); set(g, 'type', 'BufferGeometry'); set(g, 'toJSON', THREE.BufferGeometry.prototype.toJSON); }
@@ -202,6 +216,8 @@
         for (let i = bekas.length - 1; i >= 0; i--) bekas[i][0][bekas[i][1]] = bekas[i][2];
       }
       simpan(d).then(() => showToast('Terkirim. Refresh game.', 'ok')).catch((e) => showToast('Gagal simpan: ' + e.message, 'err'));
+      simpanMapKeRepo(d).then(() => showToast('Map tersimpan di content/maps/', 'ok'))
+        .catch((e) => showToast('Map BELUM masuk repo: ' + e.message, 'err'));
     }
     setTimeout(() => {
       const b = document.createElement('button');

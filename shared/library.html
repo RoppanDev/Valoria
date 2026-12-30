@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Library Aset Valoria</title>
+  <style>
+    body { margin: 0; padding: 16px; background: #121826; color: #eee; font: 14px system-ui, sans-serif; }
+    h2 { color: #ffe4a8; font-size: 15px; margin: 18px 0 6px; }
+    li { padding: 3px 0; }
+    small { color: #9fb0c9; }
+  </style>
+</head>
+<body>
+  <h1>Library Aset</h1>
+  <div id="isi">Memuat...</div>
+  <script src="library.js"></script>
+  <script>
+    ValoriaLibrary.list().then(function (assets) {
+      var isi = document.getElementById('isi');
+      isi.textContent = assets.length + ' aset';
+      var grup = {};
+      assets.forEach(function (a) { (grup[a.kind] = grup[a.kind] || []).push(a); });
+      Object.keys(grup).forEach(function (kind) {
+        var h = document.createElement('h2'), ul = document.createElement('ul');
+        h.textContent = kind + ' (' + grup[kind].length + ')';
+        grup[kind].forEach(function (a) {
+          var li = document.createElement('li'), s = document.createElement('small');
+          li.textContent = a.name + ' ';
+          s.textContent = a.uid;
+          li.appendChild(s);
+          ul.appendChild(li);
+        });
+        isi.append(h, ul);
+      });
+    }).catch(function (e) { document.getElementById('isi').textContent = e.message; });
+  </script>
+</body>
+</html>
