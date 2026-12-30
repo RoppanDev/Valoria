@@ -154,7 +154,35 @@
     const buat = () => {
       const daftar = [];
       const c1 = ent.tint || '#c9beaa';
+      /* Alat tangga, sama dengan ctx Studio. Tabrakannya sudah ada di data bake. */
+      const skalaY = ent.scale && ent.scale[1] > 0 ? ent.scale[1] : 1, naikMaks = 0.35;
+      const stairLevels = (startY, endY, minimum = 1) => {
+        const count = Math.max(minimum, Math.ceil((Math.abs(endY - startY) * skalaY - 1e-9) / naikMaks));
+        return Array.from({ length: count }, (_, i) => {
+          const bottomY = startY + (endY - startY) * i / count;
+          const topY = startY + (endY - startY) * (i + 1) / count;
+          return { index: i, count, bottomY, topY, rise: Math.abs(topY - bottomY) };
+        });
+      };
+      const refineSegmentCount = (start, end, minimum, heightAt, startY, endY) => {
+        let count = Math.max(2, Math.ceil(minimum));
+        if (count % 2) count++;
+        while (count <= 2048) {
+          let previous = startY, maxRise = 0;
+          for (let i = 0; i < count; i++) {
+            const y = heightAt(start + (i + 0.5) * (end - start) / count);
+            maxRise = Math.max(maxRise, Math.abs(y - previous));
+            previous = y;
+          }
+          maxRise = Math.max(maxRise, Math.abs(endY - previous));
+          if (maxRise * skalaY <= naikMaks + 1e-9) return count;
+          count += 2;
+        }
+        throw new RangeError('Skala terlalu besar untuk subdivisi tangga yang aman.');
+      };
       const ctx = {
+        scaleY: skalaY, stairLevels, refineSegmentCount,
+        addStairBox: (parent, mat, x, y, z, w, h, d) => { alat.addPart(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z); },
         addCollider: () => { }, getMat: alat.getMat, addPart: alat.addPart, createGableRoof: alat.createGableRoof,
         cutOpening: alat.csg.cutOpening, subtract: alat.csg.subtract, union: alat.csg.union, makeCutter: alat.csg.makeCutterMesh,
         onAnim: (f) => daftar.push(f), tint: c1, c1, meta: ent.meta || {}
