@@ -40,7 +40,7 @@
             shirt: this._skMat(0x5e4630), pants: this._skMat(0x372d25), boot: this._skMat(0x2c1c11), shin: this._skMat(0x45301f)
           });
           const kit = this._kit(), R = kit.R, g = rig.modularSlots.base;
-          const add = (k, t, off, m) => g.add(this._skinShell(rig, k, t, off, m));
+          const add = (k, t, off, m) => { const sh = this._skinShell(rig, k, t, off, m); sh.userData.baseKey = k; g.add(sh); return sh; };
           if (slot === 'chest') {
             add('b_shirt', R.torso(1.0), 0.013, B.shirt);
             { const bl = this._loft([1.0, 1.04, 1.08], 0.022, this.mat(0x2e2016)); bl.userData.slot = 'chest'; rig.modularSlots.torso.add(bl); const cl = this._collar(this.mat(0x5e4630)); cl.userData.slot = 'chest'; rig.modularSlots.torso.add(cl); }
@@ -354,6 +354,18 @@
          * Pasang banyak slot sekaligus.
          * spec = id set ('valoria_knight', dst.) ATAU objek { helm, chest, legs, boots, cape }.
          */
+        _syncBaseClothingVisibility(rig, loadout) {
+          const base = rig && rig.modularSlots && rig.modularSlots.base;
+          if (!base) return;
+          const chestWorn = !!(loadout && loadout.chest && loadout.chest !== 'none');
+          const legsWorn = !!(loadout && loadout.legs && loadout.legs !== 'none');
+          base.children.forEach((obj) => {
+            const k = obj.userData && obj.userData.baseKey;
+            if (k === 'b_shirt' || k === 'b_slL' || k === 'b_slR') obj.visible = !chestWorn;
+            if (k === 'b_pants') obj.visible = !legsWorn;
+          });
+        },
+
         applyModularArmor(rig, spec) {
           if (!rig || !rig.modularSlots) return;
           let loadout = spec;
@@ -362,5 +374,6 @@
             loadout = set.parts;
           }
           CONFIG.armorSlots.forEach((slot) => this.applyArmorSlot(rig, slot.id, (loadout && loadout[slot.id]) || 'none'));
+          this._syncBaseClothingVisibility(rig, loadout);
         },
 

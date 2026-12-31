@@ -454,6 +454,9 @@ function findInteractable(px,py,pz,yaw,list){
       $('#walk-surface-badge').textContent = `${walkState.surface} · Y=${walkState.pos.y.toFixed(2)}m`;
       camera.position.set(walkState.pos.x, walkState.pos.y + 1.72, walkState.pos.z);
       camera.lookAt(walkState.pos.x - Math.sin(walkState.yaw) * Math.cos(walkState.pitch) * 10, walkState.pos.y + 1.72 - Math.sin(walkState.pitch) * 10, walkState.pos.z - Math.cos(walkState.yaw) * Math.cos(walkState.pitch) * 10);
+      /* Orang ketiga dengan karakter asli dari Studio Karakter. */
+      if (window.ValoriaAvatar) window.ValoriaAvatar.update(scene, camera, walkState, dt, state.entities.filter((e) => /spawn/i.test(e.assetId)).map((e) => entityMeshMap.get(e.id)));
+      else if (!window.__muatAvatar) { window.__muatAvatar = true; const s = document.createElement('script'); s.src = '/shared/avatar.js'; document.body.appendChild(s); }
     }
 
     function onKeyDown(e) {

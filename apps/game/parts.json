@@ -79,6 +79,8 @@
     "ui/025a_hud_status.js",
     "ui/025b_menu_touch.js",
     "systems/027_langit_musim.js",
+    "systems/028_enchant.js",
+    "systems/028_equipment_sync.js",
     "ui/025b_menu_touch.html"
   ]
 }

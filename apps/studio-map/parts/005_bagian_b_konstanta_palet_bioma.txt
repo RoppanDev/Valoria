@@ -96,6 +96,7 @@
       { id: 'flower_patch', name: 'Bunga Padang', cat: 'nature', col: '#d4ab42', colType: 'none', colMode: 'none', hw: 1.2, hd: 1.2, h: 0.4, icon: 'flower' },
 
       { id: 'chest_anim', name: 'Peti Harta Anim', cat: 'props', col: '#8a5a2b', colType: 'aabb', colMode: 'solid_walkable', hw: 0.72, hd: 0.48, h: 0.85, colStep: 0.25, hasAnim: true, icon: 'crate' },
+      { id: 'enchant_table', name: 'Meja Enchant', cat: 'props', col: '#6d4bd8', colType: 'aabb', colMode: 'solid_wall', hw: 0.8, hd: 0.8, h: 1.1, hasAnim: true, icon: 'crate' },
       { id: 'lantern_post', name: 'Lentera Jalan', cat: 'props', col: '#e6a540', colType: 'circle', colMode: 'solid_wall', hw: 0.3, hd: 0.3, h: 3.5, icon: 'lantern' },
       { id: 'campfire', name: 'Api Unggun', cat: 'props', col: '#e8622a', colType: 'circle', colMode: 'solid_walkable', hw: 0.85, hd: 0.85, h: 0.5, colStep: 0.2, hasAnim: true, icon: 'fire' },
       { id: 'barrel', name: 'Tong Kayu', cat: 'props', col: '#754d2f', colType: 'circle', colMode: 'solid_walkable', hw: 0.42, hd: 0.42, h: 0.96, colStep: 0.25, icon: 'barrel' },

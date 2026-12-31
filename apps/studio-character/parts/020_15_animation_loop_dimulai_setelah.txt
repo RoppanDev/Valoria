@@ -244,6 +244,3 @@
     })();
   </script>
   <!-- SIMPAN KE PROYEK (selesai) -->
-</body>
-
-</html>

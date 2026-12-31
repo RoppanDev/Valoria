@@ -211,7 +211,8 @@
   window.addEventListener('keydown', (e) => {
     const g = window.valoriaGame;
     if (e.code !== 'KeyE' || e.repeat || !target || !g || g.state !== 'playing') return;
-    target.open = !target.open;
+    if (target.jenis === 'enchant') { if (window.valoriaEnchant) window.valoriaEnchant.buka(target); }
+    else target.open = !target.open;
     e.stopImmediatePropagation();
   }, true);
 
@@ -241,6 +242,10 @@
         st.open = !!(ent.animState && ent.animState.open);
         hidup.push({ fn: o.fn, st, group: o.group });
         const pintu = (B.collider || []).filter((c) => c.id === ent.id && c.when === 'closed');
+        if (/@interaksi\s*:\s*enchant/i.test(data.kode || data.pabrik)) {
+          Object.assign(st, { jenis: 'enchant', pos: ent.pos.slice() });
+          titik.push({ st, x: ent.pos[0], y: ent.pos[1] + 1, z: ent.pos[2], jarak: 3.2 }); return;
+        }
         if (!bisaDibuka(data.kode || data.pabrik, pintu.length > 0)) return; // tetap beranimasi, tanpa [E]
         if (pintu.length) pintu.forEach((c) => titik.push({ st, x: c.x, y: (c.minY + c.maxY) / 2, z: c.z, jarak: 2.6 }));
         else titik.push({ st, x: ent.pos[0], y: ent.pos[1] + 1, z: ent.pos[2], jarak: 2.5 + Math.max(ent.scale[0], ent.scale[2]) });
@@ -425,7 +430,7 @@
         if (arah > 0.3 && nilai > terbaik) { terbaik = nilai; target = t.st; }
       });
       prompt.style.display = target ? 'block' : 'none';
-      if (target) prompt.textContent = '[E] ' + (target.open ? 'Tutup' : 'Buka');
+      if (target) prompt.textContent = target && target.jenis === 'enchant' ? '[E] Enchant' : '[E] ' + (target.open ? 'Tutup' : 'Buka');
     };
     loopId = requestAnimationFrame(putar);
   };

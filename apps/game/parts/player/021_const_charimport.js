@@ -34,16 +34,22 @@
         const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});
         function loadoutFor(p){
           const l=Object.assign({},data.loadout),a=p.armor||{},b=base.armor||{};
-          const set=(slot,pairs)=>{if(a[slot]===b[slot])return;pairs.forEach(([k,v])=>{if(v)l[k]=v;});};
+          const cat=(BP&&BP.BLUEPRINT_CATALOG)||{};
+          const catKey={weapon:'weapons',shield:'shields'};
+          const has=(k,v)=>{const ck=catKey[k]||k;return !!v&&(!cat[ck]||!!cat[ck][v]);};
+          const set=(slot,pairs)=>{if(a[slot]===b[slot])return;pairs.forEach(([k,v])=>{if(has(k,v))l[k]=v;});};
           const t=s=>STYLE.tier[a[s]];
           set('helm',[['head',a.helm==='none'?'none':STYLE.helm[a.helm]]]);
           if(t('chest'))set('chest',[['torso',t('chest')==='scout'?'scout_vest':t('chest')==='warrior'?'warrior_cuirass':t('chest')+'_plate'],['shoulders',t('chest')+'_pads'],['arms',t('chest')==='iron'||t('chest')==='champion'?t('chest')+'_gauntlets':t('chest')+'_bracers']]);
           if(t('legs'))set('legs',[['legs',t('legs')+(t('legs')==='scout'||t('legs')==='warrior'?'_pants':'_greaves')]]);
           if(t('boots'))set('boots',[['boots',t('boots')+(t('boots')==='scout'||t('boots')==='warrior'?'_boots':'_sabatons')]]);
           set('cape',[['cape',a.cape==='none'?'none':t('cape')&&t('cape')+'_cloak']]);
-          if(p.equippedWeaponId!==base.weapon)l.weapon=WEAPON[p.equippedWeaponId]||l.weapon;
-          if(p.shieldPurchases!==base.shield&&l.shield==='none')l.shield='knight_heater';
-          Object.assign(l,p.studioParts||{});
+          if(p.equippedWeaponId!==base.weapon){
+            const mapped=(window.__valoriaWeaponMap&&window.__valoriaWeaponMap[p.equippedWeaponId])||WEAPON[p.equippedWeaponId];
+            if(has('weapon',mapped))l.weapon=mapped;
+          }
+          if(p.shieldPurchases!==base.shield&&l.shield==='none'&&has('shield','knight_heater'))l.shield='knight_heater';
+          Object.entries(p.studioParts||{}).forEach(([k,v])=>{if(has(k,v))l[k]=v;});
           return l;
         }
         function getLoadout(p){return data?loadoutFor(p):{};}

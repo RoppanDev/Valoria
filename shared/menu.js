@@ -54,3 +54,11 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang, { once: true });
   else pasang();
 })();
+
+/* Tata letak HP dan layar penuh. */
+(function () {
+  if (location.protocol === 'file:') return;
+  var s = document.createElement('script');
+  s.src = '/shared/mobile.js';
+  document.body.appendChild(s);
+})();

@@ -1,0 +1,838 @@
+  <!-- GAME EQUIPMENT MANAGER (Update 2: Senjata, Armor/DEF, Baju & Celana Auto-Hide) -->
+  <style>
+    #eq-open-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      height: 28px; padding: 0 10px; border-radius: 7px;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      background: linear-gradient(180deg, rgba(180, 83, 9, 0.28), rgba(120, 53, 15, 0.28));
+      color: #fde68a; font-size: 11px; font-weight: 700; cursor: pointer;
+      white-space: nowrap; transition: background .15s, border-color .15s, transform .1s;
+    }
+    #eq-open-btn:hover { background: rgba(217, 119, 6, 0.42); border-color: #fbbf24; }
+    #eq-open-btn:active { transform: translateY(1px); }
+
+    #eq-modal {
+      position: fixed; inset: 0; z-index: 9998;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(4px);
+      padding: 16px;
+    }
+    #eq-modal.open { display: flex; }
+    #eq-card {
+      width: min(860px, 100%); max-height: 88vh;
+      display: flex; flex-direction: column; overflow: hidden;
+      background: #0f172a; color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.28); border-radius: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .eq-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: #131f35;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .eq-tabs {
+      display: flex; gap: 6px; padding: 10px 16px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      background: #0b1222;
+    }
+    .eq-tab {
+      padding: 7px 14px; font-size: 12px; font-weight: 600;
+      color: #94a3b8; background: transparent; border: none;
+      border-bottom: 2px solid transparent; cursor: pointer;
+    }
+    .eq-tab.active { color: #fde68a; border-bottom-color: #fbbf24; }
+    .eq-body {
+      flex: 1; overflow-y: auto; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .eq-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 16px; background: #0b1222;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .eq-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; border-radius: 10px;
+      background: #162138; border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .eq-row.editing { border-color: #fbbf24; background: #1c2842; }
+    .eq-row.active-wp { border-color: #38bdf8; }
+    .eq-badge {
+      display: inline-block; padding: 1px 6px; border-radius: 99px;
+      font-size: 9px; font-weight: 700; letter-spacing: 0.03em;
+      background: rgba(56, 189, 248, 0.18); color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .eq-badge.gold { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.35); }
+    .eq-badge.red { background: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.35); }
+    .eq-badge.green { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.35); }
+    .eq-btn {
+      padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      border: 1px solid rgba(148, 163, 184, 0.3); background: #1e293b; color: #e2e8f0;
+      cursor: pointer; white-space: nowrap;
+    }
+    .eq-btn:hover { background: #334155; }
+    .eq-btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    .eq-btn.gold { background: #b45309; border-color: #fbbf24; color: #fef3c7; }
+    .eq-btn.danger { background: rgba(190, 18, 60, 0.25); border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+    .eq-inp, .eq-sel, .eq-ta {
+      width: 100%; box-sizing: border-box;
+      padding: 6px 8px; border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: #0b1222; color: #e2e8f0; font-size: 12px;
+    }
+    .eq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+    .eq-field label { display: block; font-size: 10px; font-weight: 600; color: #94a3b8; margin-bottom: 3px; text-transform: uppercase; }
+    .eq-form {
+      padding: 12px; border-radius: 10px; background: #131f35;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .eq-stat-box {
+      padding: 10px 14px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.22), rgba(30, 41, 59, 0.6));
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+  </style>
+
+  <div id="eq-modal" role="dialog" aria-modal="true" aria-label="Game Gear Manager">
+    <div id="eq-card">
+      <div class="eq-head">
+        <div>
+          <div style="font-size:14px;font-weight:800;color:#fde68a">⚔️ Game Gear — Senjata, Armor &amp; Pakaian Dasar</div>
+          <div style="font-size:11px;color:#94a3b8">Terhubung ke <code style="color:#7dd3fc">content/equipment/catalog.equipment.json</code></div>
+        </div>
+        <button id="eq-close" class="eq-btn" type="button">✕ Tutup</button>
+      </div>
+      <div class="eq-tabs">
+        <button class="eq-tab active" data-eqtab="weapons" type="button">⚔️ Senjata Game</button>
+        <button class="eq-tab" data-eqtab="shields" type="button">🛡️ Perisai Game</button>
+        <button class="eq-tab" data-eqtab="armor" type="button">🦺 Armor &amp; DEF</button>
+        <button class="eq-tab" data-eqtab="clothes" type="button">👕 Baju &amp; Celana</button>
+      </div>
+      <div class="eq-body" id="eq-body"></div>
+      <div class="eq-foot">
+        <div id="eq-status" style="font-size:11px;color:#94a3b8">Siap.</div>
+        <div style="display:flex;gap:8px">
+          <button id="eq-reload" class="eq-btn" type="button">↺ Muat Ulang</button>
+          <button id="eq-save" class="eq-btn gold" type="button">💾 Simpan ke Game &amp; Proyek</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const CATALOG_URL = '/content/equipment/catalog.equipment.json';
+      const STORE_KEY = 'valoria_equipment_catalog_v1';
+      const DEFAULT_WEAPONS = [
+        { id: 'wooden_sword', slot: 1, name: 'Pedang Kayu', shortName: 'Kayu', price: 0, damage: 15, range: 2.4, cooldown: 0.45, staminaCost: 8, starter: true, arcColor: '#ffe4a8', studioWeapon: 'wooden', cleave: false, cleaveArc: 0.35, parryCritBonus: 0, golemArmorPierce: 0, goblinBonus: 1, desc: 'Pedang latihan standar dari kayu ek ringan.' },
+        { id: 'iron_dagger', slot: 2, name: 'Pedang Besi', shortName: 'Besi', price: 50, damage: 28, range: 2.1, cooldown: 0.28, staminaCost: 13, starter: false, arcColor: '#e6f3ff', studioWeapon: 'iron', cleave: false, cleaveArc: 0.35, parryCritBonus: 0.3, golemArmorPierce: 0, goblinBonus: 1, desc: 'Pedang besi blueprint studio. Serangan cepat satu target dengan bonus Parry/Crit DMG +30%.' },
+        { id: 'knight_sword', slot: 3, name: 'Pedang Excalibur', shortName: 'Excalibur', price: 140, damage: 68, range: 2.8, cooldown: 0.5, staminaCost: 7, starter: false, arcColor: '#38bdf8', studioWeapon: 'excalibur', cleave: false, cleaveArc: 0.35, parryCritBonus: 0, golemArmorPierce: 0, goblinBonus: 1.15, desc: 'Excalibur Mythic Rune dari blueprint studio. Damage dasar 68 dan jangkauan menengah.' },
+        { id: 'war_axe', slot: 4, name: 'Pedang Heavy', shortName: 'Heavy', price: 280, damage: 48, range: 3.2, cooldown: 0.78, staminaCost: 11, starter: false, arcColor: '#ff8c5a', studioWeapon: 'heavy', cleave: true, cleaveArc: 0.35, parryCritBonus: 0, golemArmorPierce: 0.3, goblinBonus: 1, desc: 'Pedang dua tangan Heavy dari blueprint studio. Cleave multi-target dengan +30% Armor Pierce khusus Golem Batu.' }
+      ];
+      const SHIRT_OPTS = [
+        { id: 'none', label: 'Tanpa Baju (Kulit)' },
+        { id: 'tunic_brown', label: 'Tunik Coklat' },
+        { id: 'linen_white', label: 'Kemeja Linen Putih' },
+        { id: 'adventurer_green', label: 'Baju Penjelajah Hijau' },
+        { id: 'royal_blue', label: 'Baju Biru Kerajaan' }
+      ];
+      const PANTS_OPTS = [
+        { id: 'none', label: 'Tanpa Celana (Polos)' },
+        { id: 'cloth_dark', label: 'Celana Kain Gelap' },
+        { id: 'leather_brown', label: 'Celana Kulit Coklat' },
+        { id: 'ranger_green', label: 'Celana Hutan Hijau' },
+        { id: 'noble_slate', label: 'Celana Slate Bangsawan' }
+      ];
+      const ARMOR_SLOTS = ['head', 'torso', 'shoulders', 'arms', 'legs', 'boots', 'cape'];
+      const ARMOR_LABELS = { head: 'Helm', torso: 'Armor Dada (Torso)', shoulders: 'Bahu', arms: 'Lengan / Sarung', legs: 'Armor Kaki (Legs)', boots: 'Boots / Sepatu', cape: 'Jubah' };
+
+      const DEFAULT_SHIELDS = [
+        { id: 'perisai_kayu_jkf', name: 'Perisai Kayu', studioShield: 'perisai_kayu_jkf', price: 40, defense: 6, blockReduction: 65, maxHpBonus: 15, desc: 'Perisai kayu ringan buatan Studio Karakter.' },
+        { id: 'perisai_besi_nqd', name: 'Perisai Besi', studioShield: 'perisai_besi_nqd', price: 110, defense: 14, blockReduction: 75, maxHpBonus: 25, desc: 'Perisai besi kokoh dengan reduksi tangkis tinggi.' },
+        { id: 'perisai_elang_1lx', name: 'Perisai Elang', studioShield: 'perisai_elang_1lx', price: 220, defense: 22, blockReduction: 82, maxHpBonus: 40, desc: 'Perisai elit lambang elang untuk pertahanan maksimal.' }
+      ];
+      let catalog = { valoriaEquipment: 1, updatedAt: 0, weapons: DEFAULT_WEAPONS.slice(), shields: DEFAULT_SHIELDS.slice(), armorStats: {} };
+      let editingShIdx = -1;
+      let draftSh = null;
+      let activeTab = 'weapons';
+      let editingIdx = -1; // -1 none, -2 new, >=0 edit index
+      let draftWp = null;
+
+      function injectBtn() {
+        const header = document.getElementById('top-header');
+        if (!header || document.getElementById('eq-open-btn')) return;
+        const btn = document.createElement('button');
+        btn.id = 'eq-open-btn';
+        btn.type = 'button';
+        btn.title = 'Kelola Senjata Game, Armor/DEF, serta Baju & Celana terpisah';
+        btn.innerHTML = '⚔️ Game Gear';
+        btn.onclick = openModal;
+        const anchor = document.getElementById('proj-save-group') || document.getElementById('btn-save-local');
+        if (anchor && anchor.parentElement === header) {
+          anchor.insertAdjacentElement('beforebegin', btn);
+        } else {
+          header.appendChild(btn);
+        }
+      }
+
+      const setStatus = (msg, col) => {
+        const s = document.getElementById('eq-status');
+        if (!s) return;
+        s.textContent = msg;
+        s.style.color = col || '#94a3b8';
+      };
+
+      function getStudioWeaponIds() {
+        const out = [];
+        const seen = new Set();
+        const add = (id, label) => {
+          if (!id || seen.has(id)) return;
+          seen.add(id);
+          out.push({ id, label: label || id });
+        };
+        try {
+          if (typeof bp !== 'undefined' && bp && bp.BLUEPRINT_CATALOG && bp.BLUEPRINT_CATALOG.weapons) {
+            Object.entries(bp.BLUEPRINT_CATALOG.weapons).forEach(([id, v]) => add(id, (v && v.label) || id));
+          }
+        } catch (e) {}
+        try {
+          if (typeof d !== 'undefined' && d && d.studio && Array.isArray(d.studio.items)) {
+            d.studio.items.filter(m => m && m.cat === 'weapons').forEach(m => add(m.id, (m.data && m.data.label) || m.id));
+          }
+        } catch (e) {}
+        if (!out.length) {
+          ['wooden', 'iron', 'excalibur', 'heavy'].forEach(id => add(id, id));
+        }
+        return out;
+      }
+
+      function getStudioShieldIds() {
+        const out = [];
+        const seen = new Set();
+        const add = (id, label) => {
+          if (!id || seen.has(id)) return;
+          seen.add(id);
+          out.push({ id, label: label || id });
+        };
+        try {
+          if (typeof bp !== 'undefined' && bp && bp.BLUEPRINT_CATALOG && bp.BLUEPRINT_CATALOG.shields) {
+            Object.entries(bp.BLUEPRINT_CATALOG.shields).forEach(([id, v]) => add(id, (v && v.label) || id));
+          }
+        } catch (e) {}
+        try {
+          if (typeof d !== 'undefined' && d && d.studio && Array.isArray(d.studio.items)) {
+            d.studio.items.filter(m => m && m.cat === 'shields').forEach(m => add(m.id, (m.data && m.data.label) || m.id));
+          }
+        } catch (e) {}
+        if (!out.length) {
+          ['none', 'knight_heater'].forEach(id => add(id, id));
+        }
+        return out;
+      }
+
+      function syncWeaponTypesToStudio() {
+        if (typeof d === 'undefined' || !d.studio) return;
+        const wt = {};
+        (catalog.weapons || []).forEach(w => {
+          const isBow = w.weaponType === 'bow' || /bow|panah|busur/i.test(w.id);
+          if (w.studioWeapon) wt[w.studioWeapon] = isBow ? 'bow' : 'melee';
+          wt[w.id] = isBow ? 'bow' : 'melee';
+        });
+        d.studio.weaponTypes = wt;
+      }
+
+      function getArmorStat(slot, id) {
+        const key = slot + ':' + id;
+        const stored = (catalog.armorStats && catalog.armorStats[key]) || (typeof d !== 'undefined' && d.studio && d.studio.armorStats && d.studio.armorStats[key]);
+        if (stored) return { defense: Number(stored.defense) || 0, isArmor: stored.isArmor !== false, hidesShirt: stored.hidesShirt !== false, hidesPants: stored.hidesPants !== false };
+        let bpDef = 0;
+        try {
+          const item = bp && bp.BLUEPRINT_CATALOG && bp.BLUEPRINT_CATALOG[slot] && bp.BLUEPRINT_CATALOG[slot][id];
+          if (item && Number.isFinite(item.defense)) bpDef = item.defense;
+        } catch (e) {}
+        const isBase = !id || id === 'none' || id === 'bare' || id === 'shorts' || id === 'bare_wraps' || id === 'wraps';
+        return { defense: isBase ? 0 : bpDef, isArmor: !isBase, hidesShirt: !isBase, hidesPants: !isBase };
+      }
+
+      function setArmorStat(slot, id, patch) {
+        const key = slot + ':' + id;
+        catalog.armorStats = catalog.armorStats || {};
+        const cur = getArmorStat(slot, id);
+        const next = Object.assign({}, cur, patch);
+        catalog.armorStats[key] = next;
+        if (typeof d !== 'undefined' && d.studio) {
+          d.studio.armorStats = d.studio.armorStats || {};
+          d.studio.armorStats[key] = Object.assign({}, next);
+        }
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(catalog)); } catch (e) {}
+        if (typeof rebuild === 'function') rebuild();
+        if (typeof markDirty === 'function') markDirty(true);
+      }
+
+      function calcTotalDefense() {
+        if (typeof d === 'undefined' || !d.loadout) return 0;
+        return ARMOR_SLOTS.reduce((sum, slot) => {
+          const id = d.loadout[slot];
+          if (!id || id === 'none' || id === 'bare' || id === 'shorts' || id === 'bare_wraps' || id === 'wraps') return sum;
+          const st = getArmorStat(slot, id);
+          return sum + (st.isArmor ? Math.max(0, Number(st.defense) || 0) : 0);
+        }, 0);
+      }
+
+      async function loadCatalog() {
+        try {
+          const cached = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+          if (cached && cached.valoriaEquipment === 1 && Array.isArray(cached.weapons) && cached.weapons.length) {
+            catalog = cached;
+          }
+        } catch (e) {}
+        try {
+          const res = await fetch(CATALOG_URL, { cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.valoriaEquipment === 1) {
+              catalog = {
+                valoriaEquipment: 1,
+                updatedAt: data.updatedAt || Date.now(),
+                weapons: Array.isArray(data.weapons) && data.weapons.length ? data.weapons : DEFAULT_WEAPONS.slice(),
+                shields: Array.isArray(data.shields) && data.shields.length ? data.shields : DEFAULT_SHIELDS.slice(),
+                armorStats: data.armorStats && typeof data.armorStats === 'object' ? data.armorStats : {}
+              };
+              try { localStorage.setItem(STORE_KEY, JSON.stringify(catalog)); } catch (e) {}
+              setStatus('Data game dimuat dari content/equipment/catalog.equipment.json', '#6ee7b7');
+            }
+          } else {
+            setStatus('Memakai data bawaan (belum tersimpan di proyek).', '#fde68a');
+          }
+        } catch (e) {
+          setStatus('Mode lokal (server proyek tidak terbaca).', '#fde68a');
+        }
+        // Sinkron ke d.studio agar ikut terbawa saat export karakter
+        if (typeof d !== 'undefined' && d.studio) {
+          d.studio.armorStats = Object.assign({}, d.studio.armorStats || {}, catalog.armorStats || {});
+          d.studio.baseClothes = d.studio.baseClothes || { shirt: d.loadout.shirt || 'tunic_brown', pants: d.loadout.pants || 'cloth_dark' };
+        }
+        renderBody();
+      }
+
+      async function saveCatalog() {
+        catalog.valoriaEquipment = 1;
+        catalog.updatedAt = Date.now();
+        if (typeof d !== 'undefined' && d.studio) {
+          d.studio.armorStats = Object.assign({}, catalog.armorStats || {});
+          syncWeaponTypesToStudio();
+          d.studio.baseClothes = { shirt: d.loadout.shirt || (d.studio.baseClothes && d.studio.baseClothes.shirt) || 'tunic_brown', pants: d.loadout.pants || (d.studio.baseClothes && d.studio.baseClothes.pants) || 'cloth_dark' };
+        }
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(catalog)); } catch (e) {}
+        setStatus('Menyimpan ke server proyek...', '#fde68a');
+        try {
+          const res = await fetch('/api/save/equipment/catalog', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(catalog)
+          });
+          const msg = await res.text();
+          if (!res.ok) throw new Error(msg || String(res.status));
+          setStatus('✓ Tersimpan: ' + msg + ' (klik Simpan Proyek untuk karakter juga)', '#6ee7b7');
+          if (typeof toast === 'function') toast('Katalog senjata & armor tersimpan ke game!', 'ok');
+        } catch (e) {
+          setStatus('Tersimpan lokal, gagal ke server: ' + e.message, '#fda4af');
+          if (typeof toast === 'function') toast('Gagal simpan ke server: ' + e.message, 'err', 3500);
+        }
+      }
+
+      function previewStudioWeapon(studioId, wType) {
+        if (typeof d === 'undefined' || !d.loadout) return;
+        syncWeaponTypesToStudio();
+        const isBow = wType === 'bow' || /bow|panah|busur/i.test(studioId || '');
+        if (bp && bp.BLUEPRINT_CATALOG && bp.BLUEPRINT_CATALOG.weapons && bp.BLUEPRINT_CATALOG.weapons[studioId]) {
+          d.loadout.weapon = studioId;
+        } else if (isBow) {
+          d.loadout.weapon = studioId;
+        } else {
+          if (typeof toast === 'function') toast('Model 3D "' + studioId + '" tidak ditemukan di katalog studio.', 'warn');
+          return;
+        }
+        if (typeof activeSlot !== 'undefined') activeSlot = 'weapon';
+        if (isBow && typeof selectClip === 'function') selectClip('attack');
+        if (typeof rebuild === 'function') rebuild();
+        if (typeof renderLeft === 'function') renderLeft();
+        if (typeof toast === 'function') toast('Preview ' + (isBow ? 'busur: ' : 'senjata: ') + studioId, 'ok', 1500);
+        renderBody();
+      }
+
+      function previewStudioShield(studioId) {
+        if (typeof d === 'undefined' || !d.loadout) return;
+        d.loadout.shield = studioId || 'none';
+        if (typeof activeSlot !== 'undefined') activeSlot = 'shield';
+        if (typeof rebuild === 'function') rebuild();
+        if (typeof renderLeft === 'function') renderLeft();
+        if (typeof toast === 'function') toast('Preview perisai: ' + studioId, 'ok', 1500);
+        renderBody();
+      }
+
+      function renderWeaponsTab(body) {
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+        top.innerHTML = `<div style="font-size:12px;color:#cbd5e1"><b>${catalog.weapons.length}</b> senjata terdaftar di game. Perubahan langsung terbaca di toko, tas, combat &amp; meja enchant.</div>`;
+        const addBtn = document.createElement('button');
+        addBtn.className = 'eq-btn gold';
+        addBtn.type = 'button';
+        addBtn.textContent = '+ Tambah Senjata Baru';
+        addBtn.onclick = () => {
+          const stOpts = getStudioWeaponIds();
+          editingIdx = -2;
+          draftWp = {
+            id: 'senjata_baru_' + (catalog.weapons.length + 1),
+            slot: catalog.weapons.length + 1,
+            name: 'Senjata Baru',
+            shortName: 'Baru',
+            weaponType: 'melee',
+            projectileSpeed: 26,
+            price: 100,
+            damage: 35,
+            range: 2.6,
+            cooldown: 0.42,
+            staminaCost: 10,
+            starter: false,
+            arcColor: '#38bdf8',
+            studioWeapon: (d && d.loadout && d.loadout.weapon) || (stOpts[0] && stOpts[0].id) || 'wooden',
+            cleave: false,
+            cleaveArc: 0.35,
+            parryCritBonus: 0,
+            golemArmorPierce: 0,
+            goblinBonus: 1,
+            desc: 'Senjata buatan Studio Karakter.'
+          };
+          renderBody();
+        };
+        top.appendChild(addBtn);
+        body.appendChild(top);
+
+        if (draftWp) {
+          const form = document.createElement('div');
+          form.className = 'eq-form';
+          const stOpts = getStudioWeaponIds();
+          form.innerHTML = `
+            <div style="font-size:12px;font-weight:700;color:#fde68a">${editingIdx === -2 ? 'Tambah Senjata Baru' : 'Edit Senjata: ' + draftWp.name}</div>
+            <div class="eq-grid">
+              <div class="eq-field" style="grid-column:1 / -1">
+                <label>Ambil Cepat dari Asset Senjata di Studio (Opsional)</label>
+                <select class="eq-sel" id="f-preset">
+                  <option value="">— Pilih asset studio untuk isi ID, Nama &amp; Model 3D otomatis —</option>
+                  ${stOpts.map(o => `<option value="${o.id}" data-label="${(o.label || o.id).replace(/"/g, '&quot;')}">${o.label} (${o.id})</option>`).join('')}
+                </select>
+              </div>
+              <div class="eq-field">
+                <label>ID Senjata (bisa ketik / pilih)</label>
+                <input class="eq-inp" id="f-id" list="f-id-list" value="${draftWp.id}">
+                <datalist id="f-id-list">
+                  ${stOpts.map(o => `<option value="${o.id.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}">${o.label}</option>`).join('')}
+                  ${catalog.weapons.map(w => `<option value="${w.id}">${w.name}</option>`).join('')}
+                </datalist>
+              </div>
+              <div class="eq-field"><label>Nama Lengkap</label><input class="eq-inp" id="f-name" value="${draftWp.name}"></div>
+              <div class="eq-field"><label>Nama Pendek</label><input class="eq-inp" id="f-short" value="${draftWp.shortName || ''}"></div>
+              <div class="eq-field"><label>Model 3D Studio</label><select class="eq-sel" id="f-studio">${stOpts.map(o => `<option value="${o.id}" ${o.id === draftWp.studioWeapon ? 'selected' : ''}>${o.label} (${o.id})</option>`).join('')}</select></div>
+              <div class="eq-field"><label>Tipe Senjata</label><select class="eq-sel" id="f-type"><option value="melee" ${(draftWp.weaponType || 'melee') === 'melee' ? 'selected' : ''}>⚔️ Melee (Pedang/Kapak)</option><option value="bow" ${draftWp.weaponType === 'bow' ? 'selected' : ''}>🏹 Panah / Busur</option></select></div>
+              <div class="eq-field"><label>Kecepatan Panah (m/s)</label><input class="eq-inp" type="number" min="8" max="60" id="f-pspd" value="${draftWp.projectileSpeed || 26}"></div>
+              <div class="eq-field"><label>Damage Dasar</label><input class="eq-inp" type="number" min="1" id="f-dmg" value="${draftWp.damage}"></div>
+              <div class="eq-field"><label>Jangkauan (m)</label><input class="eq-inp" type="number" step="0.1" min="1" max="40" id="f-range" value="${draftWp.range}"></div>
+              <div class="eq-field"><label>Cooldown (dtk)</label><input class="eq-inp" type="number" step="0.02" min="0.12" max="2.5" id="f-cd" value="${draftWp.cooldown}"></div>
+              <div class="eq-field"><label>Stamina / Ayun</label><input class="eq-inp" type="number" min="0" id="f-stam" value="${draftWp.staminaCost || 8}"></div>
+              <div class="eq-field"><label>Harga (Gold)</label><input class="eq-inp" type="number" min="0" id="f-price" value="${draftWp.price}"></div>
+              <div class="eq-field"><label>Slot Hotbar</label><input class="eq-inp" type="number" min="1" max="9" id="f-slot" value="${draftWp.slot}"></div>
+              <div class="eq-field"><label>Warna Tebasan</label><input class="eq-inp" type="color" id="f-col" style="height:32px;padding:2px" value="${/^#[0-9a-f]{6}$/i.test(draftWp.arcColor) ? draftWp.arcColor : '#ffe4a8'}"></div>
+              <div class="eq-field"><label>Bonus Crit (%)</label><input class="eq-inp" type="number" min="0" max="200" id="f-crit" value="${Math.round((draftWp.parryCritBonus || 0) * 100)}"></div>
+              <div class="eq-field"><label>Armor Pierce Golem (%)</label><input class="eq-inp" type="number" min="0" max="100" id="f-pierce" value="${Math.round((draftWp.golemArmorPierce || 0) * 100)}"></div>
+            </div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-starter" ${draftWp.starter ? 'checked' : ''}> Senjata Awal (Starter)</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-cleave" ${draftWp.cleave ? 'checked' : ''}> Cleave (Multi-Target)</label>
+            </div>
+            <div class="eq-field"><label>Deskripsi</label><textarea class="eq-ta" rows="2" id="f-desc">${draftWp.desc || ''}</textarea></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end">
+              <button class="eq-btn" id="f-cancel" type="button">Batal</button>
+              <button class="eq-btn primary" id="f-save" type="button">Simpan Senjata</button>
+            </div>
+          `;
+          const presetSel = form.querySelector('#f-preset');
+          if (presetSel) {
+            presetSel.onchange = () => {
+              const sid = presetSel.value;
+              if (!sid) return;
+              const opt = presetSel.options[presetSel.selectedIndex];
+              const lbl = (opt && opt.dataset.label) || sid;
+              const cleanId = sid.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+              form.querySelector('#f-studio').value = sid;
+              form.querySelector('#f-id').value = cleanId;
+              form.querySelector('#f-name').value = lbl;
+              form.querySelector('#f-short').value = lbl.split(/\s+/).pop() || lbl;
+              setStatus('Data diisi dari asset studio "' + lbl + '". ID masih bisa diedit bebas.', '#7dd3fc');
+            };
+          }
+          const studioSel = form.querySelector('#f-studio');
+          if (studioSel) {
+            studioSel.onchange = () => {
+              const idInp = form.querySelector('#f-id');
+              if (editingIdx === -2 && idInp && /^senjata_baru_\d+$/.test(idInp.value.trim())) {
+                idInp.value = studioSel.value.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+              }
+            };
+          }
+          form.querySelector('#f-cancel').onclick = () => { editingIdx = -1; draftWp = null; renderBody(); };
+          form.querySelector('#f-save').onclick = () => {
+            const rawId = form.querySelector('#f-id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+            if (!rawId) return setStatus('ID senjata tidak boleh kosong.', '#fda4af');
+            const dup = catalog.weapons.findIndex((w, i) => w.id === rawId && i !== editingIdx);
+            if (dup >= 0) return setStatus('ID senjata "' + rawId + '" sudah dipakai.', '#fda4af');
+            const next = {
+              id: rawId,
+              slot: Math.max(1, Number(form.querySelector('#f-slot').value) || 1),
+              name: form.querySelector('#f-name').value.trim() || rawId,
+              shortName: form.querySelector('#f-short').value.trim() || rawId,
+              studioWeapon: form.querySelector('#f-studio').value,
+              weaponType: form.querySelector('#f-type').value === 'bow' ? 'bow' : 'melee',
+              projectileSpeed: form.querySelector('#f-type').value === 'bow' ? Math.max(8, Math.min(60, Number(form.querySelector('#f-pspd').value) || 26)) : 0,
+              damage: Math.max(1, Math.round(Number(form.querySelector('#f-dmg').value) || 10)),
+              range: Math.max(1, Math.min(40, Number(form.querySelector('#f-range').value) || (form.querySelector('#f-type').value === 'bow' ? 18 : 2.4))),
+              cooldown: Math.max(0.12, Math.min(2.5, Number(form.querySelector('#f-cd').value) || 0.45)),
+              staminaCost: Math.max(0, Math.round(Number(form.querySelector('#f-stam').value) || 8)),
+              price: Math.max(0, Math.round(Number(form.querySelector('#f-price').value) || 0)),
+              arcColor: form.querySelector('#f-col').value,
+              parryCritBonus: Math.max(0, (Number(form.querySelector('#f-crit').value) || 0) / 100),
+              golemArmorPierce: Math.max(0, (Number(form.querySelector('#f-pierce').value) || 0) / 100),
+              goblinBonus: draftWp.goblinBonus || 1,
+              cleave: form.querySelector('#f-cleave').checked,
+              cleaveArc: draftWp.cleaveArc || 0.35,
+              starter: form.querySelector('#f-starter').checked,
+              desc: form.querySelector('#f-desc').value.trim()
+            };
+            if (editingIdx === -2) catalog.weapons.push(next);
+            else catalog.weapons[editingIdx] = next;
+            editingIdx = -1;
+            draftWp = null;
+            setStatus('Senjata "' + next.name + '" diperbarui. Jangan lupa klik "Simpan ke Game & Proyek".', '#fde68a');
+            renderBody();
+          };
+          body.appendChild(form);
+        }
+
+        catalog.weapons.forEach((w, idx) => {
+          const isActive = typeof d !== 'undefined' && d.loadout && d.loadout.weapon === w.studioWeapon;
+          const row = document.createElement('div');
+          row.className = 'eq-row' + (editingIdx === idx ? ' editing' : '') + (isActive ? ' active-wp' : '');
+          const badges = [
+            `<span class="eq-badge gold">DMG ${w.damage}</span>`,
+            `<span class="eq-badge">${w.range}m · ${w.cooldown}s</span>`,
+            `<span class="eq-badge">${w.price === 0 ? 'Gratis' : w.price + ' G'}</span>`,
+            w.weaponType === 'bow' ? '<span class="eq-badge" style="background:rgba(251,191,36,0.22);color:#fde68a;border-color:rgba(251,191,36,0.45)">🏹 BOW</span>' : '<span class="eq-badge">MELEE</span>',
+            w.starter ? '<span class="eq-badge green">STARTER</span>' : '',
+            w.cleave ? '<span class="eq-badge red">CLEAVE</span>' : '',
+            w.parryCritBonus > 0 ? `<span class="eq-badge">CRIT +${Math.round(w.parryCritBonus * 100)}%</span>` : '',
+            w.golemArmorPierce > 0 ? `<span class="eq-badge">PIERCE +${Math.round(w.golemArmorPierce * 100)}%</span>` : ''
+          ].filter(Boolean).join(' ');
+          row.innerHTML = `
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${/^#[0-9a-f]{6}$/i.test(w.arcColor) ? w.arcColor : '#ffe4a8'};border:1px solid #fff3"></span>
+                <b style="font-size:13px">${w.name}</b>
+                <span style="font-size:10px;color:#64748b">(${w.id} → 3D: ${w.studioWeapon})</span>
+              </div>
+              <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">${badges}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0">
+              <button class="eq-btn primary" data-act="use" type="button">Pakai</button>
+              <button class="eq-btn" data-act="edit" type="button">Edit</button>
+              <button class="eq-btn danger" data-act="del" type="button">Hapus</button>
+            </div>
+          `;
+          row.querySelector('[data-act="use"]').onclick = () => previewStudioWeapon(w.studioWeapon, w.weaponType);
+          row.querySelector('[data-act="edit"]').onclick = () => { editingIdx = idx; draftWp = Object.assign({}, w); renderBody(); };
+          row.querySelector('[data-act="del"]').onclick = () => {
+            if (catalog.weapons.length <= 1) return setStatus('Minimal harus ada 1 senjata di game.', '#fda4af');
+            if (!confirm(`Hapus senjata "${w.name}" (${w.id}) dari game?`)) return;
+            catalog.weapons.splice(idx, 1);
+            if (editingIdx === idx) { editingIdx = -1; draftWp = null; }
+            setStatus('Senjata dihapus. Klik "Simpan ke Game & Proyek" untuk menerapkan.', '#fde68a');
+            renderBody();
+          };
+          body.appendChild(row);
+        });
+      }
+
+      function renderShieldsTab(body) {
+        catalog.shields = Array.isArray(catalog.shields) ? catalog.shields : [];
+        const top = document.createElement('div');
+        top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+        top.innerHTML = `<div style="font-size:12px;color:#cbd5e1"><b>${catalog.shields.length}</b> perisai terdaftar. DEF perisai ikut menambah total pertahanan karakter di game.</div>`;
+        const addBtn = document.createElement('button');
+        addBtn.className = 'eq-btn gold';
+        addBtn.type = 'button';
+        addBtn.textContent = '+ Tambah Perisai Baru';
+        addBtn.onclick = () => {
+          const shOpts = getStudioShieldIds();
+          editingShIdx = -2;
+          draftSh = {
+            id: 'perisai_baru_' + (catalog.shields.length + 1),
+            name: 'Perisai Baru',
+            studioShield: (d && d.loadout && d.loadout.shield && d.loadout.shield !== 'none' ? d.loadout.shield : (shOpts[0] && shOpts[0].id)) || 'none',
+            price: 60,
+            defense: 10,
+            blockReduction: 72,
+            maxHpBonus: 20,
+            desc: 'Perisai buatan Studio Karakter.'
+          };
+          renderBody();
+        };
+        top.appendChild(addBtn);
+        body.appendChild(top);
+
+        if (draftSh) {
+          const shOpts = getStudioShieldIds();
+          const form = document.createElement('div');
+          form.className = 'eq-form';
+          form.innerHTML = `
+            <div style="font-size:12px;font-weight:700;color:#fde68a">${editingShIdx === -2 ? 'Tambah Perisai Baru' : 'Edit Perisai: ' + draftSh.name}</div>
+            <div class="eq-grid">
+              <div class="eq-field" style="grid-column:1 / -1">
+                <label>Ambil Cepat dari Asset Perisai di Studio</label>
+                <select class="eq-sel" id="sh-preset">
+                  <option value="">— Pilih asset perisai studio untuk isi ID, Nama &amp; Model 3D —</option>
+                  ${shOpts.map(o => `<option value="${o.id}" data-label="${(o.label || o.id).replace(/"/g, '&quot;')}">${o.label} (${o.id})</option>`).join('')}
+                </select>
+              </div>
+              <div class="eq-field"><label>ID Perisai</label><input class="eq-inp" id="sh-id" list="sh-id-list" value="${draftSh.id}"><datalist id="sh-id-list">${shOpts.map(o => `<option value="${o.id.toLowerCase().replace(/[^a-z0-9_-]/g, '_')}">${o.label}</option>`).join('')}</datalist></div>
+              <div class="eq-field"><label>Nama Perisai</label><input class="eq-inp" id="sh-name" value="${draftSh.name}"></div>
+              <div class="eq-field"><label>Model 3D Studio</label><select class="eq-sel" id="sh-studio">${shOpts.map(o => `<option value="${o.id}" ${o.id === draftSh.studioShield ? 'selected' : ''}>${o.label} (${o.id})</option>`).join('')}</select></div>
+              <div class="eq-field"><label>DEF (Pertahanan)</label><input class="eq-inp" type="number" min="0" max="200" id="sh-def" value="${draftSh.defense}"></div>
+              <div class="eq-field"><label>Reduksi Tangkis (%)</label><input class="eq-inp" type="number" min="0" max="95" id="sh-blk" value="${draftSh.blockReduction}"></div>
+              <div class="eq-field"><label>Bonus Max HP</label><input class="eq-inp" type="number" min="0" max="500" id="sh-hp" value="${draftSh.maxHpBonus}"></div>
+              <div class="eq-field"><label>Harga (Gold)</label><input class="eq-inp" type="number" min="0" id="sh-price" value="${draftSh.price}"></div>
+            </div>
+            <div class="eq-field"><label>Deskripsi</label><textarea class="eq-ta" rows="2" id="sh-desc">${draftSh.desc || ''}</textarea></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end">
+              <button class="eq-btn" id="sh-cancel" type="button">Batal</button>
+              <button class="eq-btn primary" id="sh-save" type="button">Simpan Perisai</button>
+            </div>
+          `;
+          const shPreset = form.querySelector('#sh-preset');
+          if (shPreset) {
+            shPreset.onchange = () => {
+              const sid = shPreset.value;
+              if (!sid) return;
+              const opt = shPreset.options[shPreset.selectedIndex];
+              const lbl = (opt && opt.dataset.label) || sid;
+              form.querySelector('#sh-studio').value = sid;
+              form.querySelector('#sh-id').value = sid.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+              form.querySelector('#sh-name').value = lbl;
+            };
+          }
+          form.querySelector('#sh-cancel').onclick = () => { editingShIdx = -1; draftSh = null; renderBody(); };
+          form.querySelector('#sh-save').onclick = () => {
+            const rawId = form.querySelector('#sh-id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+            if (!rawId) return setStatus('ID perisai tidak boleh kosong.', '#fda4af');
+            const next = {
+              id: rawId,
+              name: form.querySelector('#sh-name').value.trim() || rawId,
+              studioShield: form.querySelector('#sh-studio').value,
+              defense: Math.max(0, Math.round(Number(form.querySelector('#sh-def').value) || 0)),
+              blockReduction: Math.max(0, Math.min(95, Math.round(Number(form.querySelector('#sh-blk').value) || 70))),
+              maxHpBonus: Math.max(0, Math.round(Number(form.querySelector('#sh-hp').value) || 0)),
+              price: Math.max(0, Math.round(Number(form.querySelector('#sh-price').value) || 0)),
+              desc: form.querySelector('#sh-desc').value.trim()
+            };
+            if (editingShIdx === -2) catalog.shields.push(next);
+            else catalog.shields[editingShIdx] = next;
+            editingShIdx = -1;
+            draftSh = null;
+            setStatus('Perisai "' + next.name + '" disimpan. Klik "Simpan ke Game & Proyek" untuk menerapkan.', '#fde68a');
+            renderBody();
+          };
+          body.appendChild(form);
+        }
+
+        catalog.shields.forEach((s, idx) => {
+          const isActive = typeof d !== 'undefined' && d.loadout && d.loadout.shield === s.studioShield;
+          const row = document.createElement('div');
+          row.className = 'eq-row' + (editingShIdx === idx ? ' editing' : '') + (isActive ? ' active-wp' : '');
+          row.innerHTML = `
+            <div style="min-width:0;flex:1">
+              <div><b style="font-size:13px">${s.name}</b> <span style="font-size:10px;color:#64748b">(${s.id} → 3D: ${s.studioShield})</span></div>
+              <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
+                <span class="eq-badge gold">+${s.defense} DEF</span>
+                <span class="eq-badge">Tangkis ${s.blockReduction}%</span>
+                <span class="eq-badge green">+${s.maxHpBonus} HP</span>
+                <span class="eq-badge">${s.price === 0 ? 'Gratis' : s.price + ' G'}</span>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-shrink:0">
+              <button class="eq-btn primary" data-act="use" type="button">Pakai</button>
+              <button class="eq-btn" data-act="edit" type="button">Edit</button>
+              <button class="eq-btn danger" data-act="del" type="button">Hapus</button>
+            </div>
+          `;
+          row.querySelector('[data-act="use"]').onclick = () => previewStudioShield(s.studioShield);
+          row.querySelector('[data-act="edit"]').onclick = () => { editingShIdx = idx; draftSh = Object.assign({}, s); renderBody(); };
+          row.querySelector('[data-act="del"]').onclick = () => {
+            if (!confirm(`Hapus perisai "${s.name}" (${s.id})?`)) return;
+            catalog.shields.splice(idx, 1);
+            if (editingShIdx === idx) { editingShIdx = -1; draftSh = null; }
+            setStatus('Perisai dihapus. Klik "Simpan ke Game & Proyek" untuk menerapkan.', '#fde68a');
+            renderBody();
+          };
+          body.appendChild(row);
+        });
+      }
+
+      function renderArmorTab(body) {
+        const totalDef = calcTotalDefense();
+        const reduction = Math.min(40, Math.round(totalDef * 0.4 * 10) / 10);
+        const sum = document.createElement('div');
+        sum.className = 'eq-stat-box';
+        sum.innerHTML = `
+          <div>
+            <div style="font-size:11px;color:#94a3b8;text-transform:uppercase;font-weight:700">Total Pertahanan Karakter Aktif</div>
+            <div style="font-size:20px;font-weight:800;color:#e0f2fe">${totalDef} DEF <span style="font-size:13px;color:#6ee7b7">(${reduction}% reduksi damage)</span></div>
+          </div>
+          <div style="font-size:11px;color:#94a3b8">Rumus game: <code>min(40%, DEF × 0.4%)</code></div>
+        `;
+        body.appendChild(sum);
+
+        ARMOR_SLOTS.forEach(slot => {
+          const id = (typeof d !== 'undefined' && d.loadout && d.loadout[slot]) || 'none';
+          const st = getArmorStat(slot, id);
+          const isBase = !id || id === 'none' || id === 'bare' || id === 'shorts' || id === 'bare_wraps' || id === 'wraps';
+          const row = document.createElement('div');
+          row.className = 'eq-row';
+          row.innerHTML = `
+            <div style="min-width:0;flex:1">
+              <div style="font-size:12px;font-weight:700;color:#f1f5f9">${ARMOR_LABELS[slot]}</div>
+              <div style="font-size:11px;color:#94a3b8">Item aktif: <code style="color:#7dd3fc">${id}</code> ${isBase ? '(polos/dasar)' : ''}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <label style="font-size:11px;display:flex;align-items:center;gap:4px">DEF <input class="eq-inp" type="number" min="0" max="200" style="width:66px;padding:4px 6px" value="${st.defense}" ${isBase ? 'disabled' : ''}></label>
+              <label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="chk-arm" ${st.isArmor ? 'checked' : ''} ${isBase ? 'disabled' : ''}> Armor</label>
+              ${slot === 'torso' ? `<label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="chk-hide" ${st.hidesShirt ? 'checked' : ''} ${isBase ? 'disabled' : ''}> Sembunyikan Baju</label>` : ''}
+              ${slot === 'legs' ? `<label style="font-size:11px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" class="chk-hide" ${st.hidesPants ? 'checked' : ''} ${isBase ? 'disabled' : ''}> Sembunyikan Celana</label>` : ''}
+            </div>
+          `;
+          if (!isBase) {
+            const defInp = row.querySelector('input[type="number"]');
+            const armChk = row.querySelector('.chk-arm');
+            const hideChk = row.querySelector('.chk-hide');
+            defInp.onchange = () => { setArmorStat(slot, id, { defense: Math.max(0, Math.round(Number(defInp.value) || 0)) }); renderBody(); };
+            armChk.onchange = () => { setArmorStat(slot, id, { isArmor: armChk.checked }); renderBody(); };
+            if (hideChk) {
+              hideChk.onchange = () => {
+                setArmorStat(slot, id, slot === 'torso' ? { hidesShirt: hideChk.checked } : { hidesPants: hideChk.checked });
+                renderBody();
+              };
+            }
+          }
+          body.appendChild(row);
+        });
+      }
+
+      function renderClothesTab(body) {
+        const bc = (typeof d !== 'undefined' && d.studio && d.studio.baseClothes) || { shirt: 'none', pants: 'none' };
+        const state = (typeof model !== 'undefined' && model && model.userData && model.userData.baseClothesState) || {};
+        const curTorso = (typeof d !== 'undefined' && d.loadout && d.loadout.torso) || 'none';
+        const curLegs = (typeof d !== 'undefined' && d.loadout && d.loadout.legs) || 'none';
+
+        const intro = document.createElement('div');
+        intro.className = 'eq-stat-box';
+        intro.innerHTML = `<div style="font-size:12px;color:#cbd5e1"><b>Baju</b> dan <b>Celana</b> terpisah dari Armor. Ketika Armor Dada dipakai, <b>Baju otomatis disembunyikan</b>. Ketika Armor Kaki dipakai, <b>Celana otomatis disembunyikan</b> — berlaku di Studio Karakter maupun di Game.</div>`;
+        body.appendChild(intro);
+
+        const makeCard = (kind, title, opts, curVal, isHiddenByArmor, armorSlot, armorCur, emptyId) => {
+          const card = document.createElement('div');
+          card.className = 'eq-row';
+          card.style.flexDirection = 'column';
+          card.style.alignItems = 'stretch';
+          card.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <div>
+                <b style="font-size:13px">${title}</b>
+                <span class="eq-badge ${isHiddenByArmor ? 'red' : 'green'}" style="margin-left:6px">${isHiddenByArmor ? 'DISEMBUNYIKAN (Armor aktif)' : 'TERLIHAT'}</span>
+              </div>
+              <button class="eq-btn" type="button" data-act="toggle-armor">${armorCur !== emptyId && armorCur !== 'none' ? 'Lepas Armor ' + (armorSlot === 'torso' ? 'Dada' : 'Kaki') + ' (Tes)' : 'Armor sedang lepas'}</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+              <select class="eq-sel" style="max-width:280px">${opts.map(o => `<option value="${o.id}" ${o.id === curVal ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
+              <span style="font-size:11px;color:#94a3b8">Slot armor terkait: <code>${armorSlot}:${armorCur}</code></span>
+            </div>
+          `;
+          card.querySelector('select').onchange = (e) => {
+            const val = e.target.value;
+            if (typeof d !== 'undefined' && d.studio) {
+              d.studio.baseClothes = d.studio.baseClothes || { shirt: 'none', pants: 'none' };
+              d.studio.baseClothes[kind] = val;
+              d.loadout[kind] = val;
+              if (typeof rebuild === 'function') rebuild();
+              if (typeof markDirty === 'function') markDirty(true);
+            }
+            renderBody();
+          };
+          const toggleBtn = card.querySelector('[data-act="toggle-armor"]');
+          toggleBtn.onclick = () => {
+            if (typeof d === 'undefined' || !d.loadout) return;
+            if (armorCur !== emptyId && armorCur !== 'none') {
+              d.studio.__prevArmor = d.studio.__prevArmor || {};
+              d.studio.__prevArmor[armorSlot] = armorCur;
+              d.loadout[armorSlot] = emptyId;
+            } else if (d.studio.__prevArmor && d.studio.__prevArmor[armorSlot]) {
+              d.loadout[armorSlot] = d.studio.__prevArmor[armorSlot];
+            }
+            if (typeof rebuild === 'function') rebuild();
+            if (typeof renderLeft === 'function') renderLeft();
+            if (typeof markDirty === 'function') markDirty(true);
+            renderBody();
+          };
+          return card;
+        };
+
+        const curShirt = (typeof d !== 'undefined' && d.loadout && d.loadout.shirt) || bc.shirt || 'none';
+        const curPants = (typeof d !== 'undefined' && d.loadout && d.loadout.pants) || bc.pants || 'none';
+        body.appendChild(makeCard('shirt', '👕 Baju Dasar (Shirt)', SHIRT_OPTS, curShirt, !!state.chestArmorWorn, 'torso', curTorso, 'bare'));
+        body.appendChild(makeCard('pants', '👖 Celana Dasar (Pants)', PANTS_OPTS, curPants, !!state.legsArmorWorn, 'legs', curLegs, 'shorts'));
+      }
+
+      function renderBody() {
+        const body = document.getElementById('eq-body');
+        if (!body) return;
+        body.innerHTML = '';
+        document.querySelectorAll('.eq-tab').forEach(b => b.classList.toggle('active', b.dataset.eqtab === activeTab));
+        if (activeTab === 'weapons') renderWeaponsTab(body);
+        else if (activeTab === 'shields') renderShieldsTab(body);
+        else if (activeTab === 'armor') renderArmorTab(body);
+        else renderClothesTab(body);
+      }
+
+      function openModal() {
+        document.getElementById('eq-modal').classList.add('open');
+        loadCatalog();
+      }
+      function closeModal() {
+        document.getElementById('eq-modal').classList.remove('open');
+      }
+
+      document.getElementById('eq-close').onclick = closeModal;
+      document.getElementById('eq-modal').onclick = (e) => { if (e.target.id === 'eq-modal') closeModal(); };
+      document.getElementById('eq-reload').onclick = loadCatalog;
+      document.getElementById('eq-save').onclick = saveCatalog;
+      document.querySelectorAll('.eq-tab').forEach(b => b.onclick = () => { activeTab = b.dataset.eqtab; editingIdx = -1; draftWp = null; renderBody(); });
+      ['keydown', 'keyup', 'keypress'].forEach(ev => document.getElementById('eq-modal').addEventListener(ev, e => e.stopPropagation()));
+
+      window.addEventListener('DOMContentLoaded', () => setTimeout(injectBtn, 150));
+      setTimeout(injectBtn, 300);
+    })();
+  </script>
+  <!-- GAME EQUIPMENT MANAGER (selesai) -->
+</body>
+
+</html>

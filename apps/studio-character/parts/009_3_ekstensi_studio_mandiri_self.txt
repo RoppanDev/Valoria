@@ -15,6 +15,9 @@
       X.aura = X.aura || {};
       X.clips = X.clips || [];
       X.hidden = X.hidden || [];
+      X.armorStats = X.armorStats || {};
+      X.baseClothes = X.baseClothes || { shirt: 'none', pants: 'none' };
+      X.weaponTypes = X.weaponTypes || {};
 
       // Klip animasi custom: daftarkan supaya muncul di studio, preview, dan game
       X.clips.forEach(c => { if (!BP.ANIM_NAMES.includes(c.id)) BP.ANIM_NAMES.push(c.id); });
@@ -772,6 +775,218 @@
           anims.push(...ctx.auto);
         });
         g.userData.vfx = itemVfx; g.userData.sfx = itemSfx;
+        // ---- Baju & Celana Dasar Terpisah (Fitted Shell + Auto-Hide saat Armor Dipakai) ----
+        (function applyBaseClothes() {
+          const pp = g.userData.parts || {};
+          const curLo = lo || g.userData.loadout || {};
+          const bc = X.baseClothes || { shirt: 'none', pants: 'none' };
+          const stats = X.armorStats || {};
+          const SHIRT_PAL = {
+            tunic_brown: 0x6b4d35,
+            linen_white: 0xd9d2c5,
+            adventurer_green: 0x385e43,
+            royal_blue: 0x2b4d82
+          };
+          const PANTS_PAL = {
+            cloth_dark: 0x342f2d,
+            leather_brown: 0x5c3f2a,
+            ranger_green: 0x3a4a37,
+            noble_slate: 0x364152
+          };
+          const torsoId = curLo.torso || 'none';
+          const legsId = curLo.legs || 'none';
+          const torsoMeta = stats['torso:' + torsoId];
+          const legsMeta = stats['legs:' + legsId];
+          const chestArmorWorn = torsoId !== 'none' && torsoId !== 'bare'
+            && (!torsoMeta || (torsoMeta.isArmor !== false && torsoMeta.hidesShirt !== false));
+          const legsArmorWorn = legsId !== 'none' && legsId !== 'shorts'
+            && (!legsMeta || (legsMeta.isArmor !== false && legsMeta.hidesPants !== false));
+
+          const shirtId = curLo.shirt !== undefined ? curLo.shirt : (bc.shirt || 'none');
+          const pantsId = curLo.pants !== undefined ? curLo.pants : (bc.pants || 'none');
+          const shirtCol = SHIRT_PAL[shirtId];
+          const pantsCol = PANTS_PAL[pantsId];
+
+          // Duplikasi mesh tubuh asli & kembangkan sedikit searah normal agar pas tanpa tembus
+          const makeShell = (parent, name, color, offset, skipSet, yFilter) => {
+            if (!parent) return;
+            const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.86, metalness: 0.04, side: THREE.DoubleSide });
+            const targets = [];
+            parent.children.forEach(ch => {
+              if (!ch.isMesh || !ch.geometry || ch.name === 'fx' || ch.name === 'baseShirtLayer' || ch.name === 'basePantsLayer') return;
+              if (ch.userData && (ch.userData.hidden || ch.userData.slot === 'face')) return;
+              if (skipSet && skipSet.has(ch)) return;
+              if (ch.geometry.attributes && ch.geometry.attributes.position) targets.push(ch);
+            });
+            targets.forEach(srcMesh => {
+              const geo = srcMesh.geometry.clone();
+              if (!geo.attributes.normal) geo.computeVertexNormals();
+              const pos = geo.attributes.position;
+              const nor = geo.attributes.normal;
+              if (pos && nor) {
+                for (let i = 0; i < pos.count; i++) {
+                  const y = pos.getY(i);
+                  if (yFilter && !yFilter(y, srcMesh)) continue;
+                  pos.setXYZ(
+                    i,
+                    pos.getX(i) + nor.getX(i) * offset,
+                    y + nor.getY(i) * offset,
+                    pos.getZ(i) + nor.getZ(i) * offset
+                  );
+                }
+                pos.needsUpdate = true;
+              }
+              const shell = new THREE.Mesh(geo, mat);
+              shell.name = name;
+              shell.position.copy(srcMesh.position);
+              shell.rotation.copy(srcMesh.rotation);
+              shell.scale.copy(srcMesh.scale);
+              shell.castShadow = true;
+              shell.receiveShadow = true;
+              parent.add(shell);
+            });
+          };
+
+          const shirtVisible = shirtCol !== undefined && !chestArmorWorn;
+          if (shirtVisible) {
+            makeShell(pp.torso, 'baseShirtLayer', shirtCol, 0.014, new Set([pp.head, pp.capePivot, pp.legR, pp.legL, pp.armR, pp.armL]));
+            makeShell(pp.armR, 'baseShirtLayer', shirtCol, 0.012, new Set([pp.forearmR]));
+            makeShell(pp.armL, 'baseShirtLayer', shirtCol, 0.012, new Set([pp.forearmL]));
+          }
+
+          const pantsVisible = pantsCol !== undefined && !legsArmorWorn;
+          if (pantsVisible) {
+            makeShell(pp.legR, 'basePantsLayer', pantsCol, 0.014, new Set([pp.shinR]));
+            makeShell(pp.legL, 'basePantsLayer', pantsCol, 0.014, new Set([pp.shinL]));
+          }
+
+          g.userData.baseClothesState = {
+            shirt: shirtId, pants: pantsId,
+            shirtVisible, pantsVisible,
+            chestArmorWorn, legsArmorWorn
+          };
+        })();
+        // ---- Busur & Animasi Panah (otomatis aktif untuk senjata bertipe 'bow') ----
+        (function applyBowSupport() {
+          const curLo = lo || g.userData.loadout || {};
+          const wid = String(curLo.weapon || '');
+          const isBow = (X.weaponTypes && X.weaponTypes[wid] === 'bow') || /bow|panah|busur/i.test(wid);
+          g.userData.weaponType = isBow ? 'bow' : 'melee';
+          if (!isBow) return;
+          const pp = g.userData.parts || {};
+          const host = pp.weaponMesh || pp.forearmR;
+          if (!host) return;
+          // Buat visual busur prosedural bila belum ada mesh senjata kustom
+          let hasCustomMesh = false;
+          host.traverse(o => { if (o.isMesh && o.name !== 'fx') hasCustomMesh = true; });
+          let stringLine = null, arrowGrp = null;
+          if (!hasCustomMesh) {
+            const bowGrp = new THREE.Group();
+            bowGrp.name = 'bowProcedural';
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.78, metalness: 0.08 });
+            const gripMat = new THREE.MeshStandardMaterial({ color: 0x2f1d10, roughness: 0.9 });
+            const strMat = new THREE.LineBasicMaterial({ color: 0xe5e7eb });
+            const curve = new THREE.CatmullRomCurve3([
+              new THREE.Vector3(0, -0.52, -0.14),
+              new THREE.Vector3(0, -0.26, 0.04),
+              new THREE.Vector3(0, 0, 0.08),
+              new THREE.Vector3(0, 0.26, 0.04),
+              new THREE.Vector3(0, 0.52, -0.14)
+            ]);
+            const stave = new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.022, 6, false), woodMat);
+            stave.castShadow = true;
+            bowGrp.add(stave);
+            const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.14, 8), gripMat);
+            grip.position.set(0, 0, 0.08);
+            bowGrp.add(grip);
+
+            const sGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+              0, -0.52, -0.14,  0, 0, -0.14,  0, 0.52, -0.14
+            ]), 3));
+            stringLine = new THREE.Line(sGeo, strMat);
+            bowGrp.add(stringLine);
+
+            arrowGrp = new THREE.Group();
+            const shaft = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.008, 0.008, 0.62, 6),
+              new THREE.MeshStandardMaterial({ color: 0xc29b61, roughness: 0.7 })
+            );
+            shaft.rotation.x = Math.PI / 2;
+            shaft.position.set(0, 0, 0.17);
+            const tip = new THREE.Mesh(
+              new THREE.ConeGeometry(0.022, 0.08, 5),
+              new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.7, roughness: 0.25 })
+            );
+            tip.rotation.x = Math.PI / 2;
+            tip.position.set(0, 0, 0.50);
+            const fletch = new THREE.Mesh(
+              new THREE.BoxGeometry(0.048, 0.012, 0.10),
+              new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 })
+            );
+            fletch.position.set(0, 0, -0.09);
+            arrowGrp.add(shaft, tip, fletch);
+            bowGrp.add(arrowGrp);
+            // Orientasi busur tegak ke depan
+            bowGrp.rotation.set(0, 0, 0);
+            host.add(bowGrp);
+          }
+
+          // Animasi tarik busur & lepas panah saat klip 'attack' diputar
+          const prevAnim = g.userData.fx || [];
+          g.userData.fx = prevAnim.concat([[host, (o, t) => {
+            if (g.userData.anim !== 'attack') {
+              if (stringLine) {
+                const pos = stringLine.geometry.attributes.position;
+                pos.setXYZ(1, 0, 0, -0.14);
+                pos.needsUpdate = true;
+              }
+              if (arrowGrp) { arrowGrp.visible = true; arrowGrp.position.set(0, 0, 0); }
+              return;
+            }
+            const phase = (t % 0.85) / 0.85;
+            let draw = 0;
+            if (phase < 0.62) {
+              draw = Math.sin((phase / 0.62) * Math.PI * 0.5);
+            } else if (phase < 0.76) {
+              draw = 1 - (phase - 0.62) / 0.14;
+            } else {
+              draw = 0;
+            }
+            if (pp.torso) {
+              pp.torso.rotation.y = -0.32 * (0.4 + 0.6 * draw);
+              pp.torso.rotation.x = -0.05 * draw;
+            }
+            if (pp.head) {
+              pp.head.rotation.y = 0.28 * (0.4 + 0.6 * draw);
+            }
+            if (pp.armL) {
+              pp.armL.rotation.set(-1.35, 0.25, 0.12);
+            }
+            if (pp.forearmL) {
+              pp.forearmL.rotation.set(-0.22, 0, 0);
+            }
+            if (pp.armR) {
+              pp.armR.rotation.set(-1.42, -0.25 - 0.35 * draw, -0.18);
+            }
+            if (pp.forearmR) {
+              pp.forearmR.rotation.set(-0.45 - 1.15 * draw, 0, 0);
+            }
+            if (stringLine) {
+              const pullZ = -0.14 - 0.28 * draw;
+              const pos = stringLine.geometry.attributes.position;
+              pos.setXYZ(1, 0, 0, pullZ);
+              pos.needsUpdate = true;
+            }
+            if (arrowGrp) {
+              if (phase >= 0.64 && phase < 0.90) {
+                arrowGrp.visible = false;
+              } else {
+                arrowGrp.visible = true;
+                arrowGrp.position.set(0, 0, -0.26 * draw);
+              }
+            }
+          }]]);
+        })();
         fx(g, lo || {});
         anims.forEach(([obj, fn]) => {
           let last = 0;
