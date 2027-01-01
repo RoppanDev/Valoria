@@ -166,7 +166,8 @@
               SoundEngine.parry();
               return { type: 'parry', amount: 0 };
             }
-            const reduction = Math.min(0.88, CONFIG.player.blockDamageReduction + this.shieldPurchases * CONFIG.player.blockShieldBonusPerTier);
+            const perisai = window.ValoriaEquipment && window.ValoriaEquipment.getShield(this.equippedShieldId);
+            const reduction = Math.min(0.95, (perisai ? perisai.blockReduction / 100 : CONFIG.player.blockDamageReduction) + this.shieldPurchases * CONFIG.player.blockShieldBonusPerTier);
             const chip = Math.max(1, Math.round(incoming * (1 - reduction)));
             const staminaCost = clamp(Math.round(incoming * CONFIG.player.blockStaminaCostMult), CONFIG.player.blockStaminaMinCost, CONFIG.player.blockStaminaMaxCost);
             this.stamina = Math.max(0, this.stamina - staminaCost);

@@ -1,12 +1,12 @@
         _selectWeaponSlot(nomor) {
           const id = UI.hotbar(this.player)[nomor - 1], w = CONFIG.weapons.find((x) => x.id === id);
           if (!w) return;
-          this._pakaiSenjata(w.slot);
+          this._pakaiSenjata(w.id);
           UI.renderWeaponBar(this.player, (n) => this._selectWeaponSlot(n));
         }
 
-        _pakaiSenjata(slotNumber) {
-          const weapon = CONFIG.weapons.find((w) => w.slot === slotNumber);
+        _pakaiSenjata(weaponId) {
+          const weapon = CONFIG.weapons.find((w) => w.id === weaponId);
           if (!weapon) return;
           if (!this.player.ownedWeapons.has(weapon.id)) { SoundEngine.error(); UI.showToast(`${weapon.name} belum dimiliki (${weapon.price} Gold)`, 'error'); return; }
           if (this.player.equippedWeaponId !== weapon.id) {
@@ -25,6 +25,8 @@
             this.player.gold -= weapon.price;
             this.player.ownedWeapons.add(weapon.id);
             this.player.equipWeapon(weapon.id, true);
+            const hot = UI.hotbar(this.player), kosong = hot.findIndex((x, i) => i < 4 && !x);
+            if (kosong >= 0) { hot[kosong] = weapon.id; try { localStorage.setItem('valoria_hotbar_v1', JSON.stringify(hot)); } catch (e) {} }
             SoundEngine.buy();
             UI.pushLoot(weapon.name, 1, { kind: 'buy', icon: '⚔', note: `Dibeli · -${weapon.price} G` });
           }

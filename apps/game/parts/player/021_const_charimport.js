@@ -29,7 +29,7 @@
           d.core=followTerrain(d.core); const bp=new Function(d.core+'\nreturn BP;')(),fn=new Function('return ('+d.build+')')();
           Object.keys(d.anims).forEach(n=>bp.compiledAnims()[n]=new Function('p','model','animTime','elapsed','state','ctx',d.anims[n]));
           if(d.studio)d.studio=followTerrain(d.studio);
-          fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
+          window.ValoriaBow&&window.ValoriaBow.install(bp); window.ValoriaAttack&&window.ValoriaAttack.install(bp); fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
         }
         const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});
         function loadoutFor(p){
@@ -56,7 +56,8 @@
         function getCatalog(){return data&&BP?BP.BLUEPRINT_CATALOG:null;}
         function setPart(p,slot,id){
           const cat=getCatalog();
-          if(!cat||!cat[slot]||!cat[slot][id])return false;
+          const daftar=cat&&(cat[slot]||cat[slot+'s']);
+          if(!daftar||!daftar[id])return false;
           p.studioParts=p.studioParts||{};
           p.studioParts[slot]=id;
           try{localStorage.setItem(KEY,JSON.stringify({d:data,base}));}catch(e){}
@@ -203,6 +204,7 @@
           if(anim==='block'&&!st.kontak)st.parryShown=false;
           const klip=!(anim in RENANG)||((data.studio&&data.studio.clips)||[]).some(k=>k.id===anim);
           if((anim in RENANG)||(fresh&&wasSwim)){m.rotation.set(0,0,0);m.position.set(0,0,0);}
+          m.userData.attackStyle=p.equippedWeapon.attackAnim||(window.ValoriaAttack&&window.ValoriaAttack.tebak(p.equippedWeapon.id));
           pose(m,klip?anim:'idle',t,safeEl,st);
           if(!klip)gayaRenang(m,anim,t);
           const rawVy=p.inWater?Math.max(-4.5,Math.min(3.5,Number.isFinite(p.velocityY)?p.velocityY:0)):0;

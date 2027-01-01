@@ -123,6 +123,8 @@
     </div>
   </div>
 
+  <script src="/shared/bow.js"></script>
+  <script src="/shared/attack.js"></script>
   <script>
     (() => {
       const CATALOG_URL = '/content/equipment/catalog.equipment.json';
@@ -161,6 +163,68 @@
       let activeTab = 'weapons';
       let editingIdx = -1; // -1 none, -2 new, >=0 edit index
       let draftWp = null;
+
+      const BOW_SLIDERS = [['length', 'Panjang', 0.6, 1.8, 0.01], ['curve', 'Lengkungan', 0.08, 0.4, 0.01], ['recurve', 'Ujung Balik', 0, 0.22, 0.01], ['thick', 'Tebal', 0.012, 0.05, 0.002], ['arrowLen', 'Panjang Panah', 0.4, 0.95, 0.01]];
+      const BOW_COLORS = [['wood', 'Kayu'], ['grip', 'Pegangan'], ['string', 'Tali'], ['arrow', 'Batang Panah'], ['tip', 'Mata Panah'], ['fletch', 'Bulu']];
+      const exampleBows = () => window.ValoriaBow.examples.map(b => Object.assign({}, b));
+
+      function applyBows() {
+        if (typeof bp === 'undefined' || !window.ValoriaBow) return;
+        window.ValoriaBow.install(bp, catalog.bows || exampleBows());
+        window.ValoriaAttack.install(bp);
+        window.ValoriaAttack.setWeapons(catalog.weapons);
+      }
+
+      function showBow(id) {
+        applyBows();
+        d.loadout.weapon = id;
+        if (typeof selectClip === 'function') selectClip('attack');
+        if (typeof rebuild === 'function') rebuild();
+      }
+
+      function bowEditor(form) {
+        const box = document.createElement('div');
+        box.className = 'eq-form';
+        const sel = form.querySelector('#f-studio');
+        const type = form.querySelector('#f-type');
+        const draw = () => {
+          box.style.display = type.value === 'bow' ? '' : 'none';
+          if (type.value !== 'bow') return;
+          catalog.bows = catalog.bows || exampleBows();
+          let id = sel.value;
+          let spec = catalog.bows.find(b => b.id === id);
+          if (!spec) {
+            id = (form.querySelector('#f-id').value.trim() || 'bow_baru').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+            if (!/bow|busur|panah/.test(id)) id = 'bow_' + id;
+            spec = catalog.bows.find(b => b.id === id);
+            if (!spec) { spec = Object.assign({}, window.ValoriaBow.DEF, { id, name: form.querySelector('#f-name').value || id }); catalog.bows.push(spec); }
+            if (![...sel.options].some(o => o.value === id)) sel.add(new Option(spec.name + ' (' + id + ')', id));
+            sel.value = id;
+          }
+          box.innerHTML = '<div style="font-size:12px;font-weight:700;color:#fde68a">🏹 Bentuk Busur: ' + spec.id + '</div>'
+            + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px">Mulai dari contoh: ' + window.ValoriaBow.examples.map(b => '<button type="button" class="eq-btn" data-ex="' + b.id + '">' + b.name + '</button>').join('') + '</div>'
+            + '<div class="eq-grid">'
+            + BOW_SLIDERS.map(([k, l, a, z, s]) => '<div class="eq-field"><label>' + l + '</label><input type="range" style="width:100%" data-k="' + k + '" min="' + a + '" max="' + z + '" step="' + s + '" value="' + spec[k] + '"></div>').join('')
+            + BOW_COLORS.map(([k, l]) => '<div class="eq-field"><label>' + l + '</label><input type="color" class="eq-inp" style="height:32px;padding:2px" data-k="' + k + '" value="' + spec[k] + '"></div>').join('')
+            + '</div><div style="font-size:11px;color:#94a3b8">Hasilnya langsung tampil di karakter di belakang jendela ini. Klik "Lihat" untuk menutup sementara.</div>'
+            + '<div><button type="button" class="eq-btn primary" data-look>👁 Lihat</button></div>';
+          box.querySelectorAll('[data-k]').forEach(inp => inp.oninput = () => {
+            spec[inp.dataset.k] = inp.type === 'range' ? Number(inp.value) : inp.value;
+            showBow(spec.id);
+          });
+          box.querySelectorAll('[data-ex]').forEach(btn => btn.onclick = () => {
+            const ex = window.ValoriaBow.examples.find(b => b.id === btn.dataset.ex);
+            Object.assign(spec, ex, { id: spec.id, name: spec.name });
+            draw();
+          });
+          box.querySelector('[data-look]').onclick = closeModal;
+          showBow(spec.id);
+        };
+        type.addEventListener('change', draw);
+        sel.addEventListener('change', draw);
+        form.insertBefore(box, form.querySelector('#f-desc').parentElement);
+        draw();
+      }
 
       function injectBtn() {
         const header = document.getElementById('top-header');
@@ -300,6 +364,7 @@
                 updatedAt: data.updatedAt || Date.now(),
                 weapons: Array.isArray(data.weapons) && data.weapons.length ? data.weapons : DEFAULT_WEAPONS.slice(),
                 shields: Array.isArray(data.shields) && data.shields.length ? data.shields : DEFAULT_SHIELDS.slice(),
+                bows: Array.isArray(data.bows) && data.bows.length ? data.bows : exampleBows(),
                 armorStats: data.armorStats && typeof data.armorStats === 'object' ? data.armorStats : {}
               };
               try { localStorage.setItem(STORE_KEY, JSON.stringify(catalog)); } catch (e) {}
@@ -316,6 +381,7 @@
           d.studio.armorStats = Object.assign({}, d.studio.armorStats || {}, catalog.armorStats || {});
           d.studio.baseClothes = d.studio.baseClothes || { shirt: d.loadout.shirt || 'tunic_brown', pants: d.loadout.pants || 'cloth_dark' };
         }
+        applyBows();
         renderBody();
       }
 
@@ -439,6 +505,7 @@
               <div class="eq-field"><label>Nama Pendek</label><input class="eq-inp" id="f-short" value="${draftWp.shortName || ''}"></div>
               <div class="eq-field"><label>Model 3D Studio</label><select class="eq-sel" id="f-studio">${stOpts.map(o => `<option value="${o.id}" ${o.id === draftWp.studioWeapon ? 'selected' : ''}>${o.label} (${o.id})</option>`).join('')}</select></div>
               <div class="eq-field"><label>Tipe Senjata</label><select class="eq-sel" id="f-type"><option value="melee" ${(draftWp.weaponType || 'melee') === 'melee' ? 'selected' : ''}>⚔️ Melee (Pedang/Kapak)</option><option value="bow" ${draftWp.weaponType === 'bow' ? 'selected' : ''}>🏹 Panah / Busur</option></select></div>
+              <div class="eq-field"><label>Gaya Serang (melee)</label><select class="eq-sel" id="f-anim">${Object.entries(window.ValoriaAttack.STYLES).map(([k, l]) => `<option value="${k}" ${k === (draftWp.attackAnim || window.ValoriaAttack.tebak(draftWp.id)) ? 'selected' : ''}>${l}</option>`).join('')}</select><button type="button" class="eq-btn" id="f-anim-see" style="margin-top:4px;width:100%">▶ Lihat animasi</button></div>
               <div class="eq-field"><label>Kecepatan Panah (m/s)</label><input class="eq-inp" type="number" min="8" max="60" id="f-pspd" value="${draftWp.projectileSpeed || 26}"></div>
               <div class="eq-field"><label>Damage Dasar</label><input class="eq-inp" type="number" min="1" id="f-dmg" value="${draftWp.damage}"></div>
               <div class="eq-field"><label>Jangkauan (m)</label><input class="eq-inp" type="number" step="0.1" min="1" max="40" id="f-range" value="${draftWp.range}"></div>
@@ -452,6 +519,7 @@
             </div>
             <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12px">
               <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-starter" ${draftWp.starter ? 'checked' : ''}> Senjata Awal (Starter)</label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-sold" ${draftWp.sold !== false ? 'checked' : ''}> Dijual di Toko Pandai Besi</label>
               <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-cleave" ${draftWp.cleave ? 'checked' : ''}> Cleave (Multi-Target)</label>
             </div>
             <div class="eq-field"><label>Deskripsi</label><textarea class="eq-ta" rows="2" id="f-desc">${draftWp.desc || ''}</textarea></div>
@@ -484,6 +552,12 @@
               }
             };
           }
+          form.querySelector('#f-anim-see').onclick = () => {
+            applyBows();
+            window.ValoriaAttack.preview = form.querySelector('#f-anim').value;
+            if (typeof selectClip === 'function') selectClip('attack');
+            closeModal();
+          };
           form.querySelector('#f-cancel').onclick = () => { editingIdx = -1; draftWp = null; renderBody(); };
           form.querySelector('#f-save').onclick = () => {
             const rawId = form.querySelector('#f-id').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
@@ -510,16 +584,20 @@
               cleave: form.querySelector('#f-cleave').checked,
               cleaveArc: draftWp.cleaveArc || 0.35,
               starter: form.querySelector('#f-starter').checked,
+              sold: form.querySelector('#f-sold').checked,
+              attackAnim: form.querySelector('#f-anim').value,
               desc: form.querySelector('#f-desc').value.trim()
             };
             if (editingIdx === -2) catalog.weapons.push(next);
             else catalog.weapons[editingIdx] = next;
             editingIdx = -1;
             draftWp = null;
+            applyBows();
             setStatus('Senjata "' + next.name + '" diperbarui. Jangan lupa klik "Simpan ke Game & Proyek".', '#fde68a');
             renderBody();
           };
           body.appendChild(form);
+          bowEditor(form);
         }
 
         catalog.weapons.forEach((w, idx) => {
@@ -532,6 +610,7 @@
             `<span class="eq-badge">${w.price === 0 ? 'Gratis' : w.price + ' G'}</span>`,
             w.weaponType === 'bow' ? '<span class="eq-badge" style="background:rgba(251,191,36,0.22);color:#fde68a;border-color:rgba(251,191,36,0.45)">🏹 BOW</span>' : '<span class="eq-badge">MELEE</span>',
             w.starter ? '<span class="eq-badge green">STARTER</span>' : '',
+            w.sold === false ? '<span class="eq-badge red">TIDAK DIJUAL</span>' : '<span class="eq-badge green">DI TOKO</span>',
             w.cleave ? '<span class="eq-badge red">CLEAVE</span>' : '',
             w.parryCritBonus > 0 ? `<span class="eq-badge">CRIT +${Math.round(w.parryCritBonus * 100)}%</span>` : '',
             w.golemArmorPierce > 0 ? `<span class="eq-badge">PIERCE +${Math.round(w.golemArmorPierce * 100)}%</span>` : ''
@@ -614,6 +693,7 @@
               <div class="eq-field"><label>Bonus Max HP</label><input class="eq-inp" type="number" min="0" max="500" id="sh-hp" value="${draftSh.maxHpBonus}"></div>
               <div class="eq-field"><label>Harga (Gold)</label><input class="eq-inp" type="number" min="0" id="sh-price" value="${draftSh.price}"></div>
             </div>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px"><input type="checkbox" id="sh-sold" ${draftSh.sold !== false ? 'checked' : ''}> Dijual di Toko Pandai Besi</label>
             <div class="eq-field"><label>Deskripsi</label><textarea class="eq-ta" rows="2" id="sh-desc">${draftSh.desc || ''}</textarea></div>
             <div style="display:flex;gap:8px;justify-content:flex-end">
               <button class="eq-btn" id="sh-cancel" type="button">Batal</button>
@@ -644,6 +724,7 @@
               blockReduction: Math.max(0, Math.min(95, Math.round(Number(form.querySelector('#sh-blk').value) || 70))),
               maxHpBonus: Math.max(0, Math.round(Number(form.querySelector('#sh-hp').value) || 0)),
               price: Math.max(0, Math.round(Number(form.querySelector('#sh-price').value) || 0)),
+              sold: form.querySelector('#sh-sold').checked,
               desc: form.querySelector('#sh-desc').value.trim()
             };
             if (editingShIdx === -2) catalog.shields.push(next);
@@ -814,7 +895,9 @@
       }
 
       function openModal() {
+        if (window.ValoriaAttack) window.ValoriaAttack.preview = null;
         document.getElementById('eq-modal').classList.add('open');
+        if (draftWp || draftSh) return;
         loadCatalog();
       }
       function closeModal() {

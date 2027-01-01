@@ -21,6 +21,7 @@ fn kind_info(kind: &str) -> Option<(&'static str, &'static str, &'static str)> {
         "creatures" => Some(("creatures", ".creature.json", "valoriaCreature")),
         "studio" => Some(("studio", ".studio.json", "valoriaStudio")),
         "maps" => Some(("maps", ".map.json", "valoriaMap")),
+        "equipment" => Some(("equipment", ".equipment.json", "valoriaEquipment")),
         _ => None,
     }
 }

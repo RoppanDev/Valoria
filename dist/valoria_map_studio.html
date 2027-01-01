@@ -1804,6 +1804,7 @@
       { id: 'flower_patch', name: 'Bunga Padang', cat: 'nature', col: '#d4ab42', colType: 'none', colMode: 'none', hw: 1.2, hd: 1.2, h: 0.4, icon: 'flower' },
 
       { id: 'chest_anim', name: 'Peti Harta Anim', cat: 'props', col: '#8a5a2b', colType: 'aabb', colMode: 'solid_walkable', hw: 0.72, hd: 0.48, h: 0.85, colStep: 0.25, hasAnim: true, icon: 'crate' },
+      { id: 'enchant_table', name: 'Meja Enchant', cat: 'props', col: '#6d4bd8', colType: 'aabb', colMode: 'solid_wall', hw: 0.8, hd: 0.8, h: 1.1, hasAnim: true, icon: 'crate' },
       { id: 'lantern_post', name: 'Lentera Jalan', cat: 'props', col: '#e6a540', colType: 'circle', colMode: 'solid_wall', hw: 0.3, hd: 0.3, h: 3.5, icon: 'lantern' },
       { id: 'campfire', name: 'Api Unggun', cat: 'props', col: '#e8622a', colType: 'circle', colMode: 'solid_walkable', hw: 0.85, hd: 0.85, h: 0.5, colStep: 0.2, hasAnim: true, icon: 'fire' },
       { id: 'barrel', name: 'Tong Kayu', cat: 'props', col: '#754d2f', colType: 'circle', colMode: 'solid_walkable', hw: 0.42, hd: 0.42, h: 0.96, colStep: 0.25, icon: 'barrel' },
@@ -1940,6 +1941,54 @@
         return {
           group: g,
           animate: function (dt, t, st) { rotor.rotation.z -= dt * (st.open ? 2.8 : 1.15); }
+        };
+      },
+      enchant_table: function (THREE, ctx, c1) {
+        // @interaksi: enchant
+        const g = new THREE.Group(), warna = c1 || '#8b5cf6';
+        const batu = ctx.getMat('#4b4a57'), emas = ctx.getMat('#d4af37', { metal: 0.8, rough: 0.35 });
+        ctx.addPart(g, new THREE.CylinderGeometry(0.85, 1.0, 0.25, 8), batu, 0, 0.12, 0);
+        ctx.addPart(g, new THREE.CylinderGeometry(0.38, 0.5, 0.6, 8), batu, 0, 0.55, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(1.4, 0.2, 1.4), batu, 0, 0.95, 0);
+        ctx.addPart(g, new THREE.BoxGeometry(1.46, 0.06, 1.46), emas, 0, 1.04, 0);
+        const cahaya = (o) => new THREE.MeshBasicMaterial({ color: warna, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+        const kristal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshBasicMaterial({ color: warna }));
+        const rune = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.6, 6), cahaya(0.7));
+        const sinar = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.55, 3.2, 12, 1, true), cahaya(0));
+        rune.rotation.x = -Math.PI / 2; rune.position.y = 1.09; sinar.position.y = 2.6; kristal.position.y = 1.55;
+        const N = 60, awal = new Float32Array(N * 3), titik = new THREE.BufferGeometry();
+        titik.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+        for (let i = 0; i < N; i++) { awal[i * 3] = i * 2.4; awal[i * 3 + 1] = (i * 0.618) % 1; awal[i * 3 + 2] = 0.5 + (i % 7) / 12; }
+        const percik = new THREE.Points(titik, new THREE.PointsMaterial({ color: warna, size: 0.09, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+        percik.frustumCulled = false;
+        g.add(kristal, rune, sinar, percik);
+        let fase = 'idle', umur = 0, waktu = 0;
+        return {
+          group: g,
+          animate: function (dt, t, st) {
+            const baru = (st && st.fx) || 'idle';
+            if (baru !== fase) { fase = baru; umur = 0; }
+            umur += dt; waktu += dt;
+            const proses = fase === 'proses', ok = fase === 'berhasil', gagal = fase === 'gagal';
+            const hex = ok ? '#ffd35a' : gagal ? '#ff3b30' : warna;
+            [kristal, rune, sinar, percik].forEach((o) => o.material.color.set(hex));
+            kristal.rotation.y += dt * (proses ? 3 + umur * 8 : 1);
+            kristal.position.set(gagal && umur < 0.8 ? Math.sin(umur * 60) * 0.08 : 0, 1.55 + Math.sin(waktu * 2) * 0.07 + (proses ? Math.min(umur, 2) * 0.3 : 0), 0);
+            kristal.scale.setScalar(ok ? 1 + Math.max(0, 1 - umur) * 1.2 : 1);
+            rune.rotation.z += dt * (proses ? 4 : 0.6);
+            rune.scale.setScalar(proses ? 1 + Math.sin(umur * 12) * 0.12 : 1);
+            sinar.material.opacity = ok ? Math.max(0, 0.75 - umur * 0.35) : proses ? Math.min(0.3, umur * 0.15) : 0;
+            const p = titik.attributes.position.array;
+            for (let i = 0; i < N; i++) {
+              const sudut = awal[i * 3], s = awal[i * 3 + 1], r = awal[i * 3 + 2];
+              let jari = r, y = 1.1 + ((s + waktu * 0.25) % 1) * 1.2, a = sudut + waktu;
+              if (proses) { const k = (s + umur * 0.9) % 1; jari = (1 - k) * 1.6; y = 1.1 + k; a += umur * 4; }
+              if (ok) { jari = r * (0.3 + umur * 1.6); y = 1.6 + umur * (1 + s * 3) - umur * umur; }
+              if (gagal) { jari = r * (0.2 + umur * 3); y = 1.6 + umur * s * 2 - umur * umur * 2.5; }
+              p[i * 3] = Math.cos(a) * jari; p[i * 3 + 1] = Math.max(0.1, y); p[i * 3 + 2] = Math.sin(a) * jari;
+            }
+            titik.attributes.position.needsUpdate = true;
+          }
         };
       },
       chest_anim: function (THREE, ctx, c1) {
@@ -6000,6 +6049,9 @@ function findInteractable(px,py,pz,yaw,list){
       $('#walk-surface-badge').textContent = `${walkState.surface} · Y=${walkState.pos.y.toFixed(2)}m`;
       camera.position.set(walkState.pos.x, walkState.pos.y + 1.72, walkState.pos.z);
       camera.lookAt(walkState.pos.x - Math.sin(walkState.yaw) * Math.cos(walkState.pitch) * 10, walkState.pos.y + 1.72 - Math.sin(walkState.pitch) * 10, walkState.pos.z - Math.cos(walkState.yaw) * Math.cos(walkState.pitch) * 10);
+      /* Orang ketiga dengan karakter asli dari Studio Karakter. */
+      if (window.ValoriaAvatar) window.ValoriaAvatar.update(scene, camera, walkState, dt, state.entities.filter((e) => /spawn/i.test(e.assetId)).map((e) => entityMeshMap.get(e.id)));
+      else if (!window.__muatAvatar) { window.__muatAvatar = true; const s = document.createElement('script'); s.src = '/shared/avatar.js'; document.body.appendChild(s); }
     }
 
     function onKeyDown(e) {

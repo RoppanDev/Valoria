@@ -36,6 +36,8 @@
             range: Math.max(1.0, Math.min(40.0, Number(w && w.range) || (weaponType === 'bow' ? 18 : 2.4))),
             cooldown: Math.max(0.12, Math.min(2.5, Number(w && w.cooldown) || (weaponType === 'bow' ? 0.62 : 0.45))),
             staminaCost: Math.max(0, Math.round(Number(w && w.staminaCost) || 8)),
+            sold: !(w && w.sold === false),
+            attackAnim: w && w.attackAnim,
             starter: !!(w && w.starter),
             arcColor: parseHexColor(w && w.arcColor, 0xffe4a8),
             studioWeapon: String((w && w.studioWeapon) || (weaponType === 'bow' ? 'bow_hunter' : 'wooden')).trim(),
@@ -59,6 +61,7 @@
             defense: Math.max(0, Math.round(Number(s && s.defense) || 0)),
             blockReduction: Math.max(0, Math.min(95, Math.round(Number(s && s.blockReduction) || 70))),
             maxHpBonus: Math.max(0, Math.round(Number(s && s.maxHpBonus) || 0)),
+            sold: !(s && s.sold === false),
             desc: String((s && s.desc) || '').trim()
           };
         }
@@ -132,29 +135,12 @@
                     const dz = e.z - a.mesh.position.z;
                     if (dx * dx + dz * dz < 1.25) {
                       hit = true;
-                      if (typeof mgr.applyPlayerAttack === 'function') {
-                        mgr.applyPlayerAttack(
-                          {
-                            origin: new THREE.Vector3(a.mesh.position.x - a.dirX * 0.4, a.mesh.position.y - 1.0, a.mesh.position.z - a.dirZ * 0.4),
-                            dirX: a.dirX,
-                            dirZ: a.dirZ,
-                            range: 2.2,
-                            damage: a.damage,
-                            isBuffed: a.isBuffed,
-                            cleave: false,
-                            critBonus: a.critBonus,
-                            golemArmorPierce: a.golemArmorPierce
-                          },
-                          (enemy, dmg, isBuffed, crit) => {
-                            if (typeof UI !== 'undefined' && UI.spawnFloatingText) {
-                              UI.spawnFloatingText(`${crit ? 'CRIT ' : ''}-${dmg}`, new THREE.Vector3(enemy.x, enemy.y + 1.8, enemy.z), a.game.world.camera, crit ? 'parry' : (isBuffed ? 'buff-dmg' : 'dmg'));
-                            }
-                          },
-                          (enemy) => {
-                            if (typeof a.game._onEnemyKilled === 'function') a.game._onEnemyKilled(enemy);
-                          }
-                        );
-                      }
+                      a.game.pendingAttack = {
+                        origin: new THREE.Vector3(a.mesh.position.x - a.dirX * 0.4, a.mesh.position.y - 1.0, a.mesh.position.z - a.dirZ * 0.4),
+                        dirX: a.dirX, dirZ: a.dirZ, range: 2.2, damage: a.damage, isBuffed: a.isBuffed,
+                        cleave: false, critBonus: a.critBonus, golemArmorPierce: a.golemArmorPierce
+                      };
+                      a.game._applyPendingAttack();
                       break;
                     }
                   }
@@ -182,8 +168,8 @@
               const attack = p.triggerAttack();
               if (!attack) return;
               game.pendingAttack = null;
-              if (typeof SoundEngine !== 'undefined' && SoundEngine.swing) SoundEngine.swing(1.65);
-              spawnArrow(game, w, attack);
+              // panah keluar saat tali dilepas di animasi
+              setTimeout(() => { if (p.hp > 0) spawnArrow(game, w, attack); }, p.swingDuration * 640);
               return;
             }
             return origPerform();
@@ -194,6 +180,11 @@
         function applyCatalog(next) {
           if (!next || next.valoriaEquipment !== 1) return false;
           catalog = next;
+          if (window.ValoriaBow) {
+            window.ValoriaBow.setBows(next.bows);
+            const bpCat = window.CharImport && window.CharImport.getCatalog && window.CharImport.getCatalog();
+            if (bpCat) Object.keys(bpCat.weapons).forEach((id) => { if (window.ValoriaBow.get(id)) bpCat.weapons[id].label = window.ValoriaBow.get(id).name; });
+          }
           try { localStorage.setItem(STORE_KEY, JSON.stringify(next)); } catch (e) {}
 
           if (Array.isArray(next.weapons) && next.weapons.length > 0 && Array.isArray(CONFIG.weapons)) {
@@ -213,6 +204,10 @@
                 if (typeof p.weaponLevels[w.id] !== 'number') p.weaponLevels[w.id] = 0;
                 if (w.starter) p.ownedWeapons.add(w.id);
               });
+              if (p.senjataTertunda && p.ownedWeapons.has(p.senjataTertunda) && CONFIG.weapons.some((w) => w.id === p.senjataTertunda)) {
+                p.equipWeapon(p.senjataTertunda, true);
+                p.senjataTertunda = null;
+              }
               if (!CONFIG.weapons.some((w) => w.id === p.equippedWeaponId)) {
                 const fallback = normalized.find((w) => p.ownedWeapons.has(w.id)) || normalized[0];
                 if (fallback) {
@@ -260,7 +255,7 @@
             }
             // Tambah DEF dari perisai yang sedang dipakai (bila ada di catalog.shields)
             if (catalog && Array.isArray(catalog.shields) && lo && lo.shield && lo.shield !== 'none') {
-              const sh = catalog.shields.find((x) => x.id === (equippedShieldId || lo.shield) || x.studioShield === lo.shield);
+              const sh = getShield(p.equippedShieldId) || catalog.shields.find((x) => x.studioShield === lo.shield);
               if (sh) total += Math.max(0, Number(sh.defense) || 0);
             }
             return Math.round(total);
@@ -269,17 +264,46 @@
         }
 
         function equipShield(id) {
-          if (!catalog || !Array.isArray(catalog.shields)) return false;
-          const sh = catalog.shields.find((x) => x.id === id);
-          if (!sh) return false;
-          equippedShieldId = sh.id;
+          const sh = getShield(id);
           const game = window.valoriaGame || window.__valoriaGame;
           const p = game && game.player;
-          if (p && window.CharImport && window.CharImport.setPart) {
-            window.CharImport.setPart(p, 'shield', sh.studioShield || sh.id);
-          }
-          if (typeof UI !== 'undefined' && UI.updateHUD && p) UI.updateHUD(p, game.enemyMgr);
+          if (!sh || !p) return false;
+          equippedShieldId = p.equippedShieldId = sh.id;
+          // Bonus HP hanya dari perisai yang sedang dipakai
+          p.maxHp += sh.maxHpBonus - (p.shieldHp || 0);
+          p.shieldHp = sh.maxHpBonus;
+          p.hp = Math.min(p.hp, p.maxHp);
+          if (window.CharImport && window.CharImport.setPart) window.CharImport.setPart(p, 'shield', sh.studioShield || sh.id);
+          if (typeof UI !== 'undefined' && UI.updateHUD) UI.updateHUD(p, game.enemyMgr);
           return true;
+        }
+
+        function getShield(id) {
+          return (catalog && Array.isArray(catalog.shields) && catalog.shields.find((x) => x.id === id)) || null;
+        }
+
+        function renderShields(list, player, refresh) {
+          const game = window.valoriaGame || window.__valoriaGame;
+          const owned = player.ownedShields || (player.ownedShields = []);
+          ((catalog && catalog.shields) || []).forEach((s) => {
+            const has = owned.includes(s.id), used = player.equippedShieldId === s.id;
+            if (s.sold === false && !has) return;
+            const item = document.createElement('div'); item.className = 'shop-item';
+            const text = used ? 'Dipakai' : has ? 'Pakai' : `${s.price} Gold`;
+            const off = used || (!has && player.gold < s.price);
+            item.innerHTML = `<div class="shop-item-info"><span class="shop-item-name">🛡 ${s.name} <small style="color:var(--accent-gold); font-weight:600;">(+${s.defense} DEF)</small></span><span class="shop-item-desc">${s.desc} · Tangkis ${s.blockReduction}% · +${s.maxHpBonus} HP</span></div><button class="shop-btn${used ? ' equipped' : has ? ' secondary' : ''}" ${off ? 'disabled' : ''}>${text}</button>`;
+            item.querySelector('button').addEventListener('click', () => {
+              if (!owned.includes(s.id)) {
+                if (player.gold < s.price) return;
+                player.gold -= s.price; owned.push(s.id);
+                if (typeof SoundEngine !== 'undefined') SoundEngine.buy();
+              }
+              equipShield(s.id);
+              if (game) game._saveProgress();
+              refresh();
+            });
+            list.appendChild(item);
+          });
         }
 
         async function load() {
@@ -311,6 +335,8 @@
           load,
           applyCatalog,
           equipShield,
+          getShield,
+          renderShields,
           getCatalog: () => catalog,
           getShields: () => (catalog && Array.isArray(catalog.shields) ? catalog.shields : [])
         };

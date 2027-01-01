@@ -35,7 +35,7 @@
         }
 
         _saveProgress() {
-          try { const teks = JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp }); if (teks === this._simpanTerakhir) return; localStorage.setItem('valoria_progress_v1', teks); this._simpanTerakhir = teks; } catch (err) { /* storage may be disabled */ }
+          try { const teks = JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, ownedShields: this.player.ownedShields, equippedShieldId: this.player.equippedShieldId, shieldHp: this.player.shieldHp, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp }); if (teks === this._simpanTerakhir) return; localStorage.setItem('valoria_progress_v1', teks); this._simpanTerakhir = teks; } catch (err) { /* storage may be disabled */ }
         }
 
         _loadProgress() {
@@ -44,7 +44,10 @@
             const data = JSON.parse(raw); if (!data || typeof data !== 'object') return;
             const p = this.player;
             if (Number.isFinite(data.gold)) p.gold = Math.max(0, data.gold);
-            if (Array.isArray(data.ownedWeapons)) data.ownedWeapons.forEach((id) => { if (CONFIG.weapons.some((w) => w.id === id)) p.ownedWeapons.add(id); });
+            if (Array.isArray(data.ownedWeapons)) data.ownedWeapons.forEach((id) => { if (typeof id === 'string') p.ownedWeapons.add(id); }); // senjata katalog baru terbaca setelah ini
+            if (Array.isArray(data.ownedShields)) p.ownedShields = data.ownedShields.slice();
+            p.equippedShieldId = data.equippedShieldId || null; p.shieldHp = Number(data.shieldHp) || 0;
+            p.senjataTertunda = data.equippedWeaponId;
             if (data.inv && typeof data.inv === 'object') Object.keys(p.inv).forEach((k) => { if (Number.isFinite(data.inv[k])) p.inv[k] = Math.max(0, data.inv[k]); });
             if (data.armor && typeof data.armor === 'object') Object.assign(p.armor, data.armor);
             if (data.studioParts && typeof data.studioParts === 'object') p.studioParts = Object.assign({}, data.studioParts);

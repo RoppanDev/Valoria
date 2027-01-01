@@ -131,6 +131,7 @@
           CONFIG.weapons.forEach((w) => {
             if (!isBram) return;
             const owned = player.ownedWeapons.has(w.id);
+            if (w.sold === false && !owned) return;
             const equipped = player.equippedWeaponId === w.id;
             const item = document.createElement('div'); item.className = 'shop-item';
             let btnClass = 'shop-btn', btnText = `${w.price} Gold`, disabled = !owned && player.gold < w.price;
@@ -149,6 +150,8 @@
             forge.querySelector('button').addEventListener('click', () => { if (level >= 5 || player.gold < forgeCost) return; player.gold -= forgeCost; player.weaponLevels[weapon.id] = level + 1; SoundEngine.buy(); UI.pushLoot(`${weapon.name} +${level + 1}`, 1, { kind: 'forge', icon: '🔨', note: `Tempa · -${forgeCost} G` }); if (window.__valoriaGame) window.__valoriaGame._saveProgress(); UI.renderShop(player, onBuyOrEquipWeapon, onBuyResource, activeShop); UI.updateHUD(player, window.__valoriaGame?.enemyMgr); });
             wList.appendChild(forge);
           }
+
+          if (isBram && window.ValoriaEquipment) window.ValoriaEquipment.renderShields(wList, player, () => this.renderShop(player, onBuyOrEquipWeapon, onBuyResource, activeShop));
 
           rList.innerHTML = '';
           CONFIG.resources.filter((r) => isBram ? r.id === 'leather_shield' : r.id !== 'leather_shield').forEach((r) => {

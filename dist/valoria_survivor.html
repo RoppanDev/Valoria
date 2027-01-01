@@ -11,6 +11,8 @@
   <!-- Pustaka WebGL Three.js r128 stabil (tanpa URL tekstur atau model eksternal) -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="/shared/bow.js"></script>
+  <script src="/shared/attack.js"></script>
 
   <style>
     /* =========================================================================
@@ -7873,7 +7875,7 @@ function spawnHitEffect(sceneRef, targetModel) {
             shirt: this._skMat(0x5e4630), pants: this._skMat(0x372d25), boot: this._skMat(0x2c1c11), shin: this._skMat(0x45301f)
           });
           const kit = this._kit(), R = kit.R, g = rig.modularSlots.base;
-          const add = (k, t, off, m) => g.add(this._skinShell(rig, k, t, off, m));
+          const add = (k, t, off, m) => { const sh = this._skinShell(rig, k, t, off, m); sh.userData.baseKey = k; g.add(sh); return sh; };
           if (slot === 'chest') {
             add('b_shirt', R.torso(1.0), 0.013, B.shirt);
             { const bl = this._loft([1.0, 1.04, 1.08], 0.022, this.mat(0x2e2016)); bl.userData.slot = 'chest'; rig.modularSlots.torso.add(bl); const cl = this._collar(this.mat(0x5e4630)); cl.userData.slot = 'chest'; rig.modularSlots.torso.add(cl); }
@@ -8187,6 +8189,18 @@ function spawnHitEffect(sceneRef, targetModel) {
          * Pasang banyak slot sekaligus.
          * spec = id set ('valoria_knight', dst.) ATAU objek { helm, chest, legs, boots, cape }.
          */
+        _syncBaseClothingVisibility(rig, loadout) {
+          const base = rig && rig.modularSlots && rig.modularSlots.base;
+          if (!base) return;
+          const chestWorn = !!(loadout && loadout.chest && loadout.chest !== 'none');
+          const legsWorn = !!(loadout && loadout.legs && loadout.legs !== 'none');
+          base.children.forEach((obj) => {
+            const k = obj.userData && obj.userData.baseKey;
+            if (k === 'b_shirt' || k === 'b_slL' || k === 'b_slR') obj.visible = !chestWorn;
+            if (k === 'b_pants') obj.visible = !legsWorn;
+          });
+        },
+
         applyModularArmor(rig, spec) {
           if (!rig || !rig.modularSlots) return;
           let loadout = spec;
@@ -8195,6 +8209,7 @@ function spawnHitEffect(sceneRef, targetModel) {
             loadout = set.parts;
           }
           CONFIG.armorSlots.forEach((slot) => this.applyArmorSlot(rig, slot.id, (loadout && loadout[slot.id]) || 'none'));
+          this._syncBaseClothingVisibility(rig, loadout);
         },
 
         createMonsterMesh(type) {
@@ -10413,7 +10428,8 @@ function spawnHitEffect(sceneRef, targetModel) {
               SoundEngine.parry();
               return { type: 'parry', amount: 0 };
             }
-            const reduction = Math.min(0.88, CONFIG.player.blockDamageReduction + this.shieldPurchases * CONFIG.player.blockShieldBonusPerTier);
+            const perisai = window.ValoriaEquipment && window.ValoriaEquipment.getShield(this.equippedShieldId);
+            const reduction = Math.min(0.95, (perisai ? perisai.blockReduction / 100 : CONFIG.player.blockDamageReduction) + this.shieldPurchases * CONFIG.player.blockShieldBonusPerTier);
             const chip = Math.max(1, Math.round(incoming * (1 - reduction)));
             const staminaCost = clamp(Math.round(incoming * CONFIG.player.blockStaminaCostMult), CONFIG.player.blockStaminaMinCost, CONFIG.player.blockStaminaMaxCost);
             this.stamina = Math.max(0, this.stamina - staminaCost);
@@ -11566,6 +11582,7 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
           CONFIG.weapons.forEach((w) => {
             if (!isBram) return;
             const owned = player.ownedWeapons.has(w.id);
+            if (w.sold === false && !owned) return;
             const equipped = player.equippedWeaponId === w.id;
             const item = document.createElement('div'); item.className = 'shop-item';
             let btnClass = 'shop-btn', btnText = `${w.price} Gold`, disabled = !owned && player.gold < w.price;
@@ -11584,6 +11601,8 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
             forge.querySelector('button').addEventListener('click', () => { if (level >= 5 || player.gold < forgeCost) return; player.gold -= forgeCost; player.weaponLevels[weapon.id] = level + 1; SoundEngine.buy(); UI.pushLoot(`${weapon.name} +${level + 1}`, 1, { kind: 'forge', icon: '🔨', note: `Tempa · -${forgeCost} G` }); if (window.__valoriaGame) window.__valoriaGame._saveProgress(); UI.renderShop(player, onBuyOrEquipWeapon, onBuyResource, activeShop); UI.updateHUD(player, window.__valoriaGame?.enemyMgr); });
             wList.appendChild(forge);
           }
+
+          if (isBram && window.ValoriaEquipment) window.ValoriaEquipment.renderShields(wList, player, () => this.renderShop(player, onBuyOrEquipWeapon, onBuyResource, activeShop));
 
           rList.innerHTML = '';
           CONFIG.resources.filter((r) => isBram ? r.id === 'leather_shield' : r.id !== 'leather_shield').forEach((r) => {
@@ -11977,7 +11996,7 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
         }
 
         _saveProgress() {
-          try { const teks = JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp }); if (teks === this._simpanTerakhir) return; localStorage.setItem('valoria_progress_v1', teks); this._simpanTerakhir = teks; } catch (err) { /* storage may be disabled */ }
+          try { const teks = JSON.stringify({ gold: this.player.gold, ownedWeapons: [...this.player.ownedWeapons], equippedWeaponId: this.player.equippedWeaponId, inv: this.player.inv, armor: this.player.armor, studioParts: this.player.studioParts, shieldPurchases: this.player.shieldPurchases, ownedShields: this.player.ownedShields, equippedShieldId: this.player.equippedShieldId, shieldHp: this.player.shieldHp, kills: this.player.kills, weaponLevels: this.player.weaponLevels, hp: this.player.hp, maxHp: this.player.maxHp }); if (teks === this._simpanTerakhir) return; localStorage.setItem('valoria_progress_v1', teks); this._simpanTerakhir = teks; } catch (err) { /* storage may be disabled */ }
         }
 
         _loadProgress() {
@@ -11986,7 +12005,10 @@ const builtin = () => { throw new Error('model tidak bisa dibangun'); };
             const data = JSON.parse(raw); if (!data || typeof data !== 'object') return;
             const p = this.player;
             if (Number.isFinite(data.gold)) p.gold = Math.max(0, data.gold);
-            if (Array.isArray(data.ownedWeapons)) data.ownedWeapons.forEach((id) => { if (CONFIG.weapons.some((w) => w.id === id)) p.ownedWeapons.add(id); });
+            if (Array.isArray(data.ownedWeapons)) data.ownedWeapons.forEach((id) => { if (typeof id === 'string') p.ownedWeapons.add(id); }); // senjata katalog baru terbaca setelah ini
+            if (Array.isArray(data.ownedShields)) p.ownedShields = data.ownedShields.slice();
+            p.equippedShieldId = data.equippedShieldId || null; p.shieldHp = Number(data.shieldHp) || 0;
+            p.senjataTertunda = data.equippedWeaponId;
             if (data.inv && typeof data.inv === 'object') Object.keys(p.inv).forEach((k) => { if (Number.isFinite(data.inv[k])) p.inv[k] = Math.max(0, data.inv[k]); });
             if (data.armor && typeof data.armor === 'object') Object.assign(p.armor, data.armor);
             if (data.studioParts && typeof data.studioParts === 'object') p.studioParts = Object.assign({}, data.studioParts);
@@ -14599,12 +14621,12 @@ _bindEvents() {
         _selectWeaponSlot(nomor) {
           const id = UI.hotbar(this.player)[nomor - 1], w = CONFIG.weapons.find((x) => x.id === id);
           if (!w) return;
-          this._pakaiSenjata(w.slot);
+          this._pakaiSenjata(w.id);
           UI.renderWeaponBar(this.player, (n) => this._selectWeaponSlot(n));
         }
 
-        _pakaiSenjata(slotNumber) {
-          const weapon = CONFIG.weapons.find((w) => w.slot === slotNumber);
+        _pakaiSenjata(weaponId) {
+          const weapon = CONFIG.weapons.find((w) => w.id === weaponId);
           if (!weapon) return;
           if (!this.player.ownedWeapons.has(weapon.id)) { SoundEngine.error(); UI.showToast(`${weapon.name} belum dimiliki (${weapon.price} Gold)`, 'error'); return; }
           if (this.player.equippedWeaponId !== weapon.id) {
@@ -14623,6 +14645,8 @@ _bindEvents() {
             this.player.gold -= weapon.price;
             this.player.ownedWeapons.add(weapon.id);
             this.player.equipWeapon(weapon.id, true);
+            const hot = UI.hotbar(this.player), kosong = hot.findIndex((x, i) => i < 4 && !x);
+            if (kosong >= 0) { hot[kosong] = weapon.id; try { localStorage.setItem('valoria_hotbar_v1', JSON.stringify(hot)); } catch (e) {} }
             SoundEngine.buy();
             UI.pushLoot(weapon.name, 1, { kind: 'buy', icon: '⚔', note: `Dibeli · -${weapon.price} G` });
           }
@@ -14834,28 +14858,35 @@ _bindEvents() {
           d.core=followTerrain(d.core); const bp=new Function(d.core+'\nreturn BP;')(),fn=new Function('return ('+d.build+')')();
           Object.keys(d.anims).forEach(n=>bp.compiledAnims()[n]=new Function('p','model','animTime','elapsed','state','ctx',d.anims[n]));
           if(d.studio)d.studio=followTerrain(d.studio);
-          fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
+          window.ValoriaBow&&window.ValoriaBow.install(bp); window.ValoriaAttack&&window.ValoriaAttack.install(bp); fn(bp,d.loadout,d.body,d.transforms); return {bp,fn};
         }
         const snapshot=p=>({armor:Object.assign({},p.armor),studioParts:Object.assign({},p.studioParts||{}),weapon:p.equippedWeaponId,shield:p.shieldPurchases});
         function loadoutFor(p){
           const l=Object.assign({},data.loadout),a=p.armor||{},b=base.armor||{};
-          const set=(slot,pairs)=>{if(a[slot]===b[slot])return;pairs.forEach(([k,v])=>{if(v)l[k]=v;});};
+          const cat=(BP&&BP.BLUEPRINT_CATALOG)||{};
+          const catKey={weapon:'weapons',shield:'shields'};
+          const has=(k,v)=>{const ck=catKey[k]||k;return !!v&&(!cat[ck]||!!cat[ck][v]);};
+          const set=(slot,pairs)=>{if(a[slot]===b[slot])return;pairs.forEach(([k,v])=>{if(has(k,v))l[k]=v;});};
           const t=s=>STYLE.tier[a[s]];
           set('helm',[['head',a.helm==='none'?'none':STYLE.helm[a.helm]]]);
           if(t('chest'))set('chest',[['torso',t('chest')==='scout'?'scout_vest':t('chest')==='warrior'?'warrior_cuirass':t('chest')+'_plate'],['shoulders',t('chest')+'_pads'],['arms',t('chest')==='iron'||t('chest')==='champion'?t('chest')+'_gauntlets':t('chest')+'_bracers']]);
           if(t('legs'))set('legs',[['legs',t('legs')+(t('legs')==='scout'||t('legs')==='warrior'?'_pants':'_greaves')]]);
           if(t('boots'))set('boots',[['boots',t('boots')+(t('boots')==='scout'||t('boots')==='warrior'?'_boots':'_sabatons')]]);
           set('cape',[['cape',a.cape==='none'?'none':t('cape')&&t('cape')+'_cloak']]);
-          if(p.equippedWeaponId!==base.weapon)l.weapon=WEAPON[p.equippedWeaponId]||l.weapon;
-          if(p.shieldPurchases!==base.shield&&l.shield==='none')l.shield='knight_heater';
-          Object.assign(l,p.studioParts||{});
+          if(p.equippedWeaponId!==base.weapon){
+            const mapped=(window.__valoriaWeaponMap&&window.__valoriaWeaponMap[p.equippedWeaponId])||WEAPON[p.equippedWeaponId];
+            if(has('weapon',mapped))l.weapon=mapped;
+          }
+          if(p.shieldPurchases!==base.shield&&l.shield==='none'&&has('shield','knight_heater'))l.shield='knight_heater';
+          Object.entries(p.studioParts||{}).forEach(([k,v])=>{if(has(k,v))l[k]=v;});
           return l;
         }
         function getLoadout(p){return data?loadoutFor(p):{};}
         function getCatalog(){return data&&BP?BP.BLUEPRINT_CATALOG:null;}
         function setPart(p,slot,id){
           const cat=getCatalog();
-          if(!cat||!cat[slot]||!cat[slot][id])return false;
+          const daftar=cat&&(cat[slot]||cat[slot+'s']);
+          if(!daftar||!daftar[id])return false;
           p.studioParts=p.studioParts||{};
           p.studioParts[slot]=id;
           try{localStorage.setItem(KEY,JSON.stringify({d:data,base}));}catch(e){}
@@ -15002,6 +15033,7 @@ _bindEvents() {
           if(anim==='block'&&!st.kontak)st.parryShown=false;
           const klip=!(anim in RENANG)||((data.studio&&data.studio.clips)||[]).some(k=>k.id===anim);
           if((anim in RENANG)||(fresh&&wasSwim)){m.rotation.set(0,0,0);m.position.set(0,0,0);}
+          m.userData.attackStyle=p.equippedWeapon.attackAnim||(window.ValoriaAttack&&window.ValoriaAttack.tebak(p.equippedWeapon.id));
           pose(m,klip?anim:'idle',t,safeEl,st);
           if(!klip)gayaRenang(m,anim,t);
           const rawVy=p.inWater?Math.max(-4.5,Math.min(3.5,Number.isFinite(p.velocityY)?p.velocityY:0)):0;
@@ -16875,7 +16907,8 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
   window.addEventListener('keydown', (e) => {
     const g = window.valoriaGame;
     if (e.code !== 'KeyE' || e.repeat || !target || !g || g.state !== 'playing') return;
-    target.open = !target.open;
+    if (target.jenis === 'enchant') { if (window.valoriaEnchant) window.valoriaEnchant.buka(target); }
+    else target.open = !target.open;
     e.stopImmediatePropagation();
   }, true);
 
@@ -16905,6 +16938,10 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
         st.open = !!(ent.animState && ent.animState.open);
         hidup.push({ fn: o.fn, st, group: o.group });
         const pintu = (B.collider || []).filter((c) => c.id === ent.id && c.when === 'closed');
+        if (/@interaksi\s*:\s*enchant/i.test(data.kode || data.pabrik)) {
+          Object.assign(st, { jenis: 'enchant', pos: ent.pos.slice() });
+          titik.push({ st, x: ent.pos[0], y: ent.pos[1] + 1, z: ent.pos[2], jarak: 3.2 }); return;
+        }
         if (!bisaDibuka(data.kode || data.pabrik, pintu.length > 0)) return; // tetap beranimasi, tanpa [E]
         if (pintu.length) pintu.forEach((c) => titik.push({ st, x: c.x, y: (c.minY + c.maxY) / 2, z: c.z, jarak: 2.6 }));
         else titik.push({ st, x: ent.pos[0], y: ent.pos[1] + 1, z: ent.pos[2], jarak: 2.5 + Math.max(ent.scale[0], ent.scale[2]) });
@@ -17089,7 +17126,7 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
         if (arah > 0.3 && nilai > terbaik) { terbaik = nilai; target = t.st; }
       });
       prompt.style.display = target ? 'block' : 'none';
-      if (target) prompt.textContent = '[E] ' + (target.open ? 'Tutup' : 'Buka');
+      if (target) prompt.textContent = target && target.jenis === 'enchant' ? '[E] Enchant' : '[E] ' + (target.open ? 'Tutup' : 'Buka');
     };
     loopId = requestAnimationFrame(putar);
   };
@@ -17808,6 +17845,448 @@ window.addEventListener('DOMContentLoaded',()=>setTimeout(WorldMap.init,0));
     } else setTimeout(tunggu, 200);
   })();
 })();
+/* ===== Meja Enchant: kamera sinematik, panel, dan hasil berhasil/gagal ===== */
+(function () {
+  'use strict';
+  var MAKS = 10, PELUANG = [100, 90, 80, 70, 60, 50, 40, 30, 25, 20];
+  var aktif = null;
+
+  function el(tag, css, teks) { var n = document.createElement(tag); n.style.cssText = css; if (teks) n.textContent = teks; return n; }
+
+  function buka(st) {
+    var g = window.valoriaGame;
+    if (aktif || !g) return;
+    var p = g.player, cam = g.world.camera, r = g.world.renderer;
+    var meja = new THREE.Vector3(st.pos[0], st.pos[1], st.pos[2]);
+    var arah = new THREE.Vector3(p.position.x - meja.x, 0, p.position.z - meja.z);
+    if (arah.lengthSq() < 0.01) arah.set(0, 0, 1);
+    arah.normalize();
+    var lihat = meja.clone(); lihat.y += 1.35;
+    // Pilih sudut kamera yang tidak terhalang, mulai dari sisi pemain.
+    var benda = [], sinar = new THREE.Raycaster(), sudutAwal = Math.atan2(arah.x, arah.z), tujuan = null, terjauh = -1;
+    g.world.scene.traverseVisible(function (o) { if (o.isMesh && o.material && !o.material.transparent && o.material.type !== 'ShaderMaterial') benda.push(o); });
+    [0, 0.79, -0.79, 1.57, -1.57, 2.36, -2.36, 3.14].some(function (geser) {
+      var calon = new THREE.Vector3(meja.x + Math.sin(sudutAwal + geser) * 3.8, meja.y + 2.9, meja.z + Math.cos(sudutAwal + geser) * 3.8);
+      var ke = calon.clone().sub(lihat), jarak = ke.length();
+      sinar.set(lihat, ke.normalize()); sinar.near = 1.1; sinar.far = jarak;
+      var kena = [];
+      try { kena = sinar.intersectObjects(benda, false); } catch (e) {}
+      var bebas = kena.length ? kena[0].distance : jarak;
+      if (bebas > terjauh) { terjauh = bebas; tujuan = lihat.clone().addScaledVector(ke, Math.max(1.8, bebas - 0.3)); }
+      return !kena.length;
+    });
+    var posisi = cam.position.clone(), asal = p.position.clone(), goyang = 0;
+
+    var tubuh = p.rig && p.rig.root;
+    var asliRender = r.render;
+    r.render = function (scene, kamera) {
+      if (scene === g.world.scene) {
+        posisi.lerp(tujuan, 0.08);
+        kamera.position.copy(posisi);
+        if (goyang > 0.005) { kamera.position.x += (Math.random() - 0.5) * goyang; kamera.position.y += (Math.random() - 0.5) * goyang; goyang *= 0.9; }
+        kamera.lookAt(lihat);
+        p.position.copy(asal);
+        if (tubuh) tubuh.visible = false;
+      }
+      asliRender.apply(this, arguments);
+    };
+    if (document.exitPointerLock) document.exitPointerLock();
+
+    var layar = el('div', 'position:fixed;inset:0;z-index:9000;font:14px system-ui,sans-serif;color:#fff');
+    var panel = el('div', 'position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(360px,92vw);background:#130f22ee;border:1px solid #8b5cf6;border-radius:14px;padding:14px;text-align:center');
+    var judul = el('div', 'font-weight:700;font-size:16px'), info = el('div', 'margin:6px 0;opacity:.85'), hasil = el('div', 'min-height:24px;font-weight:800;font-size:18px');
+    var css = 'margin:6px 4px 0;padding:10px 20px;border:0;border-radius:8px;color:#fff;font-weight:700;cursor:pointer;background:';
+    var tempa = el('button', css + '#7c3aed', 'ENCHANT'), keluar = el('button', css + '#4b5563', 'Keluar');
+    panel.append(judul, info, hasil, tempa, keluar); layar.appendChild(panel); document.body.appendChild(layar);
+
+    function level() { return p.weaponLevels[p.equippedWeaponId] || 0; }
+    function biaya() { return 50 * (level() + 1); }
+    function segarkan() {
+      var lv = level(), penuh = lv >= MAKS;
+      judul.textContent = (p.equippedWeapon.name || p.equippedWeaponId) + ' +' + lv;
+      info.textContent = penuh ? 'Level maksimal.' : 'Peluang ' + PELUANG[lv] + '% · Biaya ' + biaya() + ' G · Gold ' + p.gold + (lv >= 5 ? ' · Gagal: level turun 1' : '');
+      tempa.disabled = penuh || p.gold < biaya();
+      tempa.style.opacity = tempa.disabled ? 0.4 : 1;
+    }
+    var jeda = [];
+    tempa.onclick = function () {
+      var lv = level();
+      if (lv >= MAKS || p.gold < biaya()) return;
+      p.gold -= biaya();
+      var berhasil = Math.random() * 100 < PELUANG[lv];
+      st.fx = 'proses'; hasil.textContent = 'Menempa...'; hasil.style.color = '#c4b5fd';
+      tempa.disabled = keluar.disabled = true;
+      // Hasil diterapkan saat itu juga supaya tidak bisa diulang dengan memuat ulang.
+      p.weaponLevels[p.equippedWeaponId] = berhasil ? lv + 1 : (lv >= 5 ? lv - 1 : lv);
+      if (g._saveProgress) g._saveProgress();
+      jeda.push(setTimeout(function () {
+        st.fx = berhasil ? 'berhasil' : 'gagal'; goyang = berhasil ? 0.12 : 0.25;
+        hasil.textContent = berhasil ? 'BERHASIL!' : 'GAGAL';
+        hasil.style.color = berhasil ? '#ffd35a' : '#ff5a4f';
+        keluar.disabled = false; segarkan();
+        jeda.push(setTimeout(function () { st.fx = 'idle'; }, 2200));
+      }, 2000));
+    };
+    function tutup() {
+      if (keluar.disabled) return;
+      jeda.forEach(clearTimeout); st.fx = 'idle';
+      r.render = asliRender; if (tubuh) tubuh.visible = true;
+      window.removeEventListener('keydown', tahan, true);
+      layar.remove(); aktif = null;
+    }
+    function tahan(e) { e.stopImmediatePropagation(); if (e.code === 'Escape') tutup(); }
+    window.addEventListener('keydown', tahan, true);
+    keluar.onclick = tutup;
+    aktif = layar; segarkan();
+  }
+
+  window.valoriaEnchant = { buka: buka };
+})();
+      /* =======================================================================
+         Sinkronisasi Katalog Senjata, Perisai & Armor dari Studio Karakter (Update 2)
+         Mendukung senjata melee + bow/panah (proyektil 3D) dan setup perisai.
+         ======================================================================= */
+      const ValoriaEquipment = (() => {
+        const URL = './content/equipment/catalog.equipment.json';
+        const STORE_KEY = 'valoria_equipment_catalog_v1';
+        let catalog = null;
+        let equippedShieldId = null;
+        const arrows = [];
+        let arrowLoopRunning = false;
+
+        function parseHexColor(val, fallback) {
+          if (typeof val === 'number' && Number.isFinite(val)) return val;
+          if (typeof val === 'string') {
+            const cleaned = val.trim().replace(/^#/, '').replace(/^0x/i, '');
+            const num = parseInt(cleaned, 16);
+            if (Number.isFinite(num)) return num;
+          }
+          return fallback;
+        }
+
+        function normalizeWeapon(w, idx) {
+          const id = String((w && w.id) || `weapon_${idx + 1}`).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+          const name = String((w && w.name) || id).trim();
+          const weaponType = (w && w.weaponType === 'bow') || /bow|panah|busur/i.test(id) ? 'bow' : 'melee';
+          return {
+            id,
+            slot: Math.max(1, Number(w && w.slot) || (idx + 1)),
+            name,
+            shortName: String((w && w.shortName) || name.split(/\s+/).pop() || name).trim(),
+            weaponType,
+            projectileSpeed: weaponType === 'bow' ? Math.max(8, Math.min(60, Number(w && w.projectileSpeed) || 26)) : 0,
+            price: Math.max(0, Math.round(Number(w && w.price) || 0)),
+            damage: Math.max(1, Math.round(Number(w && w.damage) || 10)),
+            range: Math.max(1.0, Math.min(40.0, Number(w && w.range) || (weaponType === 'bow' ? 18 : 2.4))),
+            cooldown: Math.max(0.12, Math.min(2.5, Number(w && w.cooldown) || (weaponType === 'bow' ? 0.62 : 0.45))),
+            staminaCost: Math.max(0, Math.round(Number(w && w.staminaCost) || 8)),
+            sold: !(w && w.sold === false),
+            attackAnim: w && w.attackAnim,
+            starter: !!(w && w.starter),
+            arcColor: parseHexColor(w && w.arcColor, 0xffe4a8),
+            studioWeapon: String((w && w.studioWeapon) || (weaponType === 'bow' ? 'bow_hunter' : 'wooden')).trim(),
+            cleave: !!(w && w.cleave),
+            cleaveArc: Number.isFinite(Number(w && w.cleaveArc)) ? Number(w.cleaveArc) : 0.35,
+            parryCritBonus: Math.max(0, Number(w && w.parryCritBonus) || 0),
+            golemArmorPierce: Math.max(0, Number(w && w.golemArmorPierce) || 0),
+            goblinBonus: Number.isFinite(Number(w && w.goblinBonus)) && Number(w.goblinBonus) > 0 ? Number(w.goblinBonus) : 1.0,
+            desc: String((w && w.desc) || '').trim()
+          };
+        }
+
+        function normalizeShield(s, idx) {
+          const id = String((s && s.id) || `shield_${idx + 1}`).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+          const name = String((s && s.name) || id).trim();
+          return {
+            id,
+            name,
+            studioShield: String((s && s.studioShield) || id).trim(),
+            price: Math.max(0, Math.round(Number(s && s.price) || 0)),
+            defense: Math.max(0, Math.round(Number(s && s.defense) || 0)),
+            blockReduction: Math.max(0, Math.min(95, Math.round(Number(s && s.blockReduction) || 70))),
+            maxHpBonus: Math.max(0, Math.round(Number(s && s.maxHpBonus) || 0)),
+            sold: !(s && s.sold === false),
+            desc: String((s && s.desc) || '').trim()
+          };
+        }
+
+        function spawnArrow(game, weapon, attack) {
+          const scene = game && game.world && game.world.scene;
+          if (!scene || typeof THREE === 'undefined') return;
+          const grp = new THREE.Group();
+          const shaft = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.02, 0.02, 0.95, 6),
+            new THREE.MeshBasicMaterial({ color: 0xc29b61 })
+          );
+          shaft.rotation.x = Math.PI / 2;
+          const tip = new THREE.Mesh(
+            new THREE.ConeGeometry(0.05, 0.16, 5),
+            new THREE.MeshBasicMaterial({ color: 0xe2e8f0 })
+          );
+          tip.rotation.x = Math.PI / 2;
+          tip.position.z = 0.54;
+          const glow = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.08, 0.25),
+            new THREE.MeshBasicMaterial({ color: weapon.arcColor || 0xfde68a, transparent: true, opacity: 0.75 })
+          );
+          glow.position.z = -0.35;
+          grp.add(shaft, tip, glow);
+
+          const dirX = attack.dirX || Math.sin(game.player.facingYaw);
+          const dirZ = attack.dirZ || Math.cos(game.player.facingYaw);
+          const startPos = new THREE.Vector3(
+            game.player.position.x + dirX * 0.7,
+            game.player.position.y + 1.25,
+            game.player.position.z + dirZ * 0.7
+          );
+          grp.position.copy(startPos);
+          grp.rotation.y = Math.atan2(dirX, dirZ);
+          scene.add(grp);
+
+          arrows.push({
+            mesh: grp,
+            dirX,
+            dirZ,
+            speed: weapon.projectileSpeed || 26,
+            dist: 0,
+            maxDist: weapon.range || 18,
+            damage: attack.damage,
+            isBuffed: attack.isBuffed,
+            critBonus: attack.critBonus || 0,
+            golemArmorPierce: attack.golemArmorPierce || 0,
+            color: weapon.arcColor || 0xfde68a,
+            game
+          });
+          if (!arrowLoopRunning) {
+            arrowLoopRunning = true;
+            let last = performance.now();
+            const step = (now) => {
+              const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+              last = now;
+              for (let i = arrows.length - 1; i >= 0; i--) {
+                const a = arrows[i];
+                const move = a.speed * dt;
+                a.mesh.position.x += a.dirX * move;
+                a.mesh.position.z += a.dirZ * move;
+                a.dist += move;
+                let hit = false;
+                const mgr = a.game && a.game.enemyMgr;
+                if (mgr && Array.isArray(mgr.enemies)) {
+                  for (let j = 0; j < mgr.enemies.length; j++) {
+                    const e = mgr.enemies[j];
+                    if (!e || !e.alive) continue;
+                    const dx = e.x - a.mesh.position.x;
+                    const dz = e.z - a.mesh.position.z;
+                    if (dx * dx + dz * dz < 1.25) {
+                      hit = true;
+                      a.game.pendingAttack = {
+                        origin: new THREE.Vector3(a.mesh.position.x - a.dirX * 0.4, a.mesh.position.y - 1.0, a.mesh.position.z - a.dirZ * 0.4),
+                        dirX: a.dirX, dirZ: a.dirZ, range: 2.2, damage: a.damage, isBuffed: a.isBuffed,
+                        cleave: false, critBonus: a.critBonus, golemArmorPierce: a.golemArmorPierce
+                      };
+                      a.game._applyPendingAttack();
+                      break;
+                    }
+                  }
+                }
+                if (hit || a.dist >= a.maxDist) {
+                  if (a.mesh.parent) a.mesh.parent.remove(a.mesh);
+                  arrows.splice(i, 1);
+                }
+              }
+              if (arrows.length > 0) requestAnimationFrame(step);
+              else arrowLoopRunning = false;
+            };
+            requestAnimationFrame(step);
+          }
+        }
+
+        function patchBowAttack() {
+          const game = window.valoriaGame || window.__valoriaGame;
+          if (!game || game.__bowAttackPatched || typeof game._performAttack !== 'function') return;
+          const origPerform = game._performAttack.bind(game);
+          game._performAttack = () => {
+            const p = game.player;
+            const w = p && p.equippedWeapon;
+            if (w && w.weaponType === 'bow') {
+              const attack = p.triggerAttack();
+              if (!attack) return;
+              game.pendingAttack = null;
+              // panah keluar saat tali dilepas di animasi
+              setTimeout(() => { if (p.hp > 0) spawnArrow(game, w, attack); }, p.swingDuration * 640);
+              return;
+            }
+            return origPerform();
+          };
+          game.__bowAttackPatched = true;
+        }
+
+        function applyCatalog(next) {
+          if (!next || next.valoriaEquipment !== 1) return false;
+          catalog = next;
+          if (window.ValoriaBow) {
+            window.ValoriaBow.setBows(next.bows);
+            const bpCat = window.CharImport && window.CharImport.getCatalog && window.CharImport.getCatalog();
+            if (bpCat) Object.keys(bpCat.weapons).forEach((id) => { if (window.ValoriaBow.get(id)) bpCat.weapons[id].label = window.ValoriaBow.get(id).name; });
+          }
+          try { localStorage.setItem(STORE_KEY, JSON.stringify(next)); } catch (e) {}
+
+          if (Array.isArray(next.weapons) && next.weapons.length > 0 && Array.isArray(CONFIG.weapons)) {
+            const normalized = next.weapons.map(normalizeWeapon);
+            CONFIG.weapons.splice(0, CONFIG.weapons.length, ...normalized);
+            const map = {};
+            normalized.forEach((w) => {
+              if (w.studioWeapon) map[w.id] = w.studioWeapon;
+            });
+            window.__valoriaWeaponMap = map;
+
+            const game = window.valoriaGame || window.__valoriaGame;
+            const p = game && game.player;
+            if (p) {
+              p.weaponLevels = p.weaponLevels || {};
+              normalized.forEach((w) => {
+                if (typeof p.weaponLevels[w.id] !== 'number') p.weaponLevels[w.id] = 0;
+                if (w.starter) p.ownedWeapons.add(w.id);
+              });
+              if (p.senjataTertunda && p.ownedWeapons.has(p.senjataTertunda) && CONFIG.weapons.some((w) => w.id === p.senjataTertunda)) {
+                p.equipWeapon(p.senjataTertunda, true);
+                p.senjataTertunda = null;
+              }
+              if (!CONFIG.weapons.some((w) => w.id === p.equippedWeaponId)) {
+                const fallback = normalized.find((w) => p.ownedWeapons.has(w.id)) || normalized[0];
+                if (fallback) {
+                  p.ownedWeapons.add(fallback.id);
+                  p.equipWeapon(fallback.id, true);
+                }
+              }
+              if (typeof UI !== 'undefined') {
+                if (UI.updateHUD) UI.updateHUD(p, game.enemyMgr);
+                if (UI.renderWeaponBar && game._selectWeaponSlot) UI.renderWeaponBar(p, (n) => game._selectWeaponSlot(n));
+              }
+            }
+          }
+          if (Array.isArray(next.shields)) {
+            catalog.shields = next.shields.map(normalizeShield);
+          }
+          patchBowAttack();
+          return true;
+        }
+
+        function patchCharImportDefense() {
+          if (!window.CharImport || window.CharImport.__eqPatched) return;
+          const origGetDef = window.CharImport.getDefense;
+          if (typeof origGetDef !== 'function') return;
+          window.CharImport.getDefense = (p) => {
+            const stats = catalog && catalog.armorStats;
+            let total = 0;
+            const lo = window.CharImport.getLoadout ? window.CharImport.getLoadout(p) : null;
+            const cat = window.CharImport.getCatalog ? window.CharImport.getCatalog() : null;
+            if (!lo) {
+              total = origGetDef(p);
+            } else {
+              const slots = ['head', 'torso', 'shoulders', 'arms', 'legs', 'boots', 'cape'];
+              slots.forEach((slot) => {
+                const id = lo[slot];
+                if (!id || id === 'none' || id === 'bare' || id === 'shorts' || id === 'bare_wraps' || id === 'wraps') return;
+                const override = stats && stats[`${slot}:${id}`];
+                if (override && Number.isFinite(Number(override.defense))) {
+                  total += Math.max(0, Number(override.defense));
+                  return;
+                }
+                const item = cat && cat[slot] && cat[slot][id];
+                if (item && Number.isFinite(item.defense)) total += Math.max(0, item.defense);
+              });
+            }
+            // Tambah DEF dari perisai yang sedang dipakai (bila ada di catalog.shields)
+            if (catalog && Array.isArray(catalog.shields) && lo && lo.shield && lo.shield !== 'none') {
+              const sh = getShield(p.equippedShieldId) || catalog.shields.find((x) => x.studioShield === lo.shield);
+              if (sh) total += Math.max(0, Number(sh.defense) || 0);
+            }
+            return Math.round(total);
+          };
+          window.CharImport.__eqPatched = true;
+        }
+
+        function equipShield(id) {
+          const sh = getShield(id);
+          const game = window.valoriaGame || window.__valoriaGame;
+          const p = game && game.player;
+          if (!sh || !p) return false;
+          equippedShieldId = p.equippedShieldId = sh.id;
+          // Bonus HP hanya dari perisai yang sedang dipakai
+          p.maxHp += sh.maxHpBonus - (p.shieldHp || 0);
+          p.shieldHp = sh.maxHpBonus;
+          p.hp = Math.min(p.hp, p.maxHp);
+          if (window.CharImport && window.CharImport.setPart) window.CharImport.setPart(p, 'shield', sh.studioShield || sh.id);
+          if (typeof UI !== 'undefined' && UI.updateHUD) UI.updateHUD(p, game.enemyMgr);
+          return true;
+        }
+
+        function getShield(id) {
+          return (catalog && Array.isArray(catalog.shields) && catalog.shields.find((x) => x.id === id)) || null;
+        }
+
+        function renderShields(list, player, refresh) {
+          const game = window.valoriaGame || window.__valoriaGame;
+          const owned = player.ownedShields || (player.ownedShields = []);
+          ((catalog && catalog.shields) || []).forEach((s) => {
+            const has = owned.includes(s.id), used = player.equippedShieldId === s.id;
+            if (s.sold === false && !has) return;
+            const item = document.createElement('div'); item.className = 'shop-item';
+            const text = used ? 'Dipakai' : has ? 'Pakai' : `${s.price} Gold`;
+            const off = used || (!has && player.gold < s.price);
+            item.innerHTML = `<div class="shop-item-info"><span class="shop-item-name">🛡 ${s.name} <small style="color:var(--accent-gold); font-weight:600;">(+${s.defense} DEF)</small></span><span class="shop-item-desc">${s.desc} · Tangkis ${s.blockReduction}% · +${s.maxHpBonus} HP</span></div><button class="shop-btn${used ? ' equipped' : has ? ' secondary' : ''}" ${off ? 'disabled' : ''}>${text}</button>`;
+            item.querySelector('button').addEventListener('click', () => {
+              if (!owned.includes(s.id)) {
+                if (player.gold < s.price) return;
+                player.gold -= s.price; owned.push(s.id);
+                if (typeof SoundEngine !== 'undefined') SoundEngine.buy();
+              }
+              equipShield(s.id);
+              if (game) game._saveProgress();
+              refresh();
+            });
+            list.appendChild(item);
+          });
+        }
+
+        async function load() {
+          try {
+            const cached = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+            if (cached && cached.valoriaEquipment === 1) applyCatalog(cached);
+          } catch (e) {}
+          try {
+            const res = await fetch(URL, { cache: 'no-store' });
+            if (res.ok) {
+              const data = await res.json();
+              applyCatalog(data);
+            }
+          } catch (e) {
+            console.info('Katalog equipment proyek belum terbaca, memakai data lokal/bawaan.');
+          }
+          patchCharImportDefense();
+          patchBowAttack();
+        }
+
+        function init() {
+          setTimeout(load, 80);
+          setTimeout(patchCharImportDefense, 400);
+          setTimeout(patchBowAttack, 500);
+        }
+
+        return {
+          init,
+          load,
+          applyCatalog,
+          equipShield,
+          getShield,
+          renderShields,
+          getCatalog: () => catalog,
+          getShields: () => (catalog && Array.isArray(catalog.shields) ? catalog.shields : [])
+        };
+      })();
+      window.ValoriaEquipment = ValoriaEquipment;
+      window.addEventListener('DOMContentLoaded', () => setTimeout(ValoriaEquipment.init, 0));
 </script>
 
 <script src="/shared/menu.js"></script>
